@@ -1,0 +1,168 @@
+// TutorConnect ER Diagram (DBML for https://dbdiagram.io)
+
+Project TutorConnect {
+  database_type: 'MySQL'
+  Note: 'University Final Project: Conflict-proof Tutor Booking System'
+}
+
+Enum user_role {
+  student
+  tutor
+  admin
+}
+
+Enum user_status {
+  active
+  suspended
+}
+
+Enum teaching_mode {
+  online
+  offline
+  both
+}
+
+Enum slot_status {
+  open
+  booked
+  blocked
+}
+
+Enum booking_status {
+  pending
+  confirmed
+  completed
+  cancelled
+  rejected
+}
+
+Table users {
+  id int [pk, increment]
+  name varchar(100) [not null]
+  email varchar(150) [not null, unique]
+  password_hash varchar(255) [not null]
+  role user_role [not null, default: 'student']
+  status user_status [not null, default: 'active']
+  avatar varchar(255) [null]
+  dark_mode tinyint(1) [not null, default: 0]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (role, status) [name: 'idx_users_role_status']
+  }
+}
+
+Table subjects {
+  id int [pk, increment]
+  name varchar(100) [not null, unique]
+  is_active tinyint(1) [not null, default: 1]
+}
+
+Table tutor_profiles {
+  user_id int [pk]
+  bio text [null]
+  hourly_rate decimal(8,2) [not null, default: 25.00]
+  mode teaching_mode [not null, default: 'online']
+  education varchar(200) [null]
+  experience_years smallint [not null, default: 0]
+  verified tinyint(1) [not null, default: 0]
+  avg_rating decimal(3,2) [not null, default: 0.00]
+  review_count int [not null, default: 0]
+
+  Indexes {
+    hourly_rate [name: 'idx_tutor_hourly_rate']
+    avg_rating [name: 'idx_tutor_avg_rating']
+    (verified, mode) [name: 'idx_tutor_verified_mode']
+  }
+}
+
+Table tutor_subjects {
+  tutor_id int [not null]
+  subject_id int [not null]
+
+  Indexes {
+    (tutor_id, subject_id) [pk]
+  }
+}
+
+Table availability_slots {
+  id int [pk, increment]
+  tutor_id int [not null]
+  start_time datetime [not null]
+  end_time datetime [not null]
+  status slot_status [not null, default: 'open']
+
+  Indexes {
+    (tutor_id, start_time) [unique, name: 'uniq_availability_tutor_start']
+    start_time [name: 'idx_availability_start_time']
+    (tutor_id, status, start_time) [name: 'idx_availability_tutor_status']
+  }
+}
+
+Table bookings {
+  id int [pk, increment]
+  student_id int [not null]
+  tutor_id int [not null]
+  slot_id int [not null]
+  status booking_status [not null, default: 'pending']
+  price decimal(8,2) [not null]
+  meeting_link varchar(255) [null]
+  active_slot_id int [null, unique, note: 'Mirrors slot_id when active; NULL when cancelled/rejected to allow rebooking']
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    status [name: 'idx_bookings_status']
+    (student_id, status) [name: 'idx_bookings_student']
+    (tutor_id, status) [name: 'idx_bookings_tutor']
+  }
+}
+
+Table reviews {
+  id int [pk, increment]
+  booking_id int [not null, unique]
+  student_id int [not null]
+  tutor_id int [not null]
+  rating tinyint [not null, note: 'CHECK (rating BETWEEN 1 AND 5)']
+  comment text [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    tutor_id [name: 'idx_reviews_tutor']
+  }
+}
+
+Table notifications {
+  id int [pk, increment]
+  user_id int [not null]
+  message varchar(255) [not null]
+  is_read tinyint(1) [not null, default: 0]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (user_id, is_read, created_at) [name: 'idx_notifications_user_read']
+  }
+}
+
+Table login_attempts {
+  id int [pk, increment]
+  email varchar(150) [not null]
+  ip varchar(45) [not null]
+  attempted_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (email, attempted_at) [name: 'idx_login_attempts_email_time']
+  }
+}
+
+// Foreign Key Relationships
+Ref: tutor_profiles.user_id - users.id [delete: cascade]
+Ref: tutor_subjects.tutor_id > tutor_profiles.user_id [delete: cascade]
+Ref: tutor_subjects.subject_id > subjects.id [delete: cascade]
+Ref: availability_slots.tutor_id > tutor_profiles.user_id [delete: cascade]
+Ref: bookings.student_id > users.id [delete: cascade]
+Ref: bookings.tutor_id > tutor_profiles.user_id [delete: cascade]
+Ref: bookings.slot_id > availability_slots.id [delete: restrict]
+Ref: reviews.booking_id - bookings.id [delete: cascade]
+Ref: reviews.student_id > users.id [delete: cascade]
+Ref: reviews.tutor_id > tutor_profiles.user_id [delete: cascade]
+Ref: notifications.user_id > users.id [delete: cascade]
