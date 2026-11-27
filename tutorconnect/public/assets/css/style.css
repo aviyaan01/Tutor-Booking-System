@@ -1,0 +1,32 @@
+/* TutorConnect custom styles layered cleanly on Bootstrap 5 */
+
+.tc-spinner-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+}
+
+.tc-avatar,
+.tc-avatar-placeholder {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+}
+
+.tc-avatar-lg,
+.tc-avatar-lg-placeholder {
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+}
+
+.slot-btn.active {
+    background-color: var(--bs-primary);
+    color: #fff;
+    border-color: var(--bs-primary);
+}

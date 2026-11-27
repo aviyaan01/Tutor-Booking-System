@@ -1,0 +1,14 @@
+# Environment & local config
+tutorconnect/config/database.php
+
+# Uploaded files & runtime logs
+tutorconnect/public/uploads/*
+!tutorconnect/public/uploads/.gitkeep
+tutorconnect/storage/logs/*
+!tutorconnect/storage/logs/.gitkeep
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

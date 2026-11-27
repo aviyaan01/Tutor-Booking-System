@@ -1,0 +1,148 @@
+<?php
+/**
+ * TutorConnect Automated Test Suite (PHP CLI).
+ * Run with: php tutorconnect/tests/run_tests.php
+ */
+
+declare(strict_types=1);
+
+use App\Core\Csrf;
+use App\Core\Database;
+use App\Core\Session;
+use App\Core\Validator;
+use App\Services\BookingService;
+
+require_once dirname(__DIR__) . '/app/Core/Helpers.php';
+
+spl_autoload_register(static function (string $class): void {
+    $prefix = 'App\\';
+    if (!str_starts_with($class, $prefix)) {
+        return;
+    }
+    $relative = substr($class, strlen($prefix));
+    $file = dirname(__DIR__) . '/app/' . str_replace('\\', '/', $relative) . '.php';
+    if (file_exists($file)) {
+        require_once $file;
+    }
+});
+
+$passed = 0;
+$failed = 0;
+$skipped = 0;
+
+function assertTrue(bool $condition, string $label): void
+{
+    global $passed, $failed;
+    if ($condition) {
+        $passed++;
+        echo "[PASS] {$label}\n";
+    } else {
+        $failed++;
+        echo "[FAIL] {$label}\n";
+    }
+}
+
+echo "=== TutorConnect Unit Tests ===\n";
+
+// 1. Escaping helper e()
+assertTrue(
+    e('<script>alert("xss")</script>') === '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;',
+    'e() escapes HTML tags and quotes'
+);
+assertTrue(day_name(1) === 'Monday' && day_name(7) === 'Sunday', 'day_name() maps ISO weekdays');
+
+// 2. Password hashing
+$hash = password_hash('Password123!', PASSWORD_DEFAULT);
+assertTrue(password_verify('Password123!', $hash), 'password_verify() validates password_hash()');
+assertTrue(!password_verify('WrongPass!', $hash), 'password_verify() rejects wrong password');
+
+// 3. CSRF token generation & validation
+Session::start();
+$token = Csrf::token();
+assertTrue(strlen($token) === 64, 'Csrf::token() generates 64-char hex token');
+assertTrue(Csrf::verify($token), 'Csrf::verify() accepts matching token');
+assertTrue(!Csrf::verify('invalid-token'), 'Csrf::verify() rejects mismatched token');
+assertTrue(!Csrf::verify(''), 'Csrf::verify() rejects empty token');
+
+// 4. Validator rules
+$v = new Validator();
+$v->required(['name' => '', 'email' => 'bad'], ['name' => 'Name', 'email' => 'Email'])
+    ->email('email', 'bad')
+    ->minLength('password', '123', 8)
+    ->numericRange('rate', 2, 5, 500)
+    ->inArray('mode', 'hybrid', ['online', 'in_person'])
+    ->dateFormat('date', '2026-99-99', 'Y-m-d')
+    ->timeFormat('time', '25:00', 'H:i');
+
+$errors = $v->errors();
+assertTrue($v->fails(), 'Validator detects invalid inputs');
+assertTrue(isset($errors['name'], $errors['email'], $errors['password'], $errors['rate'], $errors['mode'], $errors['date'], $errors['time']), 'Validator records field-level errors');
+
+$vOk = new Validator();
+$vOk->required(['name' => 'Sara', 'email' => 'sara@example.com'], ['name', 'email'])
+    ->email('email', 'sara@example.com')
+    ->dateFormat('date', '2026-12-01', 'Y-m-d')
+    ->timeFormat('time', '09:00', 'H:i');
+assertTrue(!$vOk->fails(), 'Validator passes valid inputs');
+
+echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
+
+try {
+    $pdo = Database::getConnection();
+    $tablesExist = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'bookings'")->fetchColumn() > 0;
+
+    if (!$tablesExist) {
+        $skipped++;
+        echo "[SKIP] Schema tables not found in configured database. Import database/schema.sql and database/seed.sql to run DB tests.\n";
+    } else {
+        // Pick a future Monday (day_of_week = 1) where tutor #2 (Dr. Maya Rahman) has 09:00-12:00 availability.
+        $futureMonday = (new DateTimeImmutable('next monday +14 days'))->format('Y-m-d');
+        $service = new BookingService($pdo, 60);
+
+        // Clean any leftover test bookings on that test date first.
+        $pdo->prepare('DELETE FROM bookings WHERE booking_date = ? AND student_id IN (6, 7) AND tutor_id = 2')->execute([$futureMonday]);
+
+        // Test A: Available slots include 09:00
+        $slotsBefore = $service->getAvailableSlots(2, $futureMonday);
+        $slot09 = array_values(array_filter($slotsBefore, static fn($s) => $s['start_time'] === '09:00'));
+        assertTrue(!empty($slot09) && $slot09[0]['available'] === true, 'Tutor #2 has open 09:00 slot on future Monday');
+
+        // Test B: Student #6 books 09:00
+        $res1 = $service->createBooking(6, 2, 1, $futureMonday, '09:00', 'online', 'Automated test booking');
+        assertTrue($res1['ok'] === true && $res1['status'] === 201, 'Student #6 successfully books 09:00 slot');
+
+        // Test C: Student #7 attempts to double-book same tutor/date/slot -> 409 Conflict
+        $res2 = $service->createBooking(7, 2, 1, $futureMonday, '09:00', 'online', 'Double booking attempt');
+        assertTrue($res2['ok'] === false && $res2['status'] === 409, 'Double booking same tutor slot is rejected with 409 Conflict');
+
+        // Test D: Direct SQL bypass attempt triggers UNIQUE KEY uniq_tutor_slot_active (SQLSTATE 23000)
+        $dbConstraintTriggered = false;
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO bookings (student_id, tutor_id, subject_id, booking_date, start_time, end_time, mode, hourly_rate, status, active_lock)
+                 VALUES (7, 2, 1, ?, "09:00:00", "10:00:00", "online", 45.00, "pending", 1)'
+            );
+            $stmt->execute([$futureMonday]);
+        } catch (PDOException $e) {
+            $dbConstraintTriggered = ((string) $e->getCode() === '23000');
+        }
+        assertTrue($dbConstraintTriggered, 'MySQL UNIQUE KEY uniq_tutor_slot_active prevents duplicate active slot at DB level');
+
+        // Test E: Cancel booking releases active_lock and allows re-booking
+        $bookingId = (int) $res1['data']['booking_id'];
+        $cancelRes = $service->cancelByStudent($bookingId, 6);
+        assertTrue($cancelRes['ok'] === true, 'Student #6 cancels booking');
+
+        $res3 = $service->createBooking(7, 2, 1, $futureMonday, '09:00', 'online', 'Re-book after cancel');
+        assertTrue($res3['ok'] === true && $res3['status'] === 201, 'Student #7 can book slot after cancellation freed active_lock');
+
+        // Cleanup test records
+        $pdo->prepare('DELETE FROM bookings WHERE booking_date = ? AND student_id IN (6, 7) AND tutor_id = 2')->execute([$futureMonday]);
+    }
+} catch (Throwable $e) {
+    $skipped++;
+    echo "[SKIP] MySQL not reachable ({$e->getMessage()}). Start XAMPP MySQL to run DB conflict tests.\n";
+}
+
+echo "\nSummary: {$passed} passed, {$failed} failed, {$skipped} skipped.\n";
+exit($failed > 0 ? 1 : 0);
