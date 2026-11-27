@@ -1,9 +1,18 @@
 # Environment & local config
+.env
+.env.*
+!.env.example
 tutorconnect/config/database.php
 
-# Uploaded files & runtime logs
+# Uploaded files (preserve directory placeholders)
 tutorconnect/public/uploads/*
 !tutorconnect/public/uploads/.gitkeep
+!tutorconnect/public/uploads/avatars/
+tutorconnect/public/uploads/avatars/*
+!tutorconnect/public/uploads/avatars/.gitkeep
+
+# Logs
+*.log
 tutorconnect/storage/logs/*
 !tutorconnect/storage/logs/.gitkeep
 
@@ -12,3 +21,6 @@ tutorconnect/storage/logs/*
 Thumbs.db
 .vscode/
 .idea/
+*.swp
+*.swo
+
