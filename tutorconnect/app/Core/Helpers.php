@@ -36,9 +36,26 @@ if (!function_exists('base_path_url')) {
      */
     function base_path_url(): string
     {
+        if (PHP_SAPI === 'cli-server') {
+            return '';
+        }
+
         $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
-        $dir = rtrim(dirname($scriptName), '/');
-        return $dir === '/' ? '' : $dir;
+        $scriptDir = rtrim(dirname($scriptName), '/');
+        if ($scriptDir === '' || $scriptDir === '.') {
+            return '';
+        }
+
+        // Handle root .htaccess forwarding (e.g. /tutorconnect/tutors -> /tutorconnect/public/index.php)
+        if (str_ends_with($scriptDir, '/public')) {
+            $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+            if ($requestPath === $scriptDir || str_starts_with($requestPath, $scriptDir . '/')) {
+                return $scriptDir;
+            }
+            return substr($scriptDir, 0, -strlen('/public'));
+        }
+
+        return $scriptDir;
     }
 }
 

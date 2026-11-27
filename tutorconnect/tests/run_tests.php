@@ -85,6 +85,13 @@ $vOk->required(['name' => 'Sara', 'email' => 'sara@example.com'], ['name', 'emai
     ->timeFormat('time', '09:00', 'H:i');
 assertTrue(!$vOk->fails(), 'Validator passes valid inputs');
 
+// 5. Base path resolution for XAMPP root .htaccess vs direct /public access
+$_SERVER['SCRIPT_NAME'] = '/tutorconnect/public/index.php';
+$_SERVER['REQUEST_URI'] = '/tutorconnect/tutors?page=1';
+assertTrue(base_path_url() === '/tutorconnect', 'base_path_url() strips /public when accessed via root .htaccess');
+$_SERVER['REQUEST_URI'] = '/tutorconnect/public/tutors';
+assertTrue(base_path_url() === '/tutorconnect/public', 'base_path_url() keeps /public when accessed directly');
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

@@ -108,4 +108,16 @@ $router->post('/api/admin/subjects', [AdminController::class, 'apiCreateSubject'
 $router->post('/api/admin/subjects/{id}/update', [AdminController::class, 'apiUpdateSubject']);
 $router->post('/api/admin/subjects/{id}/delete', [AdminController::class, 'apiDeleteSubject']);
 
-$router->dispatch($_SERVER['REQUEST_METHOD'] ?? 'GET', $_SERVER['REQUEST_URI'] ?? '/');
+// Parse request method and normalized path into variables for routing.
+$requestMethod = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+$rawUriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$baseUrlPath = base_path_url();
+if ($baseUrlPath !== '' && ($rawUriPath === $baseUrlPath || str_starts_with($rawUriPath, $baseUrlPath . '/'))) {
+    $rawUriPath = substr($rawUriPath, strlen($baseUrlPath));
+}
+$requestPath = '/' . trim($rawUriPath, '/');
+if ($requestPath === '') {
+    $requestPath = '/';
+}
+
+$router->dispatch($requestMethod, $requestPath);

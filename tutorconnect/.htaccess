@@ -1,0 +1,12 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Do not rewrite requests already targeting public/
+    RewriteRule ^public(/.*)?$ - [L]
+
+    # Forward /tutorconnect/* requests to /tutorconnect/public/*
+    RewriteRule ^$ public/ [L]
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

@@ -47,9 +47,9 @@ class Router
         $method = strtoupper($requestMethod);
         $path = parse_url($requestUri, PHP_URL_PATH) ?: '/';
 
-        // Strip base path (e.g. /Tutor-Booking-System/tutorconnect/public) when running in a subfolder.
+        // Strip base path (e.g. /tutorconnect or /tutorconnect/public) when running in a subfolder.
         $base = base_path_url();
-        if ($base !== '' && str_starts_with($path, $base)) {
+        if ($base !== '' && ($path === $base || str_starts_with($path, $base . '/'))) {
             $path = substr($path, strlen($base));
         }
 
