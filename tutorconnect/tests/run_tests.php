@@ -8,10 +8,12 @@ declare(strict_types=1);
 
 use App\Core\Csrf;
 use App\Core\Database;
+use App\Core\Router;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Services\BookingService;
 
+require_once dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/app/Core/Helpers.php';
 
 spl_autoload_register(static function (string $class): void {
@@ -91,6 +93,25 @@ $_SERVER['REQUEST_URI'] = '/tutorconnect/tutors?page=1';
 assertTrue(base_path_url() === '/tutorconnect', 'base_path_url() strips /public when accessed via root .htaccess');
 $_SERVER['REQUEST_URI'] = '/tutorconnect/public/tutors';
 assertTrue(base_path_url() === '/tutorconnect/public', 'base_path_url() keeps /public when accessed directly');
+
+// 6. Router GET/POST, {id} param, and /api group prefix
+$routerTest = new Router();
+$matchedRoute = null;
+$routerTest->get('/items/{id}', function (string $id) use (&$matchedRoute): void {
+    $matchedRoute = ['GET', $id];
+});
+$routerTest->group('/api', function (Router $r) use (&$matchedRoute): void {
+    $r->post('/items/{id}', function (string $id) use (&$matchedRoute): void {
+        $matchedRoute = ['POST_API', $id];
+    });
+});
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['REQUEST_URI'] = '/items/42';
+$routerTest->dispatch('GET', '/items/42');
+assertTrue($matchedRoute === ['GET', '42'], 'Router dispatches GET route with {id} parameter');
+$_SERVER['REQUEST_URI'] = '/api/items/99';
+$routerTest->dispatch('POST', '/api/items/99');
+assertTrue($matchedRoute === ['POST_API', '99'], 'Router dispatches /api grouped POST route with {id} parameter');
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

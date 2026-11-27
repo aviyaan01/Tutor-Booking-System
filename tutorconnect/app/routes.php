@@ -1,0 +1,51 @@
+<?php
+/**
+ * Application route definitions.
+ * Loaded by public/index.php with $router in scope.
+ */
+
+use App\Core\Router;
+
+/** @var Router $router */
+
+// Temporary home route rendering a simple view
+$router->get('/', 'HomeController@index');
+
+// Public tutor pages
+$router->get('/tutors', 'TutorController@index');
+$router->get('/tutors/{id}', 'TutorController@show');
+
+// Authentication pages
+$router->get('/login', 'AuthController@showLogin');
+$router->post('/login', 'AuthController@login');
+$router->get('/register', 'AuthController@showRegister');
+$router->post('/register', 'AuthController@register');
+$router->post('/logout', 'AuthController@logout');
+
+// Student, Tutor & Admin dashboards
+$router->get('/bookings', 'BookingController@studentIndex');
+$router->get('/tutor/dashboard', 'TutorDashboardController@index');
+$router->get('/admin', 'AdminController@index');
+
+// JSON API routes under /api prefix
+$router->group('/api', function (Router $router): void {
+    $router->get('/tutors', 'TutorController@apiSearch');
+    $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
+
+    $router->post('/bookings', 'BookingController@apiCreate');
+    $router->post('/bookings/{id}/cancel', 'BookingController@apiCancel');
+    $router->post('/bookings/{id}/status', 'BookingController@apiTutorUpdateStatus');
+    $router->post('/bookings/{id}/review', 'BookingController@apiReview');
+
+    $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
+    $router->post('/tutor/availability', 'TutorDashboardController@apiAddAvailability');
+    $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');
+    $router->post('/tutor/availability/{id}/delete', 'TutorDashboardController@apiDeleteAvailability');
+
+    $router->get('/admin/stats', 'AdminController@apiStats');
+    $router->post('/admin/tutors/{id}/verify', 'AdminController@apiToggleVerifyTutor');
+    $router->post('/admin/users/{id}/toggle-active', 'AdminController@apiToggleUserActive');
+    $router->post('/admin/subjects', 'AdminController@apiCreateSubject');
+    $router->post('/admin/subjects/{id}/update', 'AdminController@apiUpdateSubject');
+    $router->post('/admin/subjects/{id}/delete', 'AdminController@apiDeleteSubject');
+});

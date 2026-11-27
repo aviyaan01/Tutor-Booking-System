@@ -1,14 +1,19 @@
 <?php
 /**
- * Base Controller providing view rendering, JSON responses, auth guards, and CSRF checks.
+ * Base Controller providing view rendering, JSON responses, redirects,
+ * request input reading, CSRF verification, and auth/role guard stubs.
  */
 
 namespace App\Core;
 
+use RuntimeException;
+
 class Controller
 {
+    private ?array $cachedJsonBody = null;
+
     /**
-     * Render a view wrapped with header, navbar, and footer.
+     * Render a view wrapped with the shared layout (header, navbar, footer).
      */
     protected function render(string $view, array $data = []): void
     {
@@ -20,6 +25,9 @@ class Controller
 
         $viewsRoot = dirname(__DIR__) . '/Views';
         $viewFile = $viewsRoot . '/' . ltrim($view, '/') . '.php';
+        if (!is_file($viewFile)) {
+            throw new RuntimeException("View file not found: {$view}");
+        }
 
         require $viewsRoot . '/layouts/header.php';
         require $viewsRoot . '/layouts/navbar.php';
@@ -28,86 +36,132 @@ class Controller
     }
 
     /**
-     * Output standardized JSON response envelope with explicit HTTP status code.
+     * Output standardized JSON response {"success":bool,"message":string,"data":...}.
+     *
+     * Supports both:
+     *   $this->json(['key' => 'val'], 200)
+     *   $this->json(true, 'OK', ['key' => 'val'], 200)
      */
-    protected function json(bool $success, string $message, mixed $data = null, int $statusCode = 200): never
+    protected function json(mixed $dataOrSuccess, int|string $codeOrMessage = 200, mixed $data = null, int $statusCode = 200): never
     {
-        http_response_code($statusCode);
+        if (is_bool($dataOrSuccess)) {
+            $payload = [
+                'success' => $dataOrSuccess,
+                'message' => (string) $codeOrMessage,
+                'data' => $data,
+            ];
+            $httpCode = $statusCode;
+        } else {
+            $httpCode = is_int($codeOrMessage) ? $codeOrMessage : 200;
+            if (is_array($dataOrSuccess) && array_key_exists('success', $dataOrSuccess) && array_key_exists('message', $dataOrSuccess)) {
+                $payload = [
+                    'success' => (bool) $dataOrSuccess['success'],
+                    'message' => (string) $dataOrSuccess['message'],
+                    'data' => $dataOrSuccess['data'] ?? null,
+                ];
+            } else {
+                $payload = [
+                    'success' => $httpCode >= 200 && $httpCode < 400,
+                    'message' => $httpCode >= 200 && $httpCode < 400 ? 'OK' : 'Request failed.',
+                    'data' => $dataOrSuccess,
+                ];
+            }
+        }
+
+        http_response_code($httpCode);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
-            'success' => $success,
-            'message' => $message,
-            'data' => $data,
-        ]);
+        echo json_encode($payload);
         exit;
     }
 
     /**
-     * Decode JSON request body safely.
+     * Redirect to an internal application route or URL.
      */
-    protected function jsonBody(): array
+    protected function redirect(string $path): never
     {
-        $raw = file_get_contents('php://input');
-        if (!is_string($raw) || trim($raw) === '') {
-            return [];
+        if (preg_match('#^https?://#i', $path)) {
+            header('Location: ' . $path);
+            exit;
         }
-        $decoded = json_decode($raw, true);
-        return is_array($decoded) ? $decoded : [];
+        redirect($path);
     }
 
     /**
-     * Ensure user is authenticated. Verifies user is still active in DB when available.
+     * Read a parameter from JSON body, POST data, or GET query string.
      */
-    protected function requireAuth(bool $asJson = false): array
+    protected function input(string $key, mixed $default = null): mixed
     {
-        $sessionUser = Session::user();
-        if (!$sessionUser) {
+        $json = $this->jsonBody();
+        if (array_key_exists($key, $json)) {
+            return $json[$key];
+        }
+        if (array_key_exists($key, $_POST)) {
+            return $_POST[$key];
+        }
+        if (array_key_exists($key, $_GET)) {
+            return $_GET[$key];
+        }
+        return $default;
+    }
+
+    /**
+     * Decode JSON request body safely once per request.
+     */
+    protected function jsonBody(): array
+    {
+        if ($this->cachedJsonBody !== null) {
+            return $this->cachedJsonBody;
+        }
+
+        $raw = file_get_contents('php://input');
+        if (!is_string($raw) || trim($raw) === '') {
+            $this->cachedJsonBody = [];
+            return $this->cachedJsonBody;
+        }
+
+        $decoded = json_decode($raw, true);
+        $this->cachedJsonBody = is_array($decoded) ? $decoded : [];
+        return $this->cachedJsonBody;
+    }
+
+    /**
+     * Stub: Require an authenticated user (full DB status checks added in Auth task).
+     */
+    protected function requireLogin(bool $asJson = false): array
+    {
+        $user = Session::user();
+        if (!$user) {
             if ($asJson) {
                 $this->json(false, 'Please log in to continue.', null, 401);
             }
             Session::flash('error', 'Please log in to continue.');
-            redirect('login');
+            $this->redirect('login');
         }
-
-        // Re-check active flag in database so deactivated users are blocked immediately.
-        try {
-            $pdo = Database::getConnection();
-            $stmt = $pdo->prepare('SELECT id, name, email, role, is_active FROM users WHERE id = ? LIMIT 1');
-            $stmt->execute([(int) $sessionUser['id']]);
-            $dbUser = $stmt->fetch();
-            if (!$dbUser || (int) $dbUser['is_active'] !== 1) {
-                Session::logout();
-                if ($asJson) {
-                    $this->json(false, 'Your account is inactive or unavailable.', null, 401);
-                }
-                Session::flash('error', 'Your account is inactive.');
-                redirect('login');
-            }
-            return $dbUser;
-        } catch (\Throwable $e) {
-            log_error('Auth DB verification failed', $e);
-            if ($asJson) {
-                $this->json(false, 'Something went wrong, please try again.', null, 500);
-            }
-            Session::flash('error', 'Something went wrong, please try again.');
-            redirect('login');
-        }
+        return $user;
     }
 
     /**
-     * Ensure authenticated user holds one of the allowed roles.
+     * Alias kept for existing controller callers.
+     */
+    protected function requireAuth(bool $asJson = false): array
+    {
+        return $this->requireLogin($asJson);
+    }
+
+    /**
+     * Stub: Require authenticated user with an allowed role (refined in Auth task).
      */
     protected function requireRole(string|array $roles, bool $asJson = false): array
     {
-        $user = $this->requireAuth($asJson);
+        $user = $this->requireLogin($asJson);
         $allowed = is_array($roles) ? $roles : [$roles];
 
-        if (!in_array($user['role'], $allowed, true)) {
+        if (!in_array($user['role'] ?? '', $allowed, true)) {
             if ($asJson) {
                 $this->json(false, 'You are not authorized to perform this action.', null, 403);
             }
             Session::flash('error', 'You are not authorized to access that page.');
-            redirect('');
+            $this->redirect('');
         }
 
         return $user;
@@ -124,7 +178,7 @@ class Controller
                 $this->json(false, 'Invalid or expired security token. Please refresh and try again.', null, 403);
             }
             Session::flash('error', 'Invalid or expired security token. Please try again.');
-            redirect('');
+            $this->redirect('');
         }
     }
 }

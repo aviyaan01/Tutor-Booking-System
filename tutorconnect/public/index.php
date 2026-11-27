@@ -14,12 +14,6 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
-use App\Controllers\AdminController;
-use App\Controllers\AuthController;
-use App\Controllers\BookingController;
-use App\Controllers\HomeController;
-use App\Controllers\TutorController;
-use App\Controllers\TutorDashboardController;
 use App\Core\Router;
 use App\Core\Session;
 
@@ -65,48 +59,7 @@ set_exception_handler(static function (Throwable $e): void {
 Session::start();
 
 $router = new Router();
-
-// Public pages
-$router->get('/', [HomeController::class, 'index']);
-$router->get('/tutors', [TutorController::class, 'index']);
-$router->get('/tutors/{id}', [TutorController::class, 'show']);
-
-// Authentication
-$router->get('/login', [AuthController::class, 'showLogin']);
-$router->post('/login', [AuthController::class, 'login']);
-$router->get('/register', [AuthController::class, 'showRegister']);
-$router->post('/register', [AuthController::class, 'register']);
-$router->post('/logout', [AuthController::class, 'logout']);
-
-// Student bookings
-$router->get('/bookings', [BookingController::class, 'studentIndex']);
-
-// Tutor dashboard
-$router->get('/tutor/dashboard', [TutorDashboardController::class, 'index']);
-
-// Admin dashboard
-$router->get('/admin', [AdminController::class, 'index']);
-
-// JSON API endpoints
-$router->get('/api/tutors', [TutorController::class, 'apiSearch']);
-$router->get('/api/tutors/{id}/slots', [TutorController::class, 'apiSlots']);
-
-$router->post('/api/bookings', [BookingController::class, 'apiCreate']);
-$router->post('/api/bookings/{id}/cancel', [BookingController::class, 'apiCancel']);
-$router->post('/api/bookings/{id}/status', [BookingController::class, 'apiTutorUpdateStatus']);
-$router->post('/api/bookings/{id}/review', [BookingController::class, 'apiReview']);
-
-$router->post('/api/tutor/profile', [TutorDashboardController::class, 'apiUpdateProfile']);
-$router->post('/api/tutor/availability', [TutorDashboardController::class, 'apiAddAvailability']);
-$router->post('/api/tutor/availability/{id}/toggle', [TutorDashboardController::class, 'apiToggleAvailability']);
-$router->post('/api/tutor/availability/{id}/delete', [TutorDashboardController::class, 'apiDeleteAvailability']);
-
-$router->get('/api/admin/stats', [AdminController::class, 'apiStats']);
-$router->post('/api/admin/tutors/{id}/verify', [AdminController::class, 'apiToggleVerifyTutor']);
-$router->post('/api/admin/users/{id}/toggle-active', [AdminController::class, 'apiToggleUserActive']);
-$router->post('/api/admin/subjects', [AdminController::class, 'apiCreateSubject']);
-$router->post('/api/admin/subjects/{id}/update', [AdminController::class, 'apiUpdateSubject']);
-$router->post('/api/admin/subjects/{id}/delete', [AdminController::class, 'apiDeleteSubject']);
+require dirname(__DIR__) . '/app/routes.php';
 
 // Parse request method and normalized path into variables for routing.
 $requestMethod = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
