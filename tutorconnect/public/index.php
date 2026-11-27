@@ -23,6 +23,7 @@ use App\Controllers\TutorDashboardController;
 use App\Core\Router;
 use App\Core\Session;
 
+require_once dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/app/Core/Helpers.php';
 
 // Simple PSR-4-style autoloader for App\* classes.

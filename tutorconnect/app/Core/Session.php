@@ -28,6 +28,12 @@ class Session
 
         if (PHP_SAPI !== 'cli') {
             session_start();
+            $timeout = defined('SESSION_TIMEOUT') ? (int) SESSION_TIMEOUT : 1800;
+            if (isset($_SESSION['_last_activity']) && (time() - (int) $_SESSION['_last_activity']) > $timeout) {
+                $_SESSION = [];
+                session_regenerate_id(true);
+            }
+            $_SESSION['_last_activity'] = time();
         } elseif (!isset($_SESSION)) {
             $_SESSION = [];
         }

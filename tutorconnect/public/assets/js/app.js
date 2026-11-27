@@ -119,7 +119,7 @@
 
             resultsGrid.innerHTML = tutors.map((t) => {
                 const avatar = t.avatar_path
-                    ? `<img src="${escapeHtml(apiUrl('uploads/' + t.avatar_path))}" alt="${escapeHtml(t.name)}" class="tc-avatar rounded-circle object-fit-cover">`
+                    ? `<img src="${escapeHtml(apiUrl('uploads/avatars/' + t.avatar_path))}" alt="${escapeHtml(t.name)}" class="tc-avatar rounded-circle object-fit-cover">`
                     : `<div class="tc-avatar-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center">${escapeHtml((t.name || '?').charAt(0).toUpperCase())}</div>`;
                 const modeLabel = escapeHtml((t.teaching_mode || '').replace('_', '-'));
                 const bio = (t.bio || '').length > 125 ? `${t.bio.slice(0, 122)}...` : (t.bio || '');

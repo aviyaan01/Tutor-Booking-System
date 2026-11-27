@@ -76,7 +76,7 @@ if (!function_exists('upload_url')) {
         if (!$filename) {
             return '';
         }
-        return url('uploads/' . ltrim($filename, '/'));
+        return url('uploads/avatars/' . ltrim($filename, '/'));
     }
 }
 

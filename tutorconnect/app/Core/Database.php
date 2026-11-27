@@ -1,6 +1,6 @@
 <?php
 /**
- * PDO database connection manager.
+ * PDO singleton database connection manager.
  */
 
 namespace App\Core;
@@ -12,8 +12,12 @@ class Database
 {
     private static ?PDO $instance = null;
 
+    private function __construct() {}
+    private function __clone() {}
+
     /**
-     * Return shared PDO connection configured for prepared statements and exceptions.
+     * Return shared PDO connection configured for utf8mb4, exceptions,
+     * associative fetches, and native prepared statements.
      */
     public static function getConnection(): PDO
     {
@@ -35,7 +39,10 @@ class Database
             $cfg['charset'] ?? 'utf8mb4'
         );
 
-        self::$instance = new PDO($dsn, $cfg['username'], $cfg['password'], [
+        $user = $cfg['user'] ?? ($cfg['username'] ?? '');
+        $pass = $cfg['pass'] ?? ($cfg['password'] ?? '');
+
+        self::$instance = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
