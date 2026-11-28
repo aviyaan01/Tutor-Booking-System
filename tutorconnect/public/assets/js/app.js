@@ -180,75 +180,7 @@
         });
     });
 
-    // 1. Tutor Search Page (Fetch filtering)
-    const searchForm = document.getElementById('tutorSearchForm');
-    const resultsGrid = document.getElementById('tutorResultsGrid');
-    const tutorCountBadge = document.getElementById('tutorCountBadge');
-
-    async function runTutorSearch() {
-        if (!searchForm || !resultsGrid) return;
-        const params = new URLSearchParams(new FormData(searchForm));
-        try {
-            const res = await apiFetch(`api/tutors?${params.toString()}`);
-            const tutors = res.data?.tutors || [];
-            if (tutorCountBadge) {
-                tutorCountBadge.textContent = `${tutors.length} tutor(s) found`;
-            }
-
-            if (tutors.length === 0) {
-                resultsGrid.innerHTML = '<div class="col-12"><div class="alert alert-info mb-0">No verified tutors match your filters. Try widening your search.</div></div>';
-                return;
-            }
-
-            resultsGrid.innerHTML = tutors.map((t) => {
-                const avatar = t.avatar_path
-                    ? `<img src="${escapeHtml(apiUrl('uploads/avatars/' + t.avatar_path))}" alt="${escapeHtml(t.name)}" class="tc-avatar rounded-circle object-fit-cover">`
-                    : `<div class="tc-avatar-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center">${escapeHtml((t.name || '?').charAt(0).toUpperCase())}</div>`;
-                const modeLabel = escapeHtml((t.teaching_mode || t.mode || '').replace('_', '-'));
-                const bio = (t.bio || '').length > 125 ? `${t.bio.slice(0, 122)}...` : (t.bio || '');
-                const locationBadge = t.location ? `<span class="badge bg-body-secondary text-body border">${escapeHtml(t.location)}</span>` : '';
-                return `
-                <div class="col-12 col-md-6 col-lg-4">
-                    <div class="card h-100 shadow-sm border-0">
-                        <div class="card-body d-flex flex-column">
-                            <div class="d-flex align-items-center gap-3 mb-3">
-                                ${avatar}
-                                <div class="flex-grow-1 min-w-0">
-                                    <h2 class="h5 fw-bold mb-0 text-truncate">${escapeHtml(t.name)}</h2>
-                                    <div class="small text-warning">
-                                        <i class="bi bi-star-fill"></i> ${escapeHtml(t.avg_rating)}
-                                        <span class="text-muted">(${Number(t.review_count || 0)} reviews)</span>
-                                    </div>
-                                </div>
-                                <span class="fw-bold text-primary text-nowrap">$${Number(t.hourly_rate).toFixed(2)}/hr</span>
-                            </div>
-                            <div class="mb-2 d-flex flex-wrap gap-1">
-                                <span class="badge bg-info-subtle text-info-emphasis text-capitalize">${modeLabel}</span>
-                                ${locationBadge}
-                            </div>
-                            <p class="small fw-semibold text-secondary mb-1">${escapeHtml(t.subject_names || 'No subjects listed')}</p>
-                            <p class="small text-muted flex-grow-1 mb-3">${escapeHtml(bio)}</p>
-                            <a href="${escapeHtml(apiUrl('tutors/' + t.user_id))}" class="btn btn-primary btn-sm w-100 mt-auto">View Availability &amp; Book</a>
-                        </div>
-                    </div>
-                </div>`;
-            }).join('');
-        } catch (_) {
-            // Error toast already shown by apiFetch
-        }
-    }
-
-    if (searchForm) {
-        searchForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            runTutorSearch();
-        });
-        document.getElementById('filterSort')?.addEventListener('change', runTutorSearch);
-        document.getElementById('resetTutorFiltersBtn')?.addEventListener('click', () => {
-            searchForm.reset();
-            runTutorSearch();
-        });
-    }
+    // 1. Tutor Search Page handled by public/assets/js/tutors.js
 
     // 2. Tutor Profile Page: Live Slots + Booking Form
     const bookingDateInput = document.getElementById('bookingDate');

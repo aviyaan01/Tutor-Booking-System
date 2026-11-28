@@ -5,6 +5,7 @@
 
 namespace App\Controllers;
 
+use App\Controllers\Api\TutorApiController;
 use App\Core\Controller;
 use App\Core\Validator;
 use App\Models\Availability;
@@ -19,14 +20,12 @@ class TutorController extends Controller
     public function index(): void
     {
         try {
-            $filters = $this->extractSearchFilters();
+            $filters = TutorApiController::parseParams($_GET);
             $subjectModel = new Subject();
-            $tutorModel = new TutorProfile();
 
             $this->render('tutors/index', [
                 'pageTitle' => 'Find a Tutor',
                 'subjects' => $subjectModel->allActive(),
-                'tutors' => $tutorModel->search($filters),
                 'filters' => $filters,
             ]);
         } catch (\Throwable $e) {
