@@ -14,7 +14,7 @@ use App\Core\Validator;
 use App\Services\BookingService;
 
 require_once dirname(__DIR__) . '/config/config.php';
-require_once dirname(__DIR__) . '/app/Core/Helpers.php';
+require_once dirname(__DIR__) . '/app/Core/helpers.php';
 
 spl_autoload_register(static function (string $class): void {
     $prefix = 'App\\';
@@ -76,7 +76,7 @@ Session::set('user', ['id' => 1, 'name' => 'Test', 'email' => 't@example.com', '
 $_SESSION['_last_activity'] = time() - (SESSION_TIMEOUT + 10);
 assertTrue(Session::enforceIdleTimeout() === true && Session::user() === null, 'Session::enforceIdleTimeout() clears expired session');
 
-// 4. Validator rules
+// 4. Validator rules (fluent + declarative validate())
 $v = new Validator();
 $v->required(['name' => '', 'email' => 'bad'], ['name' => 'Name', 'email' => 'Email'])
     ->email('email', 'bad')
@@ -89,13 +89,51 @@ $v->required(['name' => '', 'email' => 'bad'], ['name' => 'Name', 'email' => 'Em
 $errors = $v->errors();
 assertTrue($v->fails(), 'Validator detects invalid inputs');
 assertTrue(isset($errors['name'], $errors['email'], $errors['password'], $errors['rate'], $errors['mode'], $errors['date'], $errors['time']), 'Validator records field-level errors');
+assertTrue(str_contains($errors['name'], "can't be empty"), 'Validator produces user-friendly required message');
+
+$vDecl = new Validator();
+$declErrors = $vDecl->validate([
+    'email' => '',
+    'password' => 'abc',
+    'password_confirm' => 'xyz',
+    'role' => 'superuser',
+    'rate' => 'not-a-num',
+    'experience' => '99',
+], [
+    'email' => 'required|email',
+    'password' => 'required|min:8|max:50|matches:password_confirm',
+    'role' => 'required|in:student,tutor',
+    'rate' => 'required|numeric',
+    'experience' => 'numeric|between:0,60',
+]);
+assertTrue(
+    isset($declErrors['email'], $declErrors['password'], $declErrors['role'], $declErrors['rate'], $declErrors['experience']),
+    'Validator::validate() enforces required, email, min, max, matches, in, numeric, between'
+);
 
 $vOk = new Validator();
-$vOk->required(['name' => 'Sara', 'email' => 'sara@example.com'], ['name', 'email'])
-    ->email('email', 'sara@example.com')
-    ->dateFormat('date', '2026-12-01', 'Y-m-d')
-    ->timeFormat('time', '09:00', 'H:i');
-assertTrue(!$vOk->fails(), 'Validator passes valid inputs');
+$okErrors = $vOk->validate([
+    'name' => 'Sara',
+    'email' => 'sara@example.com',
+    'password' => 'Password123',
+    'password_confirm' => 'Password123',
+    'role' => 'student',
+    'rate' => '35',
+], [
+    'name' => 'required|min:2|max:100',
+    'email' => 'required|email',
+    'password' => 'required|min:8|matches:password_confirm',
+    'role' => 'required|in:student,tutor',
+    'rate' => 'required|numeric|between:5,500',
+]);
+assertTrue(empty($okErrors) && !$vOk->fails(), 'Validator::validate() passes valid inputs');
+
+// 4b. Global helpers: flash(), old(), auth()
+flash('info', 'Hello');
+assertTrue(flash('info') === 'Hello' && flash('info') === null, 'flash() helper sets and consumes message');
+flash_old(['name' => 'Maya', 'password' => 'secret']);
+assertTrue(old('name') === 'Maya' && old('password') === '', 'old() retrieves flashed input and strips password');
+assertTrue(auth() === null, 'auth() returns null when logged out');
 
 // 5. Base path resolution for XAMPP root .htaccess vs direct /public access
 $_SERVER['SCRIPT_NAME'] = '/tutorconnect/public/index.php';

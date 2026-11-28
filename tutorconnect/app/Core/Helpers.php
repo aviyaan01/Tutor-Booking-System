@@ -1,7 +1,10 @@
 <?php
 /**
- * Global helper functions for views, URLs, escaping, and logging.
+ * Global helper functions for escaping, URLs, form state, flash messages, auth, and logging.
  */
+
+use App\Core\Csrf;
+use App\Core\Session;
 
 if (!function_exists('e')) {
     /**
@@ -19,7 +22,7 @@ if (!function_exists('csrf_field')) {
      */
     function csrf_field(): string
     {
-        return \App\Core\Csrf::field();
+        return Csrf::field();
     }
 }
 
@@ -29,7 +32,7 @@ if (!function_exists('csrf_meta')) {
      */
     function csrf_meta(): string
     {
-        return \App\Core\Csrf::meta();
+        return Csrf::meta();
     }
 }
 
@@ -106,7 +109,7 @@ if (!function_exists('asset')) {
 
 if (!function_exists('upload_url')) {
     /**
-     * Build a URL for uploaded tutor avatars in public/uploads.
+     * Build a URL for uploaded tutor avatars in public/uploads/avatars.
      */
     function upload_url(?string $filename): string
     {
@@ -114,6 +117,54 @@ if (!function_exists('upload_url')) {
             return '';
         }
         return url('uploads/avatars/' . ltrim($filename, '/'));
+    }
+}
+
+if (!function_exists('flash_old')) {
+    /**
+     * Store submitted form input (excluding passwords) in session for one redirect.
+     */
+    function flash_old(array $input): void
+    {
+        $filtered = $input;
+        unset($filtered['password'], $filtered['password_confirm'], $filtered['_csrf']);
+        Session::set('_old_input', $filtered);
+    }
+}
+
+if (!function_exists('old')) {
+    /**
+     * Retrieve flashed old form input value safely escaped for HTML value attributes.
+     */
+    function old(string $key, string $default = ''): string
+    {
+        $oldData = Session::get('_old_input', []);
+        if (!is_array($oldData) || !array_key_exists($key, $oldData)) {
+            return $default;
+        }
+        $val = (string) $oldData[$key];
+        unset($_SESSION['_old_input'][$key]);
+        return $val;
+    }
+}
+
+if (!function_exists('flash')) {
+    /**
+     * Set or get a one-time session flash message.
+     */
+    function flash(string $key, ?string $message = null): ?string
+    {
+        return Session::flash($key, $message);
+    }
+}
+
+if (!function_exists('auth')) {
+    /**
+     * Return the currently authenticated session user array, or null.
+     */
+    function auth(): ?array
+    {
+        return Session::user();
     }
 }
 

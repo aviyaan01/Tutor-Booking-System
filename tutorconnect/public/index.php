@@ -14,11 +14,16 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
+// Never expose raw PHP errors or stack traces in browser responses.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
 use App\Core\Router;
 use App\Core\Session;
 
 require_once dirname(__DIR__) . '/config/config.php';
-require_once dirname(__DIR__) . '/app/Core/Helpers.php';
+require_once dirname(__DIR__) . '/app/Core/helpers.php';
 
 // Simple PSR-4-style autoloader for App\* classes.
 spl_autoload_register(static function (string $class): void {
@@ -33,27 +38,66 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
-// Log uncaught exceptions and show a safe generic message to users.
-set_exception_handler(static function (Throwable $e): void {
-    log_error('Uncaught exception', $e);
+/**
+ * Render safe 500 JSON or HTML response without leaking internal details or stack traces.
+ */
+$renderFriendly500 = static function (): void {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
     $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
-    $uri = $_SERVER['REQUEST_URI'] ?? '';
+    $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
     $isAjax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
 
-    if (str_contains($accept, 'application/json') || $isAjax || str_contains($uri, '/api/')) {
-        http_response_code(500);
-        header('Content-Type: application/json; charset=utf-8');
+    $rawUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $base = base_path_url();
+    $relPath = ($base !== '' && ($rawUri === $base || str_starts_with($rawUri, $base . '/')))
+        ? substr($rawUri, strlen($base))
+        : $rawUri;
+    $relPath = '/' . trim($relPath, '/');
+    $isApi = $relPath === '/api' || str_starts_with($relPath, '/api/');
+
+    http_response_code(500);
+
+    if ($isApi || str_contains($accept, 'application/json') || str_contains($contentType, 'application/json') || $isAjax) {
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+        }
         echo json_encode([
             'success' => false,
             'message' => 'Something went wrong, please try again.',
             'data' => null,
         ]);
-        exit;
+        return;
     }
 
-    http_response_code(500);
     $pageTitle = 'Server Error';
     require dirname(__DIR__) . '/app/Views/errors/500.php';
+};
+
+// Convert reportable PHP warnings/notices into exceptions so they are logged cleanly.
+set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+    if (!(error_reporting() & $severity)) {
+        return false;
+    }
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+
+// Log uncaught exceptions to storage/logs/app.log and display a generic error response.
+set_exception_handler(static function (Throwable $e) use ($renderFriendly500): void {
+    log_error('Uncaught exception', $e);
+    $renderFriendly500();
+    exit;
+});
+
+// Catch fatal errors at shutdown (e.g. E_ERROR / E_PARSE in included files) safely.
+register_shutdown_function(static function () use ($renderFriendly500): void {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        log_error(sprintf('Fatal error [%d]: %s in %s:%d', $err['type'], $err['message'], $err['file'], $err['line']));
+        $renderFriendly500();
+    }
 });
 
 Session::start();
