@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 use App\Core\Csrf;
 use App\Core\Database;
+use App\Core\Model;
 use App\Core\Router;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\User;
 use App\Services\BookingService;
 
 require_once dirname(__DIR__) . '/config/config.php';
@@ -177,6 +179,57 @@ $_SERVER['HTTP_X_CSRF_TOKEN'] = Csrf::token();
 $routerTest->dispatch('POST', '/api/items/99');
 assertTrue($matchedRoute === ['POST_API', '99'], 'Router dispatches /api grouped POST route when X-CSRF-Token is valid');
 unset($_SERVER['HTTP_X_CSRF_TOKEN']);
+
+// 7. Base Model & User Model (in-memory SQLite PDO verification)
+$memDb = new PDO('sqlite::memory:', null, null, [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+]);
+$memDb->exec(
+    'CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT "student",
+        status TEXT NOT NULL DEFAULT "active",
+        avatar TEXT NULL,
+        dark_mode INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )'
+);
+$userModel = new User($memDb);
+assertTrue($userModel instanceof Model, 'User extends base App\\Core\\Model');
+
+$newId = $userModel->create('Sara Ahmed', 'SARA@Example.com', password_hash('Password123', PASSWORD_DEFAULT), 'student');
+assertTrue($newId === 1, 'User::create() inserts user and returns ID');
+
+$byEmail = $userModel->findByEmail('sara@example.com');
+assertTrue($byEmail !== null && $byEmail['name'] === 'Sara Ahmed' && $byEmail['status'] === 'active', 'User::findByEmail() normalizes email and returns user');
+
+$byId = $userModel->findById($newId);
+assertTrue($byId !== null && !isset($byId['password_hash']), 'User::findById() returns safe profile fields without password_hash');
+
+assertTrue($userModel->emailExists('sara@example.com') === true, 'User::emailExists() detects existing email');
+assertTrue($userModel->emailExists('sara@example.com', $newId) === false, 'User::emailExists() ignores specified user ID');
+
+$userModel->updateProfile($newId, 'Sara K.', 'sara.k@example.com');
+$updated = $userModel->findById($newId);
+assertTrue($updated['name'] === 'Sara K.' && $updated['email'] === 'sara.k@example.com', 'User::updateProfile() updates name and email');
+
+$newHash = password_hash('NewPass456', PASSWORD_DEFAULT);
+$userModel->updatePassword($newId, $newHash);
+$withNewPw = $userModel->findByEmail('sara.k@example.com');
+assertTrue(password_verify('NewPass456', $withNewPw['password_hash']), 'User::updatePassword() updates password hash');
+
+$userModel->setStatus($newId, 'suspended');
+$userModel->setAvatar($newId, 'avatar_123.png');
+$userModel->setDarkMode($newId, true);
+$finalUser = $userModel->findById($newId);
+assertTrue(
+    $finalUser['status'] === 'suspended' && $finalUser['avatar'] === 'avatar_123.png' && (int) $finalUser['dark_mode'] === 1,
+    'User::setStatus(), setAvatar(), and setDarkMode() persist updates'
+);
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
