@@ -13,6 +13,7 @@ use App\Core\Model;
 use App\Core\Router;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\Slot;
 use App\Models\Subject;
 use App\Models\TutorProfile;
 use App\Models\User;
@@ -417,6 +418,37 @@ $tpModel->saveTutorProfile($tutorId, [
 ], [$s2]);
 $reloadedTp = $tpModel->findByUserId($tutorId);
 assertTrue($reloadedTp !== null && $reloadedTp['subject_ids'] === [$s2], 'TutorProfile::saveTutorProfile() replaces subject set cleanly');
+
+// 14. Slot overlap detection and pagination (10 per page)
+$memDb->exec(
+    'CREATE TABLE availability_slots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tutor_id INTEGER NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT "open",
+        UNIQUE(tutor_id, start_time)
+    )'
+);
+$slotModel = new Slot($memDb);
+$nowFixed = '2026-12-01 08:00:00';
+// Create 12 upcoming slots (2 hours apart so non-overlapping)
+for ($i = 0; $i < 12; $i++) {
+    $dayNum = 2 + intdiv($i, 4);
+    $hr = 9 + (($i % 4) * 2);
+    $sStr = sprintf('2026-12-%02d %02d:00:00', $dayNum, $hr);
+    $eStr = sprintf('2026-12-%02d %02d:00:00', $dayNum, $hr + 1);
+    $slotModel->create($tutorId, $sStr, $eStr, 'open');
+}
+assertTrue($slotModel->hasOverlap($tutorId, '2026-12-02 09:30:00', '2026-12-02 10:30:00') === true, 'Slot::hasOverlap() detects partial overlap with 09:00-10:00');
+assertTrue($slotModel->hasOverlap($tutorId, '2026-12-02 10:00:00', '2026-12-02 11:00:00') === false, 'Slot::hasOverlap() allows back-to-back slot 10:00-11:00');
+
+$page1 = $slotModel->getUpcomingPaginated($tutorId, 1, 10, $nowFixed);
+$page2 = $slotModel->getUpcomingPaginated($tutorId, 2, 10, $nowFixed);
+assertTrue(
+    $page1['total'] === 12 && $page1['total_pages'] === 2 && count($page1['slots']) === 10 && count($page2['slots']) === 2,
+    'Slot::getUpcomingPaginated() returns 10 slots on page 1 and 2 on page 2'
+);
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

@@ -34,6 +34,8 @@ $router->get('/bookings', 'BookingController@studentIndex');
 $router->get('/tutor/dashboard', 'TutorDashboardController@index');
 $router->get('/tutor/profile', 'TutorDashboardController@showProfile');
 $router->post('/tutor/profile', 'TutorDashboardController@updateProfile');
+$router->get('/tutor/availability', 'TutorDashboardController@showAvailability');
+$router->post('/tutor/availability', 'TutorDashboardController@createAvailability');
 $router->get('/admin', 'AdminController@index');
 
 // JSON API routes under /api prefix

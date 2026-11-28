@@ -20,7 +20,8 @@
         <div class="card shadow-sm border-0 h-100">
             <div class="card-body">
                 <h2 class="h6 fw-bold mb-2"><i class="bi bi-clock-history me-2 text-primary"></i>Availability Slots</h2>
-                <p class="small text-muted mb-0">Publish open time slots for students to book.</p>
+                <p class="small text-muted mb-3">Publish open time slots for students to book.</p>
+                <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-outline-primary btn-sm">Manage Availability</a>
             </div>
         </div>
     </div>

@@ -125,3 +125,92 @@
         }
     });
 })();
+
+(function () {
+    'use strict';
+
+    const availForm = document.getElementById('tutorAvailabilityForm');
+    if (!availForm) return;
+
+    const dateInput = document.getElementById('slotDate');
+    const dateErr = document.getElementById('slotDateError');
+    const startInput = document.getElementById('slotStartTime');
+    const startErr = document.getElementById('slotStartTimeError');
+    const endInput = document.getElementById('slotEndTime');
+    const endErr = document.getElementById('slotEndTimeError');
+
+    function setErr(inputEl, errEl, msg) {
+        if (!inputEl || !errEl) return true;
+        if (msg) {
+            inputEl.classList.add('is-invalid');
+            errEl.textContent = msg;
+            return false;
+        }
+        inputEl.classList.remove('is-invalid');
+        errEl.textContent = '';
+        return true;
+    }
+
+    function validateSlotForm() {
+        const dateVal = (dateInput?.value || '').trim();
+        const startVal = (startInput?.value || '').trim();
+        const endVal = (endInput?.value || '').trim();
+
+        let ok = true;
+        if (!dateVal) {
+            ok = setErr(dateInput, dateErr, "Date can't be empty.") && ok;
+        } else {
+            setErr(dateInput, dateErr, '');
+        }
+
+        if (!startVal) {
+            ok = setErr(startInput, startErr, "Start time can't be empty.") && ok;
+        } else {
+            setErr(startInput, startErr, '');
+        }
+
+        if (!endVal) {
+            ok = setErr(endInput, endErr, "End time can't be empty.") && ok;
+        } else {
+            setErr(endInput, endErr, '');
+        }
+
+        if (!dateVal || !startVal || !endVal) {
+            return false;
+        }
+
+        const startDt = new Date(`${dateVal}T${startVal}:00Z`);
+        const endDt = new Date(`${dateVal}T${endVal}:00Z`);
+        if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) {
+            return setErr(dateInput, dateErr, 'Please provide a valid date and time.');
+        }
+
+        if (startDt.getTime() <= Date.now()) {
+            ok = setErr(startInput, startErr, 'Slot start time must be in the future.') && ok;
+        }
+
+        if (endDt <= startDt) {
+            ok = setErr(endInput, endErr, 'End time must be after start time.') && ok;
+        } else {
+            const mins = (endDt.getTime() - startDt.getTime()) / 60000;
+            if (mins < 30) {
+                ok = setErr(endInput, endErr, 'Slot duration must be at least 30 minutes.') && ok;
+            } else if (mins > 240) {
+                ok = setErr(endInput, endErr, 'Slot duration cannot exceed 4 hours.') && ok;
+            }
+        }
+
+        return ok;
+    }
+
+    [dateInput, startInput, endInput].forEach((el) => {
+        el?.addEventListener('change', validateSlotForm);
+    });
+
+    availForm.addEventListener('submit', (e) => {
+        if (!validateSlotForm()) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    });
+})();

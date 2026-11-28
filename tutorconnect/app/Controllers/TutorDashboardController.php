@@ -10,6 +10,7 @@ use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Availability;
 use App\Models\Booking;
+use App\Models\Slot;
 use App\Models\Subject;
 use App\Models\TutorProfile;
 use DateTimeImmutable;
@@ -146,6 +147,133 @@ class TutorDashboardController extends Controller
         flash_old($oldInput);
         flash('error', reset($errors) ?: 'Please fix the highlighted errors.');
         $this->redirect('tutor/profile');
+    }
+
+    public function showAvailability(): void
+    {
+        $tutor = $this->requireRole(['tutor'], false);
+
+        try {
+            $page = max(1, (int) ($_GET['page'] ?? 1));
+            $perPage = defined('ITEMS_PER_PAGE') ? (int) ITEMS_PER_PAGE : 10;
+
+            $slotModel = new Slot();
+            $pagination = $slotModel->getUpcomingPaginated((int) $tutor['id'], $page, $perPage);
+
+            $errors = Session::get('_avail_errors', []);
+            Session::remove('_avail_errors');
+
+            $this->render('tutor/availability', [
+                'pageTitle' => 'Manage Availability',
+                'slots' => $pagination['slots'],
+                'pagination' => $pagination,
+                'errors' => is_array($errors) ? $errors : [],
+            ]);
+        } catch (\Throwable $e) {
+            log_error('TutorDashboardController::showAvailability failed', $e);
+            $this->render('errors/500', ['pageTitle' => 'Error']);
+        }
+    }
+
+    public function createAvailability(): void
+    {
+        $tutor = $this->requireRole(['tutor'], false);
+        $this->requireCsrf(false);
+
+        $date = trim((string) ($_POST['date'] ?? ''));
+        $startTime = trim((string) ($_POST['start_time'] ?? ''));
+        $endTime = trim((string) ($_POST['end_time'] ?? ''));
+
+        $validator = new Validator();
+        $validator->required([
+            'date' => $date,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+        ], [
+            'date' => 'Date',
+            'start_time' => 'Start time',
+            'end_time' => 'End time',
+        ]);
+
+        if ($date !== '') {
+            $validator->dateFormat('date', $date, 'Y-m-d', 'Date');
+        }
+        if ($startTime !== '') {
+            $validator->timeFormat('start_time', $startTime, 'H:i', 'Start time');
+        }
+        if ($endTime !== '') {
+            $validator->timeFormat('end_time', $endTime, 'H:i', 'End time');
+        }
+
+        $oldInput = [
+            'date' => $date,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+        ];
+
+        if ($validator->fails()) {
+            $this->failAvailability($validator->errors(), $oldInput);
+        }
+
+        $startDt = DateTimeImmutable::createFromFormat('Y-m-d H:i', "{$date} {$startTime}");
+        $endDt = DateTimeImmutable::createFromFormat('Y-m-d H:i', "{$date} {$endTime}");
+        $now = new DateTimeImmutable('now');
+
+        if (!$startDt || !$endDt) {
+            $validator->addError('date', 'Please provide a valid date and time.');
+            $this->failAvailability($validator->errors(), $oldInput);
+        }
+
+        if ($startDt <= $now) {
+            $validator->addError('start_time', 'Slot start time must be in the future.');
+        }
+
+        if ($endDt <= $startDt) {
+            $validator->addError('end_time', 'End time must be after start time.');
+        } else {
+            $minutes = (int) (($endDt->getTimestamp() - $startDt->getTimestamp()) / 60);
+            if ($minutes < 30) {
+                $validator->addError('end_time', 'Slot duration must be at least 30 minutes.');
+            } elseif ($minutes > 240) {
+                $validator->addError('end_time', 'Slot duration cannot exceed 4 hours.');
+            }
+        }
+
+        if ($validator->fails()) {
+            $this->failAvailability($validator->errors(), $oldInput);
+        }
+
+        try {
+            $tutorId = (int) $tutor['id'];
+            $profileModel = new TutorProfile();
+            if (!$profileModel->findByUserId($tutorId)) {
+                $profileModel->createDefault($tutorId);
+            }
+
+            $startSql = $startDt->format('Y-m-d H:i:s');
+            $endSql = $endDt->format('Y-m-d H:i:s');
+
+            $slotModel = new Slot();
+            if ($slotModel->hasOverlap($tutorId, $startSql, $endSql)) {
+                $validator->addError('start_time', 'This slot overlaps an existing slot in your schedule.');
+                $this->failAvailability($validator->errors(), $oldInput);
+            }
+
+            $slotModel->create($tutorId, $startSql, $endSql, 'open');
+            flash('success', 'Availability slot added.');
+            $this->redirect('tutor/availability');
+        } catch (\Throwable $e) {
+            log_error('TutorDashboardController::createAvailability failed', $e);
+            $this->failAvailability(['date' => 'Something went wrong, please try again.'], $oldInput);
+        }
+    }
+
+    private function failAvailability(array $errors, array $oldInput): never
+    {
+        Session::set('_avail_errors', $errors);
+        flash_old($oldInput);
+        flash('error', reset($errors) ?: 'Please fix the highlighted errors.');
+        $this->redirect('tutor/availability');
     }
 
     public function apiUpdateProfile(): void

@@ -73,6 +73,9 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                     <li class="nav-item">
                         <a class="nav-link" href="<?= e(url('tutor/profile')) ?>">Tutor Profile</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= e(url('tutor/availability')) ?>">Availability</a>
+                    </li>
                 <?php elseif ($currentUser && $currentUser['role'] === 'admin'): ?>
                     <li class="nav-item">
                         <a class="nav-link" href="<?= e(url('admin')) ?>">Admin Panel</a>
