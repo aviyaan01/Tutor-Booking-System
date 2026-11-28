@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
 use App\Core\Model;
@@ -255,6 +256,26 @@ assertTrue($tpRow !== false && (int) $tpRow['user_id'] === $tutorId && $tpRow['m
 
 $adminRoleCheck = (new Validator())->validate(['role' => 'admin'], ['role' => 'required|in:student,tutor']);
 assertTrue(isset($adminRoleCheck['role']), 'Signup validator blocks admin role');
+
+// 9. Session::setUser() minimal user data & Controller::requireLogin() active user check
+Database::setConnection($memDb);
+$activeRow = $userModel->findByEmail('newtutor@example.com');
+Session::setUser($activeRow);
+$sessUser = Session::user();
+assertTrue(
+    array_keys($sessUser) === ['id', 'name', 'email', 'role'] && !isset($sessUser['password_hash']),
+    'Session::setUser() stores only minimal user data (id, name, email, role)'
+);
+$ctrlProbe = new class extends Controller {
+    public function verifyActive(): array
+    {
+        return $this->requireLogin(true);
+    }
+};
+$verifiedUser = $ctrlProbe->verifyActive();
+assertTrue($verifiedUser['id'] === (int) $activeRow['id'] && $verifiedUser['status'] === 'active', 'Controller::requireLogin() validates active user from DB');
+Session::logout();
+Database::setConnection(null);
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

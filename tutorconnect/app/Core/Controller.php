@@ -6,6 +6,7 @@
 
 namespace App\Core;
 
+use App\Models\User;
 use RuntimeException;
 
 class Controller
@@ -127,19 +128,50 @@ class Controller
     }
 
     /**
-     * Stub: Require an authenticated user (full DB status checks added in Auth task).
+     * Require an authenticated, active user. Redirects guests/suspended users to /login
+     * (or returns 401 JSON for API/AJAX requests).
      */
     protected function requireLogin(bool $asJson = false): array
     {
-        $user = Session::user();
-        if (!$user) {
+        $sessionUser = Session::user();
+        if (!$sessionUser || empty($sessionUser['id'])) {
             if ($asJson) {
                 $this->json(false, 'Please log in to continue.', null, 401);
             }
             Session::flash('error', 'Please log in to continue.');
             $this->redirect('login');
         }
-        return $user;
+
+        try {
+            $dbUser = (new User())->findById((int) $sessionUser['id']);
+            if (!$dbUser || ($dbUser['status'] ?? '') !== 'active') {
+                Session::logout();
+                Session::start();
+                $message = $dbUser
+                    ? 'Your account has been suspended. Please contact an administrator.'
+                    : 'Your session is no longer valid. Please log in again.';
+                if ($asJson) {
+                    $this->json(false, $message, null, 401);
+                }
+                Session::flash('error', $message);
+                $this->redirect('login');
+            }
+
+            return [
+                'id' => (int) $dbUser['id'],
+                'name' => (string) $dbUser['name'],
+                'email' => (string) $dbUser['email'],
+                'role' => (string) $dbUser['role'],
+                'status' => (string) $dbUser['status'],
+            ];
+        } catch (\Throwable $e) {
+            log_error('Controller::requireLogin verification failed', $e);
+            if ($asJson) {
+                $this->json(false, 'Something went wrong, please try again.', null, 500);
+            }
+            Session::flash('error', 'Something went wrong, please try again.');
+            $this->redirect('login');
+        }
     }
 
     /**

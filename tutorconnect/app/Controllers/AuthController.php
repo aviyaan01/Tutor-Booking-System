@@ -20,8 +20,12 @@ class AuthController extends Controller
             $this->redirectByRole(Session::userRole() ?? 'student');
         }
 
+        $errors = Session::get('_login_errors', []);
+        Session::remove('_login_errors');
+
         $this->render('auth/login', [
             'pageTitle' => 'Log In',
+            'errors' => is_array($errors) ? $errors : [],
         ]);
     }
 
@@ -29,15 +33,22 @@ class AuthController extends Controller
     {
         $this->requireCsrf(false);
 
-        $email = trim((string) ($_POST['email'] ?? ''));
+        $email = strtolower(trim((string) ($_POST['email'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
 
         $validator = new Validator();
-        $validator->required(['email' => $email, 'password' => $password], ['email' => 'Email', 'password' => 'Password'])
-            ->email('email', $email);
+        $validator->validate([
+            'email' => $email,
+            'password' => $password,
+        ], [
+            'email' => 'required|email|max:150',
+            'password' => 'required',
+        ]);
 
         if ($validator->fails()) {
-            Session::flash('error', $validator->firstError());
+            Session::set('_login_errors', $validator->errors());
+            flash_old(['email' => $email]);
+            flash('error', $validator->firstError() ?: 'Please fix the highlighted errors.');
             $this->redirect('login');
         }
 
@@ -46,21 +57,24 @@ class AuthController extends Controller
             $user = $userModel->findByEmail($email);
 
             if (!$user || !password_verify($password, $user['password_hash'])) {
-                Session::flash('error', 'Invalid email or password.');
+                flash_old(['email' => $email]);
+                flash('error', 'Invalid email or password.');
                 $this->redirect('login');
             }
 
-            if (($user['status'] ?? 'active') !== 'active') {
-                Session::flash('error', 'Your account has been suspended. Contact an administrator.');
+            if (($user['status'] ?? '') !== 'active') {
+                flash_old(['email' => $email]);
+                flash('error', 'Your account has been suspended. Please contact an administrator.');
                 $this->redirect('login');
             }
 
             Session::setUser($user);
-            Session::flash('success', 'Welcome back, ' . $user['name'] . '!');
+            flash('success', 'Welcome back, ' . $user['name'] . '!');
             $this->redirectByRole($user['role']);
         } catch (\Throwable $e) {
             log_error('AuthController::login failed', $e);
-            Session::flash('error', 'Something went wrong, please try again.');
+            flash_old(['email' => $email]);
+            flash('error', 'Something went wrong, please try again.');
             $this->redirect('login');
         }
     }
@@ -155,7 +169,8 @@ class AuthController extends Controller
         $this->requireCsrf(false);
         Session::logout();
         Session::start();
-        Session::flash('success', 'You have been logged out.');
+        Session::regenerate();
+        flash('success', 'You have been logged out.');
         $this->redirect('login');
     }
 
