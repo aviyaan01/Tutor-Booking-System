@@ -40,6 +40,14 @@
     flex-shrink: 0;
 }
 
+.tc-nav-avatar,
+.tc-nav-avatar-placeholder {
+    width: 32px;
+    height: 32px;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
 .slot-btn.active {
     background-color: var(--bs-primary);
     color: #fff;

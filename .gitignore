@@ -4,9 +4,10 @@
 !.env.example
 tutorconnect/config/database.php
 
-# Uploaded files (preserve directory placeholders)
+# Uploaded files (preserve directory placeholders & security .htaccess)
 tutorconnect/public/uploads/*
 !tutorconnect/public/uploads/.gitkeep
+!tutorconnect/public/uploads/.htaccess
 !tutorconnect/public/uploads/avatars/
 tutorconnect/public/uploads/avatars/*
 !tutorconnect/public/uploads/avatars/.gitkeep

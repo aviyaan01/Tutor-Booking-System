@@ -163,6 +163,7 @@ class Controller
                 'email' => (string) $dbUser['email'],
                 'role' => (string) $dbUser['role'],
                 'status' => (string) $dbUser['status'],
+                'avatar' => $dbUser['avatar'] ?? null,
             ];
         } catch (\Throwable $e) {
             log_error('Controller::requireLogin verification failed', $e);

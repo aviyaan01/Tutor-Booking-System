@@ -16,6 +16,7 @@ use App\Core\Validator;
 use App\Models\TutorProfile;
 use App\Models\User;
 use App\Services\BookingService;
+use App\Services\FileUploader;
 use App\Services\LoginThrottle;
 
 require_once dirname(__DIR__) . '/config/config.php';
@@ -264,8 +265,8 @@ $activeRow = $userModel->findByEmail('newtutor@example.com');
 Session::setUser($activeRow);
 $sessUser = Session::user();
 assertTrue(
-    array_keys($sessUser) === ['id', 'name', 'email', 'role'] && !isset($sessUser['password_hash']),
-    'Session::setUser() stores only minimal user data (id, name, email, role)'
+    array_keys($sessUser) === ['id', 'name', 'email', 'role', 'avatar'] && !isset($sessUser['password_hash']),
+    'Session::setUser() stores only minimal user data (id, name, email, role, avatar)'
 );
 $ctrlProbe = new class extends Controller {
     public function verifyActive(): array
@@ -324,6 +325,45 @@ assertTrue($userModel->emailExists('newtutor@example.com', $user2Id) === true, '
 assertTrue($userModel->emailExists('other@example.com', $user2Id) === false, 'Profile update allows keeping own email');
 $storedPwHash = $userModel->getPasswordHash($user2Id);
 assertTrue($storedPwHash !== null && password_verify('Password123', $storedPwHash), 'User::getPasswordHash() returns stored bcrypt hash for verification');
+
+// 12. FileUploader MIME validation (real finfo, not filename extension), size limit, and safe old file deletion
+$tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tc_upload_test_' . bin2hex(random_bytes(4));
+@mkdir($tmpDir, 0755, true);
+$uploader = new FileUploader($tmpDir);
+
+$fakePhpFile = $tmpDir . DIRECTORY_SEPARATOR . 'evil.jpg';
+file_put_contents($fakePhpFile, '<?php echo "hacked"; ?>');
+$mimeReject = $uploader->validateImageFile([
+    'name' => 'evil.jpg',
+    'tmp_name' => $fakePhpFile,
+    'size' => filesize($fakePhpFile),
+    'error' => UPLOAD_ERR_OK,
+]);
+assertTrue($mimeReject['ok'] === false && str_contains($mimeReject['message'], 'JPG, PNG, and WEBP'), 'FileUploader rejects PHP file disguised with .jpg extension via finfo');
+
+$validPng = $tmpDir . DIRECTORY_SEPARATOR . 'avatar.png';
+// Minimal valid 1x1 PNG binary
+file_put_contents($validPng, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+$pngOk = $uploader->validateImageFile([
+    'name' => 'avatar.png',
+    'tmp_name' => $validPng,
+    'size' => filesize($validPng),
+    'error' => UPLOAD_ERR_OK,
+]);
+assertTrue($pngOk['ok'] === true && $pngOk['ext'] === 'png', 'FileUploader accepts genuine PNG via finfo');
+
+$oversizeReject = $uploader->validateImageFile([
+    'name' => 'big.png',
+    'tmp_name' => $validPng,
+    'size' => (2 * 1024 * 1024) + 10,
+    'error' => UPLOAD_ERR_OK,
+]);
+assertTrue($oversizeReject['ok'] === false && str_contains($oversizeReject['message'], '2 MB'), 'FileUploader rejects files larger than 2 MB');
+
+$uploader->deleteOldFile('avatar.png');
+assertTrue(!is_file($validPng), 'FileUploader::deleteOldFile() deletes old avatar file');
+@unlink($fakePhpFile);
+@rmdir($tmpDir);
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

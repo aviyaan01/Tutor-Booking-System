@@ -5,9 +5,13 @@
 
 declare(strict_types=1);
 
-// Allow PHP's built-in server to serve existing static files directly.
+// Allow PHP's built-in server to serve existing static files directly (never execute PHP in uploads/).
 if (PHP_SAPI === 'cli-server') {
     $requestedPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    if (str_starts_with($requestedPath, '/uploads/') && preg_match('/\.ph(p[0-9]?|tml|ar)$/i', $requestedPath)) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
     $staticFile = __DIR__ . $requestedPath;
     if ($requestedPath !== '/' && is_file($staticFile)) {
         return false;

@@ -10,6 +10,7 @@ use App\Core\Controller;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Models\User;
+use App\Services\FileUploader;
 
 class ProfileController extends Controller
 {
@@ -23,11 +24,15 @@ class ProfileController extends Controller
         $passwordErrors = Session::get('_password_errors', []);
         Session::remove('_password_errors');
 
+        $avatarErrors = Session::get('_avatar_errors', []);
+        Session::remove('_avatar_errors');
+
         $this->render('profile/index', [
             'pageTitle' => 'My Profile',
             'user' => $user,
             'errors' => is_array($errors) ? $errors : [],
             'passwordErrors' => is_array($passwordErrors) ? $passwordErrors : [],
+            'avatarErrors' => is_array($avatarErrors) ? $avatarErrors : [],
         ]);
     }
 
@@ -120,6 +125,39 @@ class ProfileController extends Controller
             $this->redirect('profile');
         } catch (\Throwable $e) {
             log_error('ProfileController::changePassword failed', $e);
+            flash('error', 'Something went wrong, please try again.');
+            $this->redirect('profile');
+        }
+    }
+
+    public function uploadAvatar(): void
+    {
+        $user = $this->requireLogin(false);
+        $this->requireCsrf(false);
+
+        try {
+            $uploader = new FileUploader();
+            $result = $uploader->uploadAvatar($_FILES['avatar'] ?? [], $user['avatar'] ?? null);
+
+            if (!$result['ok']) {
+                Session::set('_avatar_errors', ['avatar' => $result['message']]);
+                flash('error', $result['message']);
+                $this->redirect('profile');
+            }
+
+            $userModel = new User();
+            $userModel->setAvatar((int) $user['id'], $result['filename']);
+
+            $sessionUser = Session::user();
+            if ($sessionUser) {
+                $sessionUser['avatar'] = $result['filename'];
+                Session::set('user', $sessionUser);
+            }
+
+            flash('success', 'Profile photo updated successfully.');
+            $this->redirect('profile');
+        } catch (\Throwable $e) {
+            log_error('ProfileController::uploadAvatar failed', $e);
             flash('error', 'Something went wrong, please try again.');
             $this->redirect('profile');
         }

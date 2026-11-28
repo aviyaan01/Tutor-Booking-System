@@ -105,6 +105,7 @@ class Session
             'name' => (string) $user['name'],
             'email' => (string) $user['email'],
             'role' => (string) $user['role'],
+            'avatar' => $user['avatar'] ?? null,
         ];
     }
 

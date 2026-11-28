@@ -71,9 +71,18 @@ $flashInfo = $flashInfo ?? flash('info');
 
             <div class="d-flex align-items-center gap-2">
                 <?php if ($currentUser): ?>
-                    <span class="text-white-50 small d-none d-lg-inline">
-                        <?= e($currentUser['name']) ?> (<?= e(ucfirst($currentUser['role'])) ?>)
-                    </span>
+                    <a href="<?= e(url('profile')) ?>" class="d-flex align-items-center gap-2 text-decoration-none text-white">
+                        <?php if (!empty($currentUser['avatar'])): ?>
+                            <img src="<?= e(upload_url($currentUser['avatar'])) ?>" alt="<?= e($currentUser['name']) ?>" class="tc-nav-avatar rounded-circle object-fit-cover border border-light">
+                        <?php else: ?>
+                            <span class="tc-nav-avatar-placeholder rounded-circle bg-light text-primary fw-bold d-inline-flex align-items-center justify-content-center">
+                                <?= e(strtoupper(mb_substr($currentUser['name'], 0, 1))) ?>
+                            </span>
+                        <?php endif; ?>
+                        <span class="small d-none d-lg-inline">
+                            <?= e($currentUser['name']) ?> (<?= e(ucfirst($currentUser['role'])) ?>)
+                        </span>
+                    </a>
                     <form method="POST" action="<?= e(url('logout')) ?>" class="d-inline m-0">
                         <?= csrf_field() ?>
                         <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>

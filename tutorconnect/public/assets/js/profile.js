@@ -55,6 +55,37 @@
         });
     }
 
+    // Avatar Upload Client-Side Validation
+    const avatarForm = document.getElementById('avatarForm');
+    if (avatarForm) {
+        const avatarInput = document.getElementById('profileAvatar');
+        const avatarError = document.getElementById('profileAvatarError');
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        const maxBytes = 2 * 1024 * 1024;
+
+        function validateAvatar() {
+            const file = avatarInput?.files?.[0];
+            if (!file) {
+                return setFieldError(avatarInput, avatarError, 'Please choose an image file to upload.');
+            }
+            if (!allowedTypes.includes(file.type)) {
+                return setFieldError(avatarInput, avatarError, 'Only JPG, PNG, and WEBP image files are allowed.');
+            }
+            if (file.size > maxBytes) {
+                return setFieldError(avatarInput, avatarError, 'Image size must not exceed 2 MB.');
+            }
+            return setFieldError(avatarInput, avatarError, '');
+        }
+
+        avatarInput?.addEventListener('change', validateAvatar);
+        avatarForm.addEventListener('submit', (e) => {
+            if (!validateAvatar()) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+    }
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     bindValidation(document.getElementById('profileForm'), {
