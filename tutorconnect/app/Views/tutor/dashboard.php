@@ -11,7 +11,8 @@
         <div class="card shadow-sm border-0 h-100">
             <div class="card-body">
                 <h2 class="h6 fw-bold mb-2"><i class="bi bi-person-badge me-2 text-primary"></i>Tutor Profile</h2>
-                <p class="small text-muted mb-0">Manage your bio, hourly rate, mode, education, and subjects taught.</p>
+                <p class="small text-muted mb-3">Manage your bio, hourly rate, mode, education, and subjects taught.</p>
+                <a href="<?= e(url('tutor/profile')) ?>" class="btn btn-outline-primary btn-sm">Edit Tutor Profile</a>
             </div>
         </div>
     </div>

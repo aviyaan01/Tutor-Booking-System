@@ -1,44 +1,33 @@
 <?php
 /**
- * TutorProfile model for search, profile management, and admin verification.
+ * TutorProfile model for tutor onboarding, subject replacement, search, and verification.
+ * All queries use PDO prepared statements exclusively.
  */
 
 namespace App\Models;
 
-use App\Core\Database;
-use PDO;
+use App\Core\Model;
 
-class TutorProfile
+class TutorProfile extends Model
 {
-    private PDO $db;
-
-    public function __construct(?PDO $db = null)
-    {
-        $this->db = $db ?? Database::getConnection();
-    }
-
     public function createDefault(int $userId): void
     {
-        $stmt = $this->db->prepare(
-            'INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, verified)
-             VALUES (?, ?, 25.00, ?, 0)'
+        $stmt = $this->db()->prepare(
+            'INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified)
+             VALUES (?, ?, 25.00, ?, ?, 0, 0)'
         );
-        $stmt->execute([$userId, '', 'online']);
+        $stmt->execute([$userId, '', 'online', '']);
     }
 
     public function findByUserId(int $userId): ?array
     {
-        $stmt = $this->db->prepare(
-            'SELECT u.id AS user_id, u.name, u.email, u.is_active,
-                    tp.bio, tp.hourly_rate, tp.teaching_mode, tp.location, tp.avatar_path, tp.is_verified,
-                    COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating,
-                    COUNT(DISTINCT r.id) AS review_count
+        $stmt = $this->db()->prepare(
+            'SELECT u.id AS user_id, u.name, u.email, u.status, u.avatar,
+                    tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
+                    tp.verified, tp.avg_rating, tp.review_count
              FROM users u
              INNER JOIN tutor_profiles tp ON tp.user_id = u.id
-             LEFT JOIN reviews r ON r.tutor_id = u.id
              WHERE u.id = ? AND u.role = ?
-             GROUP BY u.id, u.name, u.email, u.is_active,
-                      tp.bio, tp.hourly_rate, tp.teaching_mode, tp.location, tp.avatar_path, tp.is_verified
              LIMIT 1'
         );
         $stmt->execute([$userId, 'tutor']);
@@ -48,13 +37,13 @@ class TutorProfile
         }
 
         $row['subjects'] = $this->getSubjects($userId);
-        $row['subject_ids'] = array_map(static fn($s) => (int) $s['id'], $row['subjects']);
+        $row['subject_ids'] = array_map(static fn(array $s): int => (int) $s['id'], $row['subjects']);
         return $row;
     }
 
     public function getSubjects(int $tutorId): array
     {
-        $stmt = $this->db->prepare(
+        $stmt = $this->db()->prepare(
             'SELECT s.id, s.name
              FROM subjects s
              INNER JOIN tutor_subjects ts ON ts.subject_id = s.id
@@ -65,57 +54,60 @@ class TutorProfile
         return $stmt->fetchAll();
     }
 
-    public function updateProfile(int $userId, array $data, array $subjectIds): void
+    /**
+     * Save tutor profile fields and replace the tutor's subject set atomically in a transaction.
+     */
+    public function saveTutorProfile(int $userId, array $data, array $subjectIds): void
     {
-        $this->db->beginTransaction();
-        try {
-            $stmt = $this->db->prepare(
-                'UPDATE users SET name = ? WHERE id = ? AND role = ?'
-            );
-            $stmt->execute([trim($data['name']), $userId, 'tutor']);
+        $pdo = $this->db();
+        $pdo->beginTransaction();
 
-            if (array_key_exists('avatar_path', $data)) {
-                $stmt = $this->db->prepare(
+        try {
+            $existsStmt = $pdo->prepare('SELECT 1 FROM tutor_profiles WHERE user_id = ? LIMIT 1');
+            $existsStmt->execute([$userId]);
+
+            if ($existsStmt->fetchColumn()) {
+                $stmt = $pdo->prepare(
                     'UPDATE tutor_profiles
-                     SET bio = ?, hourly_rate = ?, teaching_mode = ?, location = ?, avatar_path = ?
+                     SET bio = ?, hourly_rate = ?, mode = ?, education = ?, experience_years = ?
                      WHERE user_id = ?'
                 );
                 $stmt->execute([
                     trim((string) $data['bio']),
                     (float) $data['hourly_rate'],
-                    $data['teaching_mode'],
-                    trim((string) ($data['location'] ?? '')),
-                    $data['avatar_path'],
+                    (string) $data['mode'],
+                    trim((string) $data['education']),
+                    (int) $data['experience_years'],
                     $userId,
                 ]);
             } else {
-                $stmt = $this->db->prepare(
-                    'UPDATE tutor_profiles
-                     SET bio = ?, hourly_rate = ?, teaching_mode = ?, location = ?
-                     WHERE user_id = ?'
+                $stmt = $pdo->prepare(
+                    'INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified)
+                     VALUES (?, ?, ?, ?, ?, ?, 0)'
                 );
                 $stmt->execute([
+                    $userId,
                     trim((string) $data['bio']),
                     (float) $data['hourly_rate'],
-                    $data['teaching_mode'],
-                    trim((string) ($data['location'] ?? '')),
-                    $userId,
+                    (string) $data['mode'],
+                    trim((string) $data['education']),
+                    (int) $data['experience_years'],
                 ]);
             }
 
-            // Replace tutor subjects cleanly inside the same transaction.
-            $delStmt = $this->db->prepare('DELETE FROM tutor_subjects WHERE tutor_id = ?');
+            // Replace tutor_subjects set inside the same transaction.
+            $delStmt = $pdo->prepare('DELETE FROM tutor_subjects WHERE tutor_id = ?');
             $delStmt->execute([$userId]);
 
-            $insStmt = $this->db->prepare('INSERT INTO tutor_subjects (tutor_id, subject_id) VALUES (?, ?)');
+            $insStmt = $pdo->prepare('INSERT INTO tutor_subjects (tutor_id, subject_id) VALUES (?, ?)');
             foreach ($subjectIds as $subjectId) {
                 $insStmt->execute([$userId, (int) $subjectId]);
             }
 
-            $this->db->commit();
+            $pdo->commit();
         } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
             }
             throw $e;
         }
@@ -126,8 +118,8 @@ class TutorProfile
      */
     public function search(array $filters): array
     {
-        $where = ['u.role = ?', 'u.is_active = 1', 'tp.is_verified = 1'];
-        $params = ['tutor'];
+        $where = ['u.role = ?', 'u.status = ?', 'tp.verified = ?'];
+        $params = ['tutor', 'active', 1];
 
         if (!empty($filters['subject_id'])) {
             $where[] = 'EXISTS (
@@ -143,13 +135,17 @@ class TutorProfile
             $params[] = (float) $filters['max_price'];
         }
 
-        if (!empty($filters['mode']) && in_array($filters['mode'], ['online', 'in_person', 'both'], true)) {
+        if (isset($filters['min_rating']) && $filters['min_rating'] !== '' && is_numeric($filters['min_rating'])) {
+            $where[] = 'tp.avg_rating >= ?';
+            $params[] = (float) $filters['min_rating'];
+        }
+
+        if (!empty($filters['mode']) && in_array($filters['mode'], ['online', 'offline', 'both'], true)) {
             if ($filters['mode'] === 'both') {
-                $where[] = 'tp.teaching_mode = ?';
+                $where[] = 'tp.mode = ?';
                 $params[] = 'both';
             } else {
-                // Tutors offering 'both' match either online or in_person searches.
-                $where[] = '(tp.teaching_mode = ? OR tp.teaching_mode = ?)';
+                $where[] = '(tp.mode = ? OR tp.mode = ?)';
                 $params[] = $filters['mode'];
                 $params[] = 'both';
             }
@@ -157,70 +153,59 @@ class TutorProfile
 
         if (!empty($filters['q'])) {
             $like = '%' . trim((string) $filters['q']) . '%';
-            $where[] = '(u.name LIKE ? OR tp.bio LIKE ? OR tp.location LIKE ?)';
+            $where[] = '(u.name LIKE ? OR tp.bio LIKE ? OR tp.education LIKE ?)';
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
-        }
-
-        $having = '';
-        if (isset($filters['min_rating']) && $filters['min_rating'] !== '' && is_numeric($filters['min_rating'])) {
-            $having = 'HAVING avg_rating >= ?';
-            $params[] = (float) $filters['min_rating'];
         }
 
         $orderBy = match ($filters['sort'] ?? 'rating') {
-            'price_asc' => 'tp.hourly_rate ASC, avg_rating DESC',
-            'price_desc' => 'tp.hourly_rate DESC, avg_rating DESC',
-            default => 'avg_rating DESC, review_count DESC, u.name ASC',
+            'price_asc' => 'tp.hourly_rate ASC, tp.avg_rating DESC',
+            'price_desc' => 'tp.hourly_rate DESC, tp.avg_rating DESC',
+            default => 'tp.avg_rating DESC, tp.review_count DESC, u.name ASC',
         };
 
-        $sql = 'SELECT u.id AS user_id, u.name, tp.bio, tp.hourly_rate, tp.teaching_mode,
-                       tp.location, tp.avatar_path, tp.is_verified,
-                       COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating,
-                       COUNT(DISTINCT r.id) AS review_count,
+        $sql = 'SELECT u.id AS user_id, u.name, u.avatar,
+                       tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
+                       tp.verified, tp.avg_rating, tp.review_count,
                        GROUP_CONCAT(DISTINCT s.name ORDER BY s.name SEPARATOR ", ") AS subject_names
                 FROM users u
                 INNER JOIN tutor_profiles tp ON tp.user_id = u.id
                 LEFT JOIN tutor_subjects ts ON ts.tutor_id = u.id
                 LEFT JOIN subjects s ON s.id = ts.subject_id AND s.is_active = 1
-                LEFT JOIN reviews r ON r.tutor_id = u.id
                 WHERE ' . implode(' AND ', $where) . '
-                GROUP BY u.id, u.name, tp.bio, tp.hourly_rate, tp.teaching_mode,
-                         tp.location, tp.avatar_path, tp.is_verified
-                ' . $having . '
+                GROUP BY u.id, u.name, u.avatar, tp.bio, tp.hourly_rate, tp.mode,
+                         tp.education, tp.experience_years, tp.verified, tp.avg_rating, tp.review_count
                 ORDER BY ' . $orderBy;
 
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->db()->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
     }
 
     public function listForAdmin(): array
     {
-        $stmt = $this->db->query(
-            'SELECT u.id AS user_id, u.name, u.email, u.is_active,
-                    tp.hourly_rate, tp.teaching_mode, tp.is_verified,
-                    COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating,
-                    COUNT(DISTINCT r.id) AS review_count,
+        $stmt = $this->db()->prepare(
+            'SELECT u.id AS user_id, u.name, u.email, u.status,
+                    tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
+                    tp.verified, tp.avg_rating, tp.review_count,
                     GROUP_CONCAT(DISTINCT s.name ORDER BY s.name SEPARATOR ", ") AS subject_names
              FROM users u
              INNER JOIN tutor_profiles tp ON tp.user_id = u.id
              LEFT JOIN tutor_subjects ts ON ts.tutor_id = u.id
              LEFT JOIN subjects s ON s.id = ts.subject_id
-             LEFT JOIN reviews r ON r.tutor_id = u.id
-             WHERE u.role = "tutor"
-             GROUP BY u.id, u.name, u.email, u.is_active,
-                      tp.hourly_rate, tp.teaching_mode, tp.is_verified
-             ORDER BY tp.is_verified ASC, u.created_at DESC'
+             WHERE u.role = ?
+             GROUP BY u.id, u.name, u.email, u.status, tp.hourly_rate, tp.mode,
+                      tp.education, tp.experience_years, tp.verified, tp.avg_rating, tp.review_count
+             ORDER BY tp.verified ASC, u.created_at DESC'
         );
+        $stmt->execute(['tutor']);
         return $stmt->fetchAll();
     }
 
     public function setVerified(int $tutorId, bool $verified): bool
     {
-        $stmt = $this->db->prepare('UPDATE tutor_profiles SET is_verified = ? WHERE user_id = ?');
-        $stmt->execute([$verified ? 1 : 0, $tutorId]);
-        return $stmt->rowCount() > 0;
+        $stmt = $this->db()->prepare('UPDATE tutor_profiles SET verified = ? WHERE user_id = ?');
+        return $stmt->execute([$verified ? 1 : 0, $tutorId]);
     }
 }

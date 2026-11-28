@@ -26,6 +26,128 @@ class TutorDashboardController extends Controller
         ]);
     }
 
+    public function showProfile(): void
+    {
+        $tutor = $this->requireRole(['tutor'], false);
+
+        try {
+            $profileModel = new TutorProfile();
+            $profile = $profileModel->findByUserId((int) $tutor['id']);
+            if (!$profile) {
+                $profileModel->createDefault((int) $tutor['id']);
+                $profile = $profileModel->findByUserId((int) $tutor['id']);
+            }
+
+            $subjects = (new Subject())->allActive();
+            $errors = Session::get('_tutor_profile_errors', []);
+            Session::remove('_tutor_profile_errors');
+
+            $oldSubjectIds = Session::get('_tutor_profile_old_subjects', null);
+            Session::remove('_tutor_profile_old_subjects');
+            $selectedSubjectIds = is_array($oldSubjectIds)
+                ? array_map('intval', $oldSubjectIds)
+                : ($profile['subject_ids'] ?? []);
+
+            $this->render('tutor/profile', [
+                'pageTitle' => 'Tutor Profile Setup',
+                'profile' => $profile,
+                'subjects' => $subjects,
+                'selectedSubjectIds' => $selectedSubjectIds,
+                'errors' => is_array($errors) ? $errors : [],
+            ]);
+        } catch (\Throwable $e) {
+            log_error('TutorDashboardController::showProfile failed', $e);
+            $this->render('errors/500', ['pageTitle' => 'Error']);
+        }
+    }
+
+    public function updateProfile(): void
+    {
+        $tutor = $this->requireRole(['tutor'], false);
+        $this->requireCsrf(false);
+
+        $bio = trim((string) ($_POST['bio'] ?? ''));
+        $hourlyRate = trim((string) ($_POST['hourly_rate'] ?? ''));
+        $mode = trim((string) ($_POST['mode'] ?? ''));
+        $education = trim((string) ($_POST['education'] ?? ''));
+        $experienceYears = trim((string) ($_POST['experience_years'] ?? ''));
+        $rawSubjectIds = $_POST['subject_ids'] ?? [];
+        if (!is_array($rawSubjectIds)) {
+            $rawSubjectIds = [];
+        }
+
+        $validator = new Validator();
+        $validator->validate([
+            'bio' => $bio,
+            'hourly_rate' => $hourlyRate,
+            'mode' => $mode,
+            'education' => $education,
+            'experience_years' => $experienceYears,
+        ], [
+            'bio' => 'required|min:10|max:2000',
+            'hourly_rate' => 'required|numeric',
+            'mode' => 'required|in:online,offline,both',
+            'education' => 'required|min:2|max:200',
+            'experience_years' => 'required|numeric',
+        ]);
+
+        if ($hourlyRate !== '' && is_numeric($hourlyRate)) {
+            $rateNum = (float) $hourlyRate;
+            if ($rateNum <= 0 || $rateNum > 1000) {
+                $validator->addError('hourly_rate', 'Hourly rate must be greater than 0 and at most 1000.');
+            }
+        }
+
+        if ($experienceYears !== '') {
+            $validator->intRange('experience_years', $experienceYears, 0, 60, 'Experience years');
+        }
+
+        $oldInput = [
+            'bio' => $bio,
+            'hourly_rate' => $hourlyRate,
+            'mode' => $mode,
+            'education' => $education,
+            'experience_years' => $experienceYears,
+        ];
+
+        try {
+            $subjectModel = new Subject();
+            $validSubjectIds = $subjectModel->filterValidActiveIds($rawSubjectIds);
+
+            if (empty($validSubjectIds)) {
+                $validator->addError('subject_ids', 'Please select at least one active subject.');
+            }
+
+            if ($validator->fails()) {
+                $this->failTutorProfile($validator->errors(), $oldInput, $rawSubjectIds);
+            }
+
+            $profileModel = new TutorProfile();
+            $profileModel->saveTutorProfile((int) $tutor['id'], [
+                'bio' => $bio,
+                'hourly_rate' => (float) $hourlyRate,
+                'mode' => $mode,
+                'education' => $education,
+                'experience_years' => (int) $experienceYears,
+            ], $validSubjectIds);
+
+            flash('success', 'Tutor profile updated successfully.');
+            $this->redirect('tutor/profile');
+        } catch (\Throwable $e) {
+            log_error('TutorDashboardController::updateProfile failed', $e);
+            $this->failTutorProfile(['general' => 'Something went wrong, please try again.'], $oldInput, $rawSubjectIds);
+        }
+    }
+
+    private function failTutorProfile(array $errors, array $oldInput, array $rawSubjectIds): never
+    {
+        Session::set('_tutor_profile_errors', $errors);
+        Session::set('_tutor_profile_old_subjects', $rawSubjectIds);
+        flash_old($oldInput);
+        flash('error', reset($errors) ?: 'Please fix the highlighted errors.');
+        $this->redirect('tutor/profile');
+    }
+
     public function apiUpdateProfile(): void
     {
         $tutor = $this->requireRole('tutor', true);

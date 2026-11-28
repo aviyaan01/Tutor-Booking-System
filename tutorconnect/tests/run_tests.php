@@ -13,6 +13,7 @@ use App\Core\Model;
 use App\Core\Router;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\Subject;
 use App\Models\TutorProfile;
 use App\Models\User;
 use App\Services\BookingService;
@@ -364,6 +365,58 @@ $uploader->deleteOldFile('avatar.png');
 assertTrue(!is_file($validPng), 'FileUploader::deleteOldFile() deletes old avatar file');
 @unlink($fakePhpFile);
 @rmdir($tmpDir);
+
+// 13. Subject & TutorProfile transactional subject replacement
+$memDb->exec(
+    'CREATE TABLE subjects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        is_active INTEGER NOT NULL DEFAULT 1
+    )'
+);
+$memDb->exec(
+    'CREATE TABLE tutor_subjects (
+        tutor_id INTEGER NOT NULL,
+        subject_id INTEGER NOT NULL,
+        PRIMARY KEY (tutor_id, subject_id)
+    )'
+);
+$subjectModel = new Subject($memDb);
+$s1 = $subjectModel->create('Mathematics', true);
+$s2 = $subjectModel->create('Computer Science', true);
+$s3 = $subjectModel->create('Archived Subject', false);
+$validSubjIds = $subjectModel->filterValidActiveIds([$s1, $s2, $s3, 999]);
+assertTrue($validSubjIds === [$s1, $s2], 'Subject::filterValidActiveIds() returns only active subject IDs');
+
+$tpModel = new TutorProfile($memDb);
+$tpModel->saveTutorProfile($tutorId, [
+    'bio' => 'Experienced Calculus and CS tutor.',
+    'hourly_rate' => 42.50,
+    'mode' => 'both',
+    'education' => 'MSc in Mathematics',
+    'experience_years' => 6,
+], [$s1, $s2]);
+$loadedTp = $tpModel->findByUserId($tutorId);
+assertTrue(
+    $loadedTp !== null
+    && (float) $loadedTp['hourly_rate'] === 42.5
+    && $loadedTp['mode'] === 'both'
+    && $loadedTp['education'] === 'MSc in Mathematics'
+    && (int) $loadedTp['experience_years'] === 6
+    && count($loadedTp['subject_ids']) === 2,
+    'TutorProfile::saveTutorProfile() saves profile fields and tutor_subjects in transaction'
+);
+
+// Replace subject set from [s1, s2] to [s2] only
+$tpModel->saveTutorProfile($tutorId, [
+    'bio' => 'Updated CS specialist bio.',
+    'hourly_rate' => 50.00,
+    'mode' => 'online',
+    'education' => 'MSc in CS',
+    'experience_years' => 7,
+], [$s2]);
+$reloadedTp = $tpModel->findByUserId($tutorId);
+assertTrue($reloadedTp !== null && $reloadedTp['subject_ids'] === [$s2], 'TutorProfile::saveTutorProfile() replaces subject set cleanly');
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
