@@ -204,7 +204,7 @@ class AuthController extends Controller
         match ($role) {
             'admin' => $this->redirect('admin'),
             'tutor' => $this->redirect('tutor/dashboard'),
-            default => $this->redirect('tutors'),
+            default => $this->redirect('student/dashboard'),
         };
     }
 }

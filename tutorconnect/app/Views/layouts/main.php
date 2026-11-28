@@ -48,6 +48,9 @@ $flashInfo = $flashInfo ?? flash('info');
                 </li>
                 <?php if ($currentUser && $currentUser['role'] === 'student'): ?>
                     <li class="nav-item">
+                        <a class="nav-link" href="<?= e(url('student/dashboard')) ?>">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" href="<?= e(url('bookings')) ?>">My Bookings</a>
                     </li>
                 <?php elseif ($currentUser && $currentUser['role'] === 'tutor'): ?>

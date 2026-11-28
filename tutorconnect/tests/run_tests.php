@@ -272,9 +272,16 @@ $ctrlProbe = new class extends Controller {
     {
         return $this->requireLogin(true);
     }
+
+    public function verifyRole(array $roles): array
+    {
+        return $this->requireRole($roles, true);
+    }
 };
 $verifiedUser = $ctrlProbe->verifyActive();
 assertTrue($verifiedUser['id'] === (int) $activeRow['id'] && $verifiedUser['status'] === 'active', 'Controller::requireLogin() validates active user from DB');
+$roleOkUser = $ctrlProbe->verifyRole(['tutor']);
+assertTrue($roleOkUser['role'] === 'tutor', 'Controller::requireRole([tutor]) allows matching tutor role');
 Session::logout();
 Database::setConnection(null);
 

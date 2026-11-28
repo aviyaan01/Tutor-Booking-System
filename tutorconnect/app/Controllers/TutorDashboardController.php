@@ -18,26 +18,12 @@ class TutorDashboardController extends Controller
 {
     public function index(): void
     {
-        $tutor = $this->requireRole('tutor', false);
+        $tutor = $this->requireRole(['tutor'], false);
 
-        try {
-            $tutorId = (int) $tutor['id'];
-            $profile = (new TutorProfile())->findByUserId($tutorId);
-            $subjects = (new Subject())->allActive();
-            $availability = (new Availability())->getForTutor($tutorId, false);
-            $bookings = (new Booking())->getForTutor($tutorId);
-
-            $this->render('tutor/dashboard', [
-                'pageTitle' => 'Tutor Dashboard',
-                'profile' => $profile,
-                'subjects' => $subjects,
-                'availability' => $availability,
-                'bookings' => $bookings,
-            ]);
-        } catch (\Throwable $e) {
-            log_error('TutorDashboardController::index failed', $e);
-            $this->render('errors/500', ['pageTitle' => 'Error']);
-        }
+        $this->render('tutor/dashboard', [
+            'pageTitle' => 'Tutor Dashboard',
+            'user' => $tutor,
+        ]);
     }
 
     public function apiUpdateProfile(): void

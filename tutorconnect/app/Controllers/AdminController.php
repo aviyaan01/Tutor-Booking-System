@@ -16,25 +16,12 @@ class AdminController extends Controller
 {
     public function index(): void
     {
-        $this->requireRole('admin', false);
+        $admin = $this->requireRole(['admin'], false);
 
-        try {
-            $stats = (new Booking())->getAdminStats();
-            $tutors = (new TutorProfile())->listForAdmin();
-            $users = (new User())->allForAdmin();
-            $subjects = (new Subject())->all();
-
-            $this->render('admin/dashboard', [
-                'pageTitle' => 'Admin Dashboard',
-                'stats' => $stats,
-                'tutors' => $tutors,
-                'users' => $users,
-                'subjects' => $subjects,
-            ]);
-        } catch (\Throwable $e) {
-            log_error('AdminController::index failed', $e);
-            $this->render('errors/500', ['pageTitle' => 'Error']);
-        }
+        $this->render('admin/dashboard', [
+            'pageTitle' => 'Admin Dashboard',
+            'user' => $admin,
+        ]);
     }
 
     public function apiStats(): void

@@ -183,22 +183,40 @@ class Controller
     }
 
     /**
-     * Stub: Require authenticated user with an allowed role (refined in Auth task).
+     * Require authenticated user holding one of the allowed roles.
+     * Renders 403 view or returns 403 JSON when the role does not match.
      */
-    protected function requireRole(string|array $roles, bool $asJson = false): array
+    protected function requireRole(string|array $roles, ?bool $asJson = null): array
     {
-        $user = $this->requireLogin($asJson);
+        $wantsJson = $asJson ?? $this->isJsonRequest();
+        $user = $this->requireLogin($wantsJson);
         $allowed = is_array($roles) ? $roles : [$roles];
 
         if (!in_array($user['role'] ?? '', $allowed, true)) {
-            if ($asJson) {
+            http_response_code(403);
+            if ($wantsJson) {
                 $this->json(false, 'You are not authorized to perform this action.', null, 403);
             }
-            Session::flash('error', 'You are not authorized to access that page.');
-            $this->redirect('');
+            $this->render('errors/403', [
+                'pageTitle' => 'Access Denied',
+                'user' => $user,
+            ]);
+            exit;
         }
 
         return $user;
+    }
+
+    private function isJsonRequest(): bool
+    {
+        $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
+        $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
+        $isAjax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
+        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        return str_contains($accept, 'application/json')
+            || str_contains($contentType, 'application/json')
+            || $isAjax
+            || str_contains($uri, '/api/');
     }
 
     /**
