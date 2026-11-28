@@ -62,6 +62,11 @@ $flashInfo = $flashInfo ?? flash('info');
                         <a class="nav-link" href="<?= e(url('admin')) ?>">Admin Panel</a>
                     </li>
                 <?php endif; ?>
+                <?php if ($currentUser): ?>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?= e(url('profile')) ?>">Profile</a>
+                    </li>
+                <?php endif; ?>
             </ul>
 
             <div class="d-flex align-items-center gap-2">

@@ -24,7 +24,9 @@ $router->get('/register', 'AuthController@showRegister');
 $router->post('/register', 'AuthController@register');
 $router->post('/logout', 'AuthController@logout');
 
-// Student, Tutor & Admin dashboards
+// Student, Tutor & Admin dashboards & profile
+$router->get('/profile', 'ProfileController@show');
+$router->post('/profile', 'ProfileController@update');
 $router->get('/student/dashboard', 'StudentDashboardController@index');
 $router->get('/bookings', 'BookingController@studentIndex');
 $router->get('/tutor/dashboard', 'TutorDashboardController@index');
