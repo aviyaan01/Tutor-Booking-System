@@ -13,7 +13,7 @@ class Controller
     private ?array $cachedJsonBody = null;
 
     /**
-     * Render a view wrapped with the shared layout (header, navbar, footer).
+     * Render a view wrapped inside app/Views/layouts/main.php.
      */
     protected function render(string $view, array $data = []): void
     {
@@ -22,6 +22,7 @@ class Controller
         $flashSuccess = Session::flash('success');
         $flashError = Session::flash('error');
         $flashWarning = Session::flash('warning');
+        $flashInfo = Session::flash('info');
 
         $viewsRoot = dirname(__DIR__) . '/Views';
         $viewFile = $viewsRoot . '/' . ltrim($view, '/') . '.php';
@@ -29,10 +30,11 @@ class Controller
             throw new RuntimeException("View file not found: {$view}");
         }
 
-        require $viewsRoot . '/layouts/header.php';
-        require $viewsRoot . '/layouts/navbar.php';
+        ob_start();
         require $viewFile;
-        require $viewsRoot . '/layouts/footer.php';
+        $content = (string) ob_get_clean();
+
+        require $viewsRoot . '/layouts/main.php';
     }
 
     /**

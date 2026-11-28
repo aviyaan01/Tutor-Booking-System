@@ -1,6 +1,6 @@
 /**
- * TutorConnect client-side validation, Fetch API wrapper with loading spinner,
- * and interactive workflows for search, booking, tutor dashboard, and admin panel.
+ * TutorConnect client-side validation, Fetch API wrapper with loading spinner & toast errors,
+ * and interactive UI handlers.
  */
 
 (function () {
@@ -13,6 +13,9 @@
     let activeRequests = 0;
 
     function apiUrl(path) {
+        if (/^https?:\/\//i.test(path)) {
+            return path;
+        }
         const clean = path.replace(/^\/+/, '');
         return baseUrl ? `${baseUrl}/${clean}` : `/${clean}`;
     }
@@ -26,14 +29,38 @@
             .replace(/'/g, '&#039;');
     }
 
-    function showAlert(message, type = 'success') {
+    /**
+     * Show a Bootstrap Toast notification inside #toastContainer.
+     */
+    function showToast(message, type = 'success') {
         if (!toastContainer) return;
-        const alertEl = document.createElement('div');
-        alertEl.className = `alert alert-${type} alert-dismissible fade show`;
-        alertEl.role = 'alert';
-        alertEl.innerHTML = `${escapeHtml(message)}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>`;
-        toastContainer.prepend(alertEl);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        const colorClass = {
+            success: 'text-bg-success',
+            danger: 'text-bg-danger',
+            warning: 'text-bg-warning',
+            info: 'text-bg-info',
+        }[type] || 'text-bg-primary';
+
+        const toastEl = document.createElement('div');
+        toastEl.className = `toast align-items-center ${colorClass} border-0`;
+        toastEl.setAttribute('role', 'alert');
+        toastEl.setAttribute('aria-live', 'assertive');
+        toastEl.setAttribute('aria-atomic', 'true');
+        toastEl.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${escapeHtml(message)}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>`;
+
+        toastContainer.appendChild(toastEl);
+        if (typeof bootstrap !== 'undefined' && bootstrap.Toast) {
+            const toast = new bootstrap.Toast(toastEl, { delay: 4500 });
+            toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+            toast.show();
+        } else {
+            toastEl.classList.add('show');
+        }
     }
 
     function setLoading(isLoading) {
@@ -50,10 +77,10 @@
     }
 
     /**
-     * Unified Fetch helper: always displays loading spinner, attaches CSRF header,
-     * and parses the standardized {"success","message","data"} JSON response.
+     * Unified Fetch helper: adds CSRF header, shows/hides global spinner,
+     * parses JSON, and shows an error toast automatically when a request fails.
      */
-    async function apiFetch(path, options = {}) {
+    async function apiFetch(url, options = {}) {
         const method = (options.method || 'GET').toUpperCase();
         const headers = new Headers(options.headers || {});
         headers.set('Accept', 'application/json');
@@ -68,18 +95,34 @@
 
         setLoading(true);
         try {
-            const response = await fetch(apiUrl(path), { ...options, method, headers });
-            const payload = await response.json();
-            if (!response.ok || !payload.success) {
-                throw new Error(payload.message || 'Something went wrong, please try again.');
+            const response = await fetch(apiUrl(url), { ...options, method, headers });
+            let payload = null;
+            try {
+                payload = await response.json();
+            } catch (_) {
+                throw new Error('Something went wrong, please try again.');
+            }
+
+            if (!response.ok || !payload || !payload.success) {
+                throw new Error(payload?.message || 'Something went wrong, please try again.');
             }
             return payload;
+        } catch (err) {
+            const msg = err?.message || 'Something went wrong, please try again.';
+            if (!options.suppressErrorToast) {
+                showToast(msg, 'danger');
+            }
+            throw err;
         } finally {
             setLoading(false);
         }
     }
 
-    // Bootstrap form validation + registration password match validation.
+    // Expose globally for page scripts
+    window.apiFetch = apiFetch;
+    window.showToast = showToast;
+
+    // Bootstrap form validation + registration password match validation
     document.querySelectorAll('.needs-validation').forEach((form) => {
         form.addEventListener('submit', (event) => {
             if (form.id === 'registerForm') {
@@ -121,7 +164,7 @@
                 const avatar = t.avatar_path
                     ? `<img src="${escapeHtml(apiUrl('uploads/avatars/' + t.avatar_path))}" alt="${escapeHtml(t.name)}" class="tc-avatar rounded-circle object-fit-cover">`
                     : `<div class="tc-avatar-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center">${escapeHtml((t.name || '?').charAt(0).toUpperCase())}</div>`;
-                const modeLabel = escapeHtml((t.teaching_mode || '').replace('_', '-'));
+                const modeLabel = escapeHtml((t.teaching_mode || t.mode || '').replace('_', '-'));
                 const bio = (t.bio || '').length > 125 ? `${t.bio.slice(0, 122)}...` : (t.bio || '');
                 const locationBadge = t.location ? `<span class="badge bg-light text-dark border">${escapeHtml(t.location)}</span>` : '';
                 return `
@@ -150,8 +193,8 @@
                     </div>
                 </div>`;
             }).join('');
-        } catch (err) {
-            showAlert(err.message, 'danger');
+        } catch (_) {
+            // Error toast already shown by apiFetch
         }
     }
 
@@ -234,7 +277,7 @@
 
             const startTime = bookStartTimeInput?.value || '';
             if (!startTime) {
-                showAlert('Please select an available time slot first.', 'warning');
+                showToast('Please select an available time slot first.', 'warning');
                 return;
             }
 
@@ -251,12 +294,11 @@
                     method: 'POST',
                     body: JSON.stringify(payload),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 bookingForm.reset();
                 bookingForm.classList.remove('was-validated');
                 await loadTutorSlots();
-            } catch (err) {
-                showAlert(err.message, 'danger');
+            } catch (_) {
                 await loadTutorSlots();
             }
         });
@@ -271,11 +313,9 @@
                     method: 'POST',
                     body: JSON.stringify({}),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 
@@ -300,11 +340,9 @@
                         comment: document.getElementById('reviewComment').value.trim(),
                     }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     }
 
@@ -316,7 +354,7 @@
             if (!tutorProfileForm.checkValidity()) return;
             const checkedSubjects = tutorProfileForm.querySelectorAll('input[name="subject_ids[]"]:checked');
             if (checkedSubjects.length === 0) {
-                showAlert('Please select at least one subject.', 'warning');
+                showToast('Please select at least one subject.', 'warning');
                 return;
             }
             try {
@@ -325,10 +363,8 @@
                     method: 'POST',
                     body: formData,
                 });
-                showAlert(res.message, 'success');
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+                showToast(res.message, 'success');
+            } catch (_) {}
         });
     }
 
@@ -340,7 +376,7 @@
             const start = document.getElementById('availStart').value;
             const end = document.getElementById('availEnd').value;
             if (end <= start) {
-                showAlert('End time must be after start time.', 'warning');
+                showToast('End time must be after start time.', 'warning');
                 return;
             }
             try {
@@ -352,11 +388,9 @@
                         end_time: end,
                     }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     }
 
@@ -369,11 +403,9 @@
                     method: 'POST',
                     body: JSON.stringify({ is_active: nextActive }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 
@@ -385,11 +417,9 @@
                     method: 'POST',
                     body: JSON.stringify({}),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 
@@ -402,11 +432,9 @@
                     method: 'POST',
                     body: JSON.stringify({ status }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 
@@ -457,11 +485,9 @@
                     method: 'POST',
                     body: JSON.stringify({ is_verified: nextVerified }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 
@@ -474,11 +500,9 @@
                     method: 'POST',
                     body: JSON.stringify({ is_active: nextActive }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 
@@ -495,11 +519,9 @@
                         description: document.getElementById('newSubjectDesc').value.trim(),
                     }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     }
 
@@ -515,11 +537,9 @@
                         is_active: btn.dataset.nextActive === '1',
                     }),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 
@@ -531,11 +551,9 @@
                     method: 'POST',
                     body: JSON.stringify({}),
                 });
-                showAlert(res.message, 'success');
+                showToast(res.message, 'success');
                 window.location.reload();
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
+            } catch (_) {}
         });
     });
 })();

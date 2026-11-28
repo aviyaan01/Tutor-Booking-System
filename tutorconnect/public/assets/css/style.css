@@ -1,4 +1,4 @@
-/* TutorConnect custom styles layered cleanly on Bootstrap 5 */
+/* TutorConnect custom styles layered on Bootstrap 5 */
 
 .tc-spinner-overlay {
     position: fixed;
@@ -9,6 +9,21 @@
     align-items: center;
     justify-content: center;
     z-index: 2000;
+}
+
+.tc-toast-container {
+    z-index: 2050;
+}
+
+.tc-hero {
+    background: linear-gradient(135deg, #ffffff 0%, #f0f6ff 100%);
+}
+
+.tc-step-circle {
+    width: 44px;
+    height: 44px;
+    font-size: 1.1rem;
+    flex-shrink: 0;
 }
 
 .tc-avatar,
