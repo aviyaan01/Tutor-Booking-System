@@ -12,6 +12,7 @@ use App\Core\Model;
 use App\Core\Router;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Models\TutorProfile;
 use App\Models\User;
 use App\Services\BookingService;
 
@@ -230,6 +231,30 @@ assertTrue(
     $finalUser['status'] === 'suspended' && $finalUser['avatar'] === 'avatar_123.png' && (int) $finalUser['dark_mode'] === 1,
     'User::setStatus(), setAvatar(), and setDarkMode() persist updates'
 );
+
+// 8. Signup transaction & role enforcement (student/tutor only, tutor creates empty tutor_profiles row)
+$memDb->exec(
+    'CREATE TABLE tutor_profiles (
+        user_id INTEGER PRIMARY KEY,
+        bio TEXT NULL,
+        hourly_rate REAL NOT NULL DEFAULT 25.00,
+        mode TEXT NOT NULL DEFAULT "online",
+        education TEXT NULL,
+        experience_years INTEGER NOT NULL DEFAULT 0,
+        verified INTEGER NOT NULL DEFAULT 0,
+        avg_rating REAL NOT NULL DEFAULT 0.00,
+        review_count INTEGER NOT NULL DEFAULT 0
+    )'
+);
+$memDb->beginTransaction();
+$tutorId = $userModel->create('New Tutor', 'newtutor@example.com', password_hash('Password123', PASSWORD_DEFAULT), 'tutor');
+(new TutorProfile($memDb))->createDefault($tutorId);
+$memDb->commit();
+$tpRow = $memDb->query('SELECT user_id, mode, verified FROM tutor_profiles WHERE user_id = ' . (int) $tutorId)->fetch();
+assertTrue($tpRow !== false && (int) $tpRow['user_id'] === $tutorId && $tpRow['mode'] === 'online' && (int) $tpRow['verified'] === 0, 'Tutor signup transaction creates default tutor_profiles row');
+
+$adminRoleCheck = (new Validator())->validate(['role' => 'admin'], ['role' => 'required|in:student,tutor']);
+assertTrue(isset($adminRoleCheck['role']), 'Signup validator blocks admin role');
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

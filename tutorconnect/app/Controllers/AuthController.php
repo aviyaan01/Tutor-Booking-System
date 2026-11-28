@@ -1,6 +1,6 @@
 <?php
 /**
- * AuthController: login, registration, and logout with password_hash/password_verify.
+ * AuthController: signup, login, and logout.
  */
 
 namespace App\Controllers;
@@ -38,7 +38,7 @@ class AuthController extends Controller
 
         if ($validator->fails()) {
             Session::flash('error', $validator->firstError());
-            redirect('login');
+            $this->redirect('login');
         }
 
         try {
@@ -47,12 +47,12 @@ class AuthController extends Controller
 
             if (!$user || !password_verify($password, $user['password_hash'])) {
                 Session::flash('error', 'Invalid email or password.');
-                redirect('login');
+                $this->redirect('login');
             }
 
-            if ((int) $user['is_active'] !== 1) {
-                Session::flash('error', 'Your account has been deactivated. Contact an administrator.');
-                redirect('login');
+            if (($user['status'] ?? 'active') !== 'active') {
+                Session::flash('error', 'Your account has been suspended. Contact an administrator.');
+                $this->redirect('login');
             }
 
             Session::setUser($user);
@@ -61,99 +61,93 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             log_error('AuthController::login failed', $e);
             Session::flash('error', 'Something went wrong, please try again.');
-            redirect('login');
+            $this->redirect('login');
         }
     }
 
-    public function showRegister(): void
+    public function showSignup(): void
     {
         if (Session::isLoggedIn()) {
             $this->redirectByRole(Session::userRole() ?? 'student');
         }
 
-        $this->render('auth/register', [
-            'pageTitle' => 'Create Account',
+        $errors = Session::get('_form_errors', []);
+        Session::remove('_form_errors');
+
+        $this->render('auth/signup', [
+            'pageTitle' => 'Sign Up',
+            'errors' => is_array($errors) ? $errors : [],
         ]);
     }
 
-    public function register(): void
+    public function showRegister(): void
+    {
+        $this->redirect('signup');
+    }
+
+    public function signup(): void
     {
         $this->requireCsrf(false);
 
         $name = trim((string) ($_POST['name'] ?? ''));
-        $email = trim((string) ($_POST['email'] ?? ''));
+        $email = strtolower(trim((string) ($_POST['email'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
         $confirm = (string) ($_POST['password_confirm'] ?? '');
         $role = trim((string) ($_POST['role'] ?? 'student'));
 
         $validator = new Validator();
-        $validator->required([
+        $validator->validate([
             'name' => $name,
             'email' => $email,
             'password' => $password,
             'password_confirm' => $confirm,
             'role' => $role,
         ], [
-            'name' => 'Full name',
-            'email' => 'Email',
-            'password' => 'Password',
-            'password_confirm' => 'Password confirmation',
-            'role' => 'Account type',
-        ])
-            ->minLength('name', $name, 2, 'Full name')
-            ->maxLength('name', $name, 100, 'Full name')
-            ->email('email', $email)
-            ->maxLength('email', $email, 150)
-            ->minLength('password', $password, 8, 'Password')
-            ->inArray('role', $role, ['student', 'tutor'], 'Account type');
-
-        if ($password !== $confirm) {
-            $validator->addError('password_confirm', 'Passwords do not match.');
-        }
+            'name' => 'required|min:2|max:100',
+            'email' => 'required|email|max:150',
+            'password' => 'required|min:8|max:255',
+            'password_confirm' => 'required|matches:password',
+            'role' => 'required|in:student,tutor',
+        ]);
 
         if ($validator->fails()) {
-            Session::flash('error', $validator->firstError());
-            redirect('register');
+            $this->failSignup($validator->errors(), $name, $email, $role);
         }
 
         try {
             $pdo = Database::getConnection();
             $userModel = new User($pdo);
 
-            if ($userModel->findByEmail($email)) {
-                Session::flash('error', 'An account with this email already exists.');
-                redirect('register');
+            if ($userModel->emailExists($email)) {
+                $validator->addError('email', 'An account with this email already exists.');
+                $this->failSignup($validator->errors(), $name, $email, $role);
             }
 
-            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
             $pdo->beginTransaction();
-            $userId = $userModel->create($name, $email, $hash, $role);
+            $userId = $userModel->create($name, $email, $passwordHash, $role);
             if ($role === 'tutor') {
                 (new TutorProfile($pdo))->createDefault($userId);
             }
             $pdo->commit();
 
-            $created = $userModel->findById($userId);
-            if ($created) {
-                Session::setUser($created);
-            }
-
-            if ($role === 'tutor') {
-                Session::flash('success', 'Tutor account created! Complete your profile and wait for admin verification.');
-                redirect('tutor/dashboard');
-            }
-
-            Session::flash('success', 'Account created! Start searching for a tutor.');
-            redirect('tutors');
+            flash('success', 'Account created successfully! Please log in.');
+            $this->redirect('login');
         } catch (\Throwable $e) {
             if (isset($pdo) && $pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            log_error('AuthController::register failed', $e);
-            Session::flash('error', 'Something went wrong, please try again.');
-            redirect('register');
+            log_error('AuthController::signup failed', $e);
+            flash_old(['name' => $name, 'email' => $email, 'role' => $role]);
+            flash('error', 'Something went wrong, please try again.');
+            $this->redirect('signup');
         }
+    }
+
+    public function register(): void
+    {
+        $this->signup();
     }
 
     public function logout(): void
@@ -162,15 +156,27 @@ class AuthController extends Controller
         Session::logout();
         Session::start();
         Session::flash('success', 'You have been logged out.');
-        redirect('login');
+        $this->redirect('login');
+    }
+
+    private function failSignup(array $errors, string $name, string $email, string $role): never
+    {
+        Session::set('_form_errors', $errors);
+        flash_old([
+            'name' => $name,
+            'email' => $email,
+            'role' => in_array($role, ['student', 'tutor'], true) ? $role : 'student',
+        ]);
+        flash('error', reset($errors) ?: 'Please fix the highlighted errors.');
+        $this->redirect('signup');
     }
 
     private function redirectByRole(string $role): never
     {
         match ($role) {
-            'admin' => redirect('admin'),
-            'tutor' => redirect('tutor/dashboard'),
-            default => redirect('tutors'),
+            'admin' => $this->redirect('admin'),
+            'tutor' => $this->redirect('tutor/dashboard'),
+            default => $this->redirect('tutors'),
         };
     }
 }

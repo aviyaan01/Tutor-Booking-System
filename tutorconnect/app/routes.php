@@ -18,6 +18,8 @@ $router->get('/tutors/{id}', 'TutorController@show');
 // Authentication pages
 $router->get('/login', 'AuthController@showLogin');
 $router->post('/login', 'AuthController@login');
+$router->get('/signup', 'AuthController@showSignup');
+$router->post('/signup', 'AuthController@signup');
 $router->get('/register', 'AuthController@showRegister');
 $router->post('/register', 'AuthController@register');
 $router->post('/logout', 'AuthController@logout');

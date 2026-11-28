@@ -9,7 +9,7 @@
             <div class="d-flex flex-wrap gap-2">
                 <a href="<?= e(url('tutors')) ?>" class="btn btn-primary btn-lg">Browse Tutors</a>
                 <?php if (!$currentUser): ?>
-                    <a href="<?= e(url('register')) ?>" class="btn btn-outline-primary btn-lg">Signup Free</a>
+                    <a href="<?= e(url('signup')) ?>" class="btn btn-outline-primary btn-lg">Signup Free</a>
                 <?php endif; ?>
             </div>
         </div>

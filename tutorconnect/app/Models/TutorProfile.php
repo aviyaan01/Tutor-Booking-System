@@ -20,7 +20,7 @@ class TutorProfile
     public function createDefault(int $userId): void
     {
         $stmt = $this->db->prepare(
-            'INSERT INTO tutor_profiles (user_id, bio, hourly_rate, teaching_mode, is_verified)
+            'INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, verified)
              VALUES (?, ?, 25.00, ?, 0)'
         );
         $stmt->execute([$userId, '', 'online']);

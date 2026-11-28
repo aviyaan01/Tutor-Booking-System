@@ -22,7 +22,7 @@ use App\Core\Csrf;
                 </form>
 
                 <hr class="my-4">
-                <p class="small text-muted mb-2">New to TutorConnect? <a href="<?= e(url('register')) ?>">Create an account</a></p>
+                <p class="small text-muted mb-2">New to TutorConnect? <a href="<?= e(url('signup')) ?>">Create an account</a></p>
 
                 <div class="bg-light border rounded p-3 small">
                     <div class="fw-semibold mb-1">Seeded Demo Accounts (Password: <code>Password123!</code>)</div>

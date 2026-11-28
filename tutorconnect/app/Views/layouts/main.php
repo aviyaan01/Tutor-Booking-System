@@ -72,7 +72,7 @@ $flashInfo = $flashInfo ?? flash('info');
                     </form>
                 <?php else: ?>
                     <a href="<?= e(url('login')) ?>" class="btn btn-outline-light btn-sm">Login</a>
-                    <a href="<?= e(url('register')) ?>" class="btn btn-light btn-sm text-primary fw-semibold">Signup</a>
+                    <a href="<?= e(url('signup')) ?>" class="btn btn-light btn-sm text-primary fw-semibold">Signup</a>
                 <?php endif; ?>
             </div>
         </div>
