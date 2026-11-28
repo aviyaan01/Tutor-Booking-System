@@ -1,171 +1,223 @@
-<div class="mb-3">
-    <a href="<?= e(url('tutors')) ?>" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-arrow-left me-1"></i>Back to Tutors
-    </a>
-</div>
+<?php
+/** @var array $tutor */
+/** @var array<string, array<int, array<string, mixed>>> $slotsByDate */
+/** @var array<int, array<string, mixed>> $reviews */
+$currentUser = $currentUser ?? auth();
+$isGuest = !$currentUser;
+$isStudent = $currentUser && ($currentUser['role'] ?? '') === 'student';
 
-<div class="row g-4">
-    <!-- Left column: Tutor profile, weekly schedule & reviews -->
-    <div class="col-12 col-lg-7">
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3 mb-3">
-                    <?php if (!empty($tutor['avatar_path'])): ?>
-                        <img src="<?= e(upload_url($tutor['avatar_path'])) ?>" alt="<?= e($tutor['name']) ?>" class="tc-avatar-lg rounded-circle object-fit-cover">
-                    <?php else: ?>
-                        <div class="tc-avatar-lg-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center fs-3">
-                            <?= e(strtoupper(mb_substr($tutor['name'], 0, 1))) ?>
-                        </div>
-                    <?php endif; ?>
-                    <div class="flex-grow-1">
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            <h1 class="h3 fw-bold mb-0"><?= e($tutor['name']) ?></h1>
-                            <span class="badge bg-success-subtle text-success"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
-                        </div>
-                        <div class="small text-muted mb-1">
-                            <span class="text-warning fw-semibold"><i class="bi bi-star-fill"></i> <?= e((string) $tutor['avg_rating']) ?></span>
-                            (<?= (int) $tutor['review_count'] ?> reviews)
-                            &middot; Mode: <strong class="text-capitalize"><?= e(str_replace('_', '-', $tutor['teaching_mode'])) ?></strong>
-                            <?php if (!empty($tutor['location'])): ?>
-                                &middot; <?= e($tutor['location']) ?>
-                            <?php endif; ?>
-                        </div>
-                        <div class="fs-5 fw-bold text-primary">$<?= e(number_format((float) $tutor['hourly_rate'], 2)) ?> / hour</div>
-                    </div>
+$tutorName = (string) ($tutor['name'] ?? 'Tutor');
+$initials = '';
+foreach (preg_split('/\s+/', trim($tutorName)) ?: [] as $part) {
+    if ($part !== '') {
+        $initials .= mb_strtoupper(mb_substr($part, 0, 1));
+    }
+    if (mb_strlen($initials) >= 2) {
+        break;
+    }
+}
+if ($initials === '') {
+    $initials = 'T';
+}
+
+$avatarUrl = !empty($tutor['avatar']) ? upload_url((string) $tutor['avatar']) : '';
+$modeMap = [
+    'online' => 'Online',
+    'offline' => 'In-Person',
+    'both' => 'Online & In-Person',
+];
+$modeLabel = $modeMap[(string) ($tutor['mode'] ?? '')] ?? 'Online';
+$avgRating = (float) ($tutor['avg_rating'] ?? 0);
+$reviewCount = (int) ($tutor['review_count'] ?? 0);
+$experienceYears = (int) ($tutor['experience_years'] ?? 0);
+$hourlyRate = (float) ($tutor['hourly_rate'] ?? 0);
+$subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
+?>
+<div class="container py-4">
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb mb-0">
+      <li class="breadcrumb-item"><a href="<?= e(url('tutors')) ?>">Tutors</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><?= e($tutorName) ?></li>
+    </ol>
+  </nav>
+
+  <div class="row g-4">
+    <!-- Left Column: Profile Details + Reviews -->
+    <div class="col-12 col-lg-8">
+      <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+          <div class="d-flex flex-column flex-sm-row align-items-sm-start gap-3 mb-3">
+            <?php if ($avatarUrl !== ''): ?>
+              <img
+                src="<?= e($avatarUrl) ?>"
+                alt="<?= e($tutorName) ?> avatar"
+                class="rounded-circle object-fit-cover flex-shrink-0 border"
+                width="88"
+                height="88"
+              >
+            <?php else: ?>
+              <div
+                class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold fs-3 flex-shrink-0"
+                style="width: 88px; height: 88px;"
+                aria-hidden="true"
+              >
+                <?= e($initials) ?>
+              </div>
+            <?php endif; ?>
+
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h1 class="h3 mb-0"><?= e($tutorName) ?></h1>
+                <span class="badge text-bg-success">Verified</span>
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center gap-3 text-body-secondary small mb-2">
+                <span>
+                  <strong class="text-warning">&#9733; <?= e(number_format($avgRating, 1)) ?></strong>
+                  (<?= $reviewCount ?> <?= $reviewCount === 1 ? 'review' : 'reviews' ?>)
+                </span>
+                <span>&#183;</span>
+                <span><?= e($modeLabel) ?></span>
+                <span>&#183;</span>
+                <span class="fw-semibold text-body">&#2547;<?= e(number_format($hourlyRate, 2)) ?>/hr</span>
+              </div>
+
+              <?php if (!empty($subjects)): ?>
+                <div class="d-flex flex-wrap gap-1 mt-2">
+                  <?php foreach ($subjects as $sub): ?>
+                    <span class="badge text-bg-secondary"><?= e((string) ($sub['name'] ?? '')) ?></span>
+                  <?php endforeach; ?>
                 </div>
-
-                <h2 class="h6 fw-bold text-uppercase text-muted">About</h2>
-                <p class="mb-3"><?= nl2br(e((string) $tutor['bio'])) ?></p>
-
-                <h2 class="h6 fw-bold text-uppercase text-muted">Subjects</h2>
-                <div class="d-flex flex-wrap gap-2 mb-3">
-                    <?php if (empty($tutor['subjects'])): ?>
-                        <span class="text-muted small">No active subjects assigned yet.</span>
-                    <?php else: ?>
-                        <?php foreach ($tutor['subjects'] as $subject): ?>
-                            <span class="badge bg-primary-subtle text-primary fs-6 fw-normal"><?= e($subject['name']) ?></span>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </div>
-
-                <h2 class="h6 fw-bold text-uppercase text-muted">Weekly Availability</h2>
-                <?php if (empty($availability)): ?>
-                    <p class="text-muted small mb-0">No recurring weekly availability configured yet.</p>
-                <?php else: ?>
-                    <div class="row g-2">
-                        <?php foreach ($availability as $window): ?>
-                            <div class="col-12 col-sm-6">
-                                <div class="border rounded px-3 py-2 small bg-body-tertiary d-flex justify-content-between">
-                                    <span class="fw-semibold"><?= e(day_name((int) $window['day_of_week'])) ?></span>
-                                    <span><?= e(date('g:i A', strtotime($window['start_time']))) ?> - <?= e(date('g:i A', strtotime($window['end_time']))) ?></span>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
+              <?php endif; ?>
             </div>
-        </div>
+          </div>
 
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h2 class="h5 fw-bold mb-3">Student Reviews (<?= count($reviews) ?>)</h2>
-                <?php if (empty($reviews)): ?>
-                    <p class="text-muted small mb-0">No reviews yet for this tutor.</p>
-                <?php else: ?>
-                    <?php foreach ($reviews as $review): ?>
-                        <div class="border-bottom pb-3 mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="fw-semibold small"><?= e($review['student_name']) ?></span>
-                                <span class="text-warning small fw-semibold">
-                                    <?= str_repeat('★', (int) $review['rating']) ?><?= str_repeat('☆', 5 - (int) $review['rating']) ?>
-                                </span>
-                            </div>
-                            <?php if (!empty($review['comment'])): ?>
-                                <p class="small mb-1"><?= e($review['comment']) ?></p>
-                            <?php endif; ?>
-                            <div class="text-muted" style="font-size: 0.75rem;"><?= e(date('M j, Y', strtotime($review['created_at']))) ?></div>
-                        </div>
+          <hr>
+
+          <div class="mb-3">
+            <h2 class="h6 text-uppercase text-body-secondary mb-2">About</h2>
+            <?php if (trim((string) ($tutor['bio'] ?? '')) !== ''): ?>
+              <p class="mb-0"><?= nl2br(e((string) $tutor['bio'])) ?></p>
+            <?php else: ?>
+              <p class="text-body-secondary mb-0">No bio provided yet.</p>
+            <?php endif; ?>
+          </div>
+
+          <div class="row g-3 pt-2">
+            <div class="col-12 col-sm-6">
+              <div class="p-3 rounded border bg-body-tertiary h-100">
+                <div class="small text-body-secondary mb-1">Education</div>
+                <div class="fw-medium">
+                  <?= trim((string) ($tutor['education'] ?? '')) !== '' ? e((string) $tutor['education']) : 'Not specified' ?>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <div class="p-3 rounded border bg-body-tertiary h-100">
+                <div class="small text-body-secondary mb-1">Experience</div>
+                <div class="fw-medium">
+                  <?= $experienceYears ?> <?= $experienceYears === 1 ? 'year' : 'years' ?>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reviews Section -->
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 mb-0">Student Reviews</h2>
+          <span class="badge text-bg-light border text-body">
+            &#9733; <?= e(number_format($avgRating, 1)) ?> (<?= $reviewCount ?>)
+          </span>
+        </div>
+        <div class="card-body">
+          <?php if (empty($reviews)): ?>
+            <p class="text-body-secondary mb-0">No reviews yet for this tutor.</p>
+          <?php else: ?>
+            <div class="vstack gap-3">
+              <?php foreach ($reviews as $review): ?>
+                <?php $rating = max(0, min(5, (int) ($review['rating'] ?? 0))); ?>
+                <div class="border-bottom pb-3 last-border-0">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <strong><?= e((string) ($review['student_name'] ?? 'Student')) ?></strong>
+                    <small class="text-body-secondary">
+                      <?= e(date('M j, Y', strtotime((string) ($review['created_at'] ?? 'now')))) ?>
+                    </small>
+                  </div>
+                  <div class="text-warning small mb-1" aria-label="<?= $rating ?> out of 5 stars">
+                    <?= str_repeat('&#9733;', $rating) . str_repeat('&#9734;', 5 - $rating) ?>
+                  </div>
+                  <?php if (trim((string) ($review['comment'] ?? '')) !== ''): ?>
+                    <p class="mb-0"><?= nl2br(e((string) $review['comment'])) ?></p>
+                  <?php endif; ?>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Open Future Slots Grouped by Date -->
+    <div class="col-12 col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent py-3">
+          <h2 class="h5 mb-0">Available Slots</h2>
+          <p class="small text-body-secondary mb-0 mt-1">All times shown in UTC</p>
+        </div>
+        <div class="card-body">
+          <?php if ($isGuest): ?>
+            <div class="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
+              <span>Sign in as a student to book a slot.</span>
+              <a href="<?= e(url('login')) ?>" class="btn btn-sm btn-primary ms-2 flex-shrink-0">Login to book</a>
+            </div>
+          <?php elseif (!$isStudent): ?>
+            <div class="alert alert-secondary py-2 px-3 small mb-3">
+              Only student accounts can book tutoring slots.
+            </div>
+          <?php endif; ?>
+
+          <?php if (empty($slotsByDate)): ?>
+            <p class="text-body-secondary mb-0">No upcoming open slots available right now.</p>
+          <?php else: ?>
+            <div class="vstack gap-3" id="slotsByDateList">
+              <?php foreach ($slotsByDate as $dateKey => $daySlots): ?>
+                <div>
+                  <h3 class="h6 text-body-secondary border-bottom pb-1 mb-2">
+                    <?= e(date('D, M j, Y', strtotime($dateKey))) ?>
+                  </h3>
+                  <div class="vstack gap-2">
+                    <?php foreach ($daySlots as $slot): ?>
+                      <?php
+                        $startTs = strtotime((string) $slot['start_time']);
+                        $endTs = strtotime((string) $slot['end_time']);
+                        $timeLabel = date('H:i', $startTs) . ' - ' . date('H:i', $endTs) . ' UTC';
+                      ?>
+                      <div class="d-flex justify-content-between align-items-center border rounded px-3 py-2">
+                        <span class="fw-medium small"><?= e($timeLabel) ?></span>
+                        <?php if ($isGuest): ?>
+                          <a href="<?= e(url('login')) ?>" class="btn btn-outline-primary btn-sm">Login to book</a>
+                        <?php elseif ($isStudent): ?>
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm js-book-slot"
+                            data-slot-id="<?= (int) $slot['id'] ?>"
+                            title="Booking will be enabled in the booking module"
+                          >Book</button>
+                        <?php else: ?>
+                          <button type="button" class="btn btn-secondary btn-sm" disabled>Book</button>
+                        <?php endif; ?>
+                      </div>
                     <?php endforeach; ?>
-                <?php endif; ?>
-            </div>
-        </div>
-    </div>
-
-    <!-- Right column: Live availability slot picker & booking form -->
-    <div class="col-12 col-lg-5">
-        <div class="card shadow-sm border-0 sticky-lg-top" style="top: 5rem;">
-            <div class="card-body p-4">
-                <h2 class="h5 fw-bold mb-3">Book a 1-Hour Session</h2>
-
-                <div class="mb-3">
-                    <label for="bookingDate" class="form-label fw-semibold">1. Select Date</label>
-                    <input
-                        type="date"
-                        id="bookingDate"
-                        class="form-control"
-                        min="<?= e(date('Y-m-d')) ?>"
-                        value="<?= e($defaultDate) ?>"
-                        data-tutor-id="<?= (int) $tutor['user_id'] ?>"
-                    >
+                  </div>
                 </div>
-
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">2. Available Time Slots</label>
-                    <div id="slotsContainer" class="d-flex flex-wrap gap-2">
-                        <span class="text-muted small">Loading slots...</span>
-                    </div>
-                </div>
-
-                <?php if ($currentUser && $currentUser['role'] === 'student'): ?>
-                    <form id="bookingForm" class="needs-validation" novalidate>
-                        <input type="hidden" id="bookTutorId" value="<?= (int) $tutor['user_id'] ?>">
-                        <input type="hidden" id="bookStartTime" value="">
-
-                        <div class="mb-3">
-                            <label for="bookSubjectId" class="form-label fw-semibold">3. Subject</label>
-                            <select id="bookSubjectId" class="form-select" required>
-                                <option value="">Choose a subject...</option>
-                                <?php foreach ($tutor['subjects'] as $subject): ?>
-                                    <option value="<?= (int) $subject['id'] ?>"><?= e($subject['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <div class="invalid-feedback">Please select a subject.</div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="bookMode" class="form-label fw-semibold">4. Session Mode</label>
-                            <select id="bookMode" class="form-select" required>
-                                <?php if ($tutor['teaching_mode'] === 'online' || $tutor['teaching_mode'] === 'both'): ?>
-                                    <option value="online">Online</option>
-                                <?php endif; ?>
-                                <?php if ($tutor['teaching_mode'] === 'in_person' || $tutor['teaching_mode'] === 'both'): ?>
-                                    <option value="in_person">In-Person</option>
-                                <?php endif; ?>
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="bookNotes" class="form-label fw-semibold">Notes (optional)</label>
-                            <textarea id="bookNotes" class="form-control" rows="2" maxlength="500" placeholder="Topics you'd like to cover..."></textarea>
-                        </div>
-
-                        <div id="selectedSlotSummary" class="alert alert-light border small d-none mb-3"></div>
-
-                        <button type="submit" id="bookSubmitBtn" class="btn btn-primary w-100" disabled>
-                            Confirm Booking Request
-                        </button>
-                    </form>
-                <?php elseif (!$currentUser): ?>
-                    <div class="alert alert-info small mb-0">
-                        <a href="<?= e(url('login')) ?>" class="fw-semibold">Log in</a> or
-                        <a href="<?= e(url('register')) ?>" class="fw-semibold">create a student account</a> to book a slot.
-                    </div>
-                <?php else: ?>
-                    <div class="alert alert-secondary small mb-0">
-                        Switch to a student account to book tutoring sessions.
-                    </div>
-                <?php endif; ?>
+              <?php endforeach; ?>
             </div>
+          <?php endif; ?>
         </div>
+      </div>
     </div>
+  </div>
 </div>

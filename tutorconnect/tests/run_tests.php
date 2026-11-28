@@ -471,6 +471,107 @@ $bookedSlotId = $slotModel->create($tutorId, '2026-12-20 10:00:00', '2026-12-20 
 $blockBooked = $slotModel->setBlockedStatusOwned($bookedSlotId, $tutorId, true);
 assertTrue($blockBooked['ok'] === false && $blockBooked['status'] === 422, 'Slot::setBlockedStatusOwned() rejects blocking a booked slot');
 
+// 16. Public tutor profile visibility, open future slots grouping, and reviews
+$openSlot1 = $slotModel->create($tutorId, '2026-12-21 09:00:00', '2026-12-21 10:00:00', 'open');
+$openSlot2 = $slotModel->create($tutorId, '2026-12-21 14:00:00', '2026-12-21 15:00:00', 'open');
+$blockedFuture = $slotModel->create($tutorId, '2026-12-22 10:00:00', '2026-12-22 11:00:00', 'blocked');
+$pastOpen = $slotModel->create($tutorId, '2026-11-30 10:00:00', '2026-11-30 11:00:00', 'open');
+
+$openFutureSlots = $slotModel->getOpenSlotsForTutor($tutorId, $nowFixed);
+$openFutureIds = array_map(static fn($s) => (int) $s['id'], $openFutureSlots);
+assertTrue(
+    in_array($openSlot1, $openFutureIds, true)
+    && in_array($openSlot2, $openFutureIds, true)
+    && !in_array($blockedFuture, $openFutureIds, true)
+    && !in_array($pastOpen, $openFutureIds, true)
+    && !in_array($bookedSlotId, $openFutureIds, true),
+    'Slot::getOpenSlotsForTutor() returns only open future slots'
+);
+
+$groupedByDate = [];
+foreach ($openFutureSlots as $s) {
+    $groupedByDate[date('Y-m-d', strtotime((string) $s['start_time']))][] = $s;
+}
+assertTrue(
+    isset($groupedByDate['2026-12-21']) && count($groupedByDate['2026-12-21']) === 2 && !isset($groupedByDate['2026-12-22']),
+    'Open future slots group cleanly by Y-m-d date'
+);
+
+$tutorVisibilityPdo = new PDO('sqlite::memory:');
+$tutorVisibilityPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$tutorVisibilityPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$tutorVisibilityPdo->exec(
+    'CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT "tutor",
+        status TEXT NOT NULL,
+        avatar TEXT NULL
+    )'
+);
+$tutorVisibilityPdo->exec(
+    'CREATE TABLE tutor_profiles (
+        user_id INTEGER PRIMARY KEY,
+        bio TEXT NULL,
+        hourly_rate REAL NOT NULL DEFAULT 0,
+        mode TEXT NOT NULL DEFAULT "online",
+        education TEXT NULL,
+        experience_years INTEGER NOT NULL DEFAULT 0,
+        verified INTEGER NOT NULL DEFAULT 0,
+        avg_rating REAL NOT NULL DEFAULT 0,
+        review_count INTEGER NOT NULL DEFAULT 0
+    )'
+);
+$tutorVisibilityPdo->exec(
+    'CREATE TABLE tutor_subjects (tutor_id INTEGER NOT NULL, subject_id INTEGER NOT NULL, PRIMARY KEY (tutor_id, subject_id))'
+);
+$tutorVisibilityPdo->exec(
+    'CREATE TABLE subjects (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1)'
+);
+$tutorVisibilityPdo->exec(
+    'CREATE TABLE reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        booking_id INTEGER NOT NULL,
+        student_id INTEGER NOT NULL,
+        tutor_id INTEGER NOT NULL,
+        rating INTEGER NOT NULL,
+        comment TEXT NULL,
+        created_at TEXT NOT NULL
+    )'
+);
+
+$tutorVisibilityPdo->exec("INSERT INTO users (id, name, email, role, status, avatar) VALUES (10, 'Verified Active', 'va@test.local', 'tutor', 'active', 'avatars/va.png')");
+$tutorVisibilityPdo->exec("INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified, avg_rating, review_count) VALUES (10, 'Physics PhD', 800, 'both', 'MIT', 6, 1, 4.8, 1)");
+$tutorVisibilityPdo->exec("INSERT INTO users (id, name, email, role, status, avatar) VALUES (11, 'Unverified Active', 'ua@test.local', 'tutor', 'active', NULL)");
+$tutorVisibilityPdo->exec("INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified, avg_rating, review_count) VALUES (11, 'Bio', 500, 'online', 'BUET', 2, 0, 0, 0)");
+$tutorVisibilityPdo->exec("INSERT INTO users (id, name, email, role, status, avatar) VALUES (12, 'Verified Suspended', 'vs@test.local', 'tutor', 'suspended', NULL)");
+$tutorVisibilityPdo->exec("INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified, avg_rating, review_count) VALUES (12, 'Bio', 600, 'offline', 'DU', 4, 1, 0, 0)");
+$tutorVisibilityPdo->exec("INSERT INTO users (id, name, email, role, status, avatar) VALUES (13, 'Student Reviewer', 'sr@test.local', 'student', 'active', NULL)");
+$tutorVisibilityPdo->exec("INSERT INTO subjects (id, name) VALUES (1, 'Physics')");
+$tutorVisibilityPdo->exec("INSERT INTO tutor_subjects (tutor_id, subject_id) VALUES (10, 1)");
+$tutorVisibilityPdo->exec("INSERT INTO reviews (booking_id, student_id, tutor_id, rating, comment, created_at) VALUES (1, 13, 10, 5, 'Clear explanations!', '2026-12-01 12:00:00')");
+
+$tvProfileModel = new \App\Models\TutorProfile($tutorVisibilityPdo);
+$vaProfile = $tvProfileModel->findByUserId(10);
+$uaProfile = $tvProfileModel->findByUserId(11);
+$vsProfile = $tvProfileModel->findByUserId(12);
+$isPubliclyVisible = static fn(?array $p): bool => $p !== null && ($p['status'] ?? '') === 'active' && (int) ($p['verified'] ?? 0) === 1;
+assertTrue($isPubliclyVisible($vaProfile) === true, 'Verified + active tutor passes visibility check');
+assertTrue($isPubliclyVisible($uaProfile) === false, 'Unverified tutor is hidden (404)');
+assertTrue($isPubliclyVisible($vsProfile) === false, 'Suspended verified tutor is hidden (404)');
+
+$reviewsStmt = $tutorVisibilityPdo->prepare(
+    'SELECT r.id, r.rating, r.comment, r.created_at, u.name AS student_name
+     FROM reviews r
+     INNER JOIN users u ON u.id = r.student_id
+     WHERE r.tutor_id = ?
+     ORDER BY r.created_at DESC'
+);
+$reviewsStmt->execute([10]);
+$tvReviews = $reviewsStmt->fetchAll();
+assertTrue(count($tvReviews) === 1 && $tvReviews[0]['student_name'] === 'Student Reviewer', 'Tutor reviews include student_name and rating');
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

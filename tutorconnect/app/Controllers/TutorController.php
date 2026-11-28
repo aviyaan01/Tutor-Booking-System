@@ -9,6 +9,7 @@ use App\Core\Controller;
 use App\Core\Validator;
 use App\Models\Availability;
 use App\Models\Review;
+use App\Models\Slot;
 use App\Models\Subject;
 use App\Models\TutorProfile;
 use App\Services\BookingService;
@@ -62,22 +63,27 @@ class TutorController extends Controller
             $tutorModel = new TutorProfile();
             $tutor = $tutorModel->findByUserId($tutorId);
 
-            if (!$tutor || (int) $tutor['is_active'] !== 1 || (int) $tutor['is_verified'] !== 1) {
+            if (!$tutor || ($tutor['status'] ?? '') !== 'active' || (int) ($tutor['verified'] ?? 0) !== 1) {
                 http_response_code(404);
                 $pageTitle = 'Tutor Not Found';
                 require dirname(__DIR__) . '/Views/errors/404.php';
                 return;
             }
 
-            $availability = (new Availability())->getForTutor($tutorId, true);
+            $openSlots = (new Slot())->getOpenSlotsForTutor($tutorId);
+            $slotsByDate = [];
+            foreach ($openSlots as $slot) {
+                $dateKey = date('Y-m-d', strtotime((string) $slot['start_time']));
+                $slotsByDate[$dateKey][] = $slot;
+            }
+
             $reviews = (new Review())->getForTutor($tutorId);
 
             $this->render('tutors/show', [
                 'pageTitle' => $tutor['name'] . ' — Tutor Profile',
                 'tutor' => $tutor,
-                'availability' => $availability,
+                'slotsByDate' => $slotsByDate,
                 'reviews' => $reviews,
-                'defaultDate' => date('Y-m-d', strtotime('+1 day')),
             ]);
         } catch (\Throwable $e) {
             log_error('TutorController::show failed', $e);
