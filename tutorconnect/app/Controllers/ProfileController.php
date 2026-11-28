@@ -1,7 +1,7 @@
 <?php
 /**
  * ProfileController: allows any authenticated user (student, tutor, admin)
- * to view and update their name and email.
+ * to view/update their name & email and change their password.
  */
 
 namespace App\Controllers;
@@ -20,10 +20,14 @@ class ProfileController extends Controller
         $errors = Session::get('_profile_errors', []);
         Session::remove('_profile_errors');
 
+        $passwordErrors = Session::get('_password_errors', []);
+        Session::remove('_password_errors');
+
         $this->render('profile/index', [
             'pageTitle' => 'My Profile',
             'user' => $user,
             'errors' => is_array($errors) ? $errors : [],
+            'passwordErrors' => is_array($passwordErrors) ? $passwordErrors : [],
         ]);
     }
 
@@ -75,11 +79,64 @@ class ProfileController extends Controller
         }
     }
 
+    public function changePassword(): void
+    {
+        $user = $this->requireLogin(false);
+        $this->requireCsrf(false);
+
+        $currentPassword = (string) ($_POST['current_password'] ?? '');
+        $newPassword = (string) ($_POST['new_password'] ?? '');
+        $confirmPassword = (string) ($_POST['new_password_confirm'] ?? '');
+
+        $validator = new Validator();
+        $validator->validate([
+            'current_password' => $currentPassword,
+            'new_password' => $newPassword,
+            'new_password_confirm' => $confirmPassword,
+        ], [
+            'current_password' => 'required',
+            'new_password' => 'required|min:8|max:255',
+            'new_password_confirm' => 'required|matches:new_password',
+        ]);
+
+        if ($validator->fails()) {
+            $this->failPasswordChange($validator->errors());
+        }
+
+        try {
+            $userModel = new User();
+            $storedHash = $userModel->getPasswordHash((int) $user['id']);
+
+            if (!$storedHash || !password_verify($currentPassword, $storedHash)) {
+                $validator->addError('current_password', 'Current password is incorrect.');
+                $this->failPasswordChange($validator->errors());
+            }
+
+            $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+            $userModel->updatePassword((int) $user['id'], $newHash);
+            Session::regenerate();
+
+            flash('success', 'Password changed successfully.');
+            $this->redirect('profile');
+        } catch (\Throwable $e) {
+            log_error('ProfileController::changePassword failed', $e);
+            flash('error', 'Something went wrong, please try again.');
+            $this->redirect('profile');
+        }
+    }
+
     private function failUpdate(array $errors, string $name, string $email): never
     {
         Session::set('_profile_errors', $errors);
         flash_old(['name' => $name, 'email' => $email]);
         flash('error', reset($errors) ?: 'Please fix the highlighted errors.');
+        $this->redirect('profile');
+    }
+
+    private function failPasswordChange(array $errors): never
+    {
+        Session::set('_password_errors', $errors);
+        flash('error', reset($errors) ?: 'Please fix the highlighted password errors.');
         $this->redirect('profile');
     }
 }

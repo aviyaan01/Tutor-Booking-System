@@ -140,62 +140,6 @@
         });
     });
 
-    // 0. Profile Form Client-Side Validation (/profile)
-    const profileForm = document.getElementById('profileForm');
-    if (profileForm) {
-        const nameInput = document.getElementById('profileName');
-        const nameErr = document.getElementById('profileNameError');
-        const emailInput = document.getElementById('profileEmail');
-        const emailErr = document.getElementById('profileEmailError');
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        function setProfileError(inputEl, errEl, msg) {
-            if (!inputEl || !errEl) return true;
-            if (msg) {
-                inputEl.classList.add('is-invalid');
-                errEl.textContent = msg;
-                return false;
-            }
-            inputEl.classList.remove('is-invalid');
-            errEl.textContent = '';
-            return true;
-        }
-
-        function validateProfileName() {
-            const val = (nameInput?.value || '').trim();
-            if (!val) return setProfileError(nameInput, nameErr, "Name can't be empty.");
-            if (val.length < 2) return setProfileError(nameInput, nameErr, 'Name must be at least 2 characters.');
-            if (val.length > 100) return setProfileError(nameInput, nameErr, 'Name must not exceed 100 characters.');
-            return setProfileError(nameInput, nameErr, '');
-        }
-
-        function validateProfileEmail() {
-            const val = (emailInput?.value || '').trim();
-            if (!val) return setProfileError(emailInput, emailErr, "Email can't be empty.");
-            if (!emailRegex.test(val)) return setProfileError(emailInput, emailErr, 'Email must be a valid email address.');
-            if (val.length > 150) return setProfileError(emailInput, emailErr, 'Email must not exceed 150 characters.');
-            return setProfileError(emailInput, emailErr, '');
-        }
-
-        nameInput?.addEventListener('blur', validateProfileName);
-        emailInput?.addEventListener('blur', validateProfileEmail);
-        nameInput?.addEventListener('input', () => {
-            if (nameInput.classList.contains('is-invalid')) validateProfileName();
-        });
-        emailInput?.addEventListener('input', () => {
-            if (emailInput.classList.contains('is-invalid')) validateProfileEmail();
-        });
-
-        profileForm.addEventListener('submit', (e) => {
-            const okName = validateProfileName();
-            const okEmail = validateProfileEmail();
-            if (!okName || !okEmail) {
-                e.preventDefault();
-                e.stopPropagation();
-            }
-        });
-    }
-
     // 1. Tutor Search Page (Fetch filtering)
     const searchForm = document.getElementById('tutorSearchForm');
     const resultsGrid = document.getElementById('tutorResultsGrid');

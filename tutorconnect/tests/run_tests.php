@@ -318,10 +318,12 @@ $throttle->recordFailure('old@example.com', $testIp, $baseTime - 90000); // > 1 
 $prunedCount = $throttle->pruneOldAttempts($baseTime);
 assertTrue($prunedCount === 1, 'LoginThrottle::pruneOldAttempts() removes attempts older than 1 day');
 
-// 11. Profile unique email check ignoring self
+// 11. Profile unique email check ignoring self & getPasswordHash
 $user2Id = $userModel->create('Other User', 'other@example.com', password_hash('Password123', PASSWORD_DEFAULT), 'student');
 assertTrue($userModel->emailExists('newtutor@example.com', $user2Id) === true, 'Profile update blocks email belonging to another user');
 assertTrue($userModel->emailExists('other@example.com', $user2Id) === false, 'Profile update allows keeping own email');
+$storedPwHash = $userModel->getPasswordHash($user2Id);
+assertTrue($storedPwHash !== null && password_verify('Password123', $storedPwHash), 'User::getPasswordHash() returns stored bcrypt hash for verification');
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

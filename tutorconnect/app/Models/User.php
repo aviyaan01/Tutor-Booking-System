@@ -102,6 +102,16 @@ class User extends Model
         return $stmt->execute([$passwordHash, $userId]);
     }
 
+    public function getPasswordHash(int $userId): ?string
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT password_hash FROM users WHERE id = ? LIMIT 1'
+        );
+        $stmt->execute([$userId]);
+        $hash = $stmt->fetchColumn();
+        return is_string($hash) ? $hash : null;
+    }
+
     public function setStatus(int $userId, string $status): bool
     {
         if (!in_array($status, self::ALLOWED_STATUSES, true)) {
