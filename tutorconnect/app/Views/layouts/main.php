@@ -5,20 +5,33 @@ $flashSuccess = $flashSuccess ?? flash('success');
 $flashError = $flashError ?? flash('error');
 $flashWarning = $flashWarning ?? flash('warning');
 $flashInfo = $flashInfo ?? flash('info');
+$initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : 'light';
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bs-theme="<?= e($initialTheme) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <?= csrf_meta() ?>
     <meta name="base-url" content="<?= e(rtrim(url(), '/')) ?>">
     <title><?= e($title) ?></title>
+    <?php if (!$currentUser): ?>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('tc_theme');
+                if (saved === 'dark' || saved === 'light') {
+                    document.documentElement.setAttribute('data-bs-theme', saved);
+                }
+            } catch (_) {}
+        })();
+    </script>
+    <?php endif; ?>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="<?= e(asset('css/style.css')) ?>" rel="stylesheet">
 </head>
-<body class="d-flex flex-column min-vh-100 bg-light">
+<body class="d-flex flex-column min-vh-100 bg-body-tertiary">
 
 <!-- Global Fetch loading spinner overlay -->
 <div id="globalSpinner" class="tc-spinner-overlay d-none" role="status" aria-live="polite" aria-label="Loading">
@@ -70,6 +83,17 @@ $flashInfo = $flashInfo ?? flash('info');
             </ul>
 
             <div class="d-flex align-items-center gap-2">
+                <button
+                    type="button"
+                    id="darkModeToggle"
+                    class="btn btn-outline-light btn-sm"
+                    data-authenticated="<?= $currentUser ? '1' : '0' ?>"
+                    aria-label="Toggle dark mode"
+                    title="Toggle light/dark mode"
+                >
+                    <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?>"></i>
+                </button>
+
                 <?php if ($currentUser): ?>
                     <a href="<?= e(url('profile')) ?>" class="d-flex align-items-center gap-2 text-decoration-none text-white">
                         <?php if (!empty($currentUser['avatar'])): ?>
@@ -128,7 +152,7 @@ $flashInfo = $flashInfo ?? flash('info');
     <?= $content ?>
 </main>
 
-<footer class="bg-white border-top py-3 mt-auto">
+<footer class="bg-body border-top py-3 mt-auto">
     <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center text-muted small gap-2">
         <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?> — University Final Project</span>
         <span>Conflict-free 1-on-1 tutoring appointments</span>

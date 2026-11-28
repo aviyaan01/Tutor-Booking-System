@@ -122,6 +122,46 @@
     window.apiFetch = apiFetch;
     window.showToast = showToast;
 
+    // 0. Dark Mode Toggle (navbar button)
+    const darkToggleBtn = document.getElementById('darkModeToggle');
+    const darkToggleIcon = document.getElementById('darkModeIcon');
+
+    function syncDarkModeIcon(theme) {
+        if (!darkToggleIcon) return;
+        darkToggleIcon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+    }
+
+    if (darkToggleBtn) {
+        syncDarkModeIcon(document.documentElement.getAttribute('data-bs-theme') || 'light');
+
+        darkToggleBtn.addEventListener('click', async () => {
+            const currentTheme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+            const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            const isAuthed = darkToggleBtn.dataset.authenticated === '1';
+
+            document.documentElement.setAttribute('data-bs-theme', nextTheme);
+            syncDarkModeIcon(nextTheme);
+
+            if (!isAuthed) {
+                try {
+                    localStorage.setItem('tc_theme', nextTheme);
+                } catch (_) {}
+                return;
+            }
+
+            try {
+                await apiFetch('api/profile/dark-mode', {
+                    method: 'POST',
+                    body: JSON.stringify({ dark_mode: nextTheme === 'dark' }),
+                });
+            } catch (_) {
+                // Revert UI if saving failed (apiFetch already shows an error toast)
+                document.documentElement.setAttribute('data-bs-theme', currentTheme);
+                syncDarkModeIcon(currentTheme);
+            }
+        });
+    }
+
     // Bootstrap form validation + registration password match validation
     document.querySelectorAll('.needs-validation').forEach((form) => {
         form.addEventListener('submit', (event) => {
@@ -166,7 +206,7 @@
                     : `<div class="tc-avatar-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center">${escapeHtml((t.name || '?').charAt(0).toUpperCase())}</div>`;
                 const modeLabel = escapeHtml((t.teaching_mode || t.mode || '').replace('_', '-'));
                 const bio = (t.bio || '').length > 125 ? `${t.bio.slice(0, 122)}...` : (t.bio || '');
-                const locationBadge = t.location ? `<span class="badge bg-light text-dark border">${escapeHtml(t.location)}</span>` : '';
+                const locationBadge = t.location ? `<span class="badge bg-body-secondary text-body border">${escapeHtml(t.location)}</span>` : '';
                 return `
                 <div class="col-12 col-md-6 col-lg-4">
                     <div class="card h-100 shadow-sm border-0">

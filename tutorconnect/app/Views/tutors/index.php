@@ -99,7 +99,7 @@
                                 <?= e(str_replace('_', '-', $tutor['teaching_mode'])) ?>
                             </span>
                             <?php if (!empty($tutor['location'])): ?>
-                                <span class="badge bg-light text-dark border"><?= e($tutor['location']) ?></span>
+                                <span class="badge bg-body-secondary text-body border"><?= e($tutor['location']) ?></span>
                             <?php endif; ?>
                         </div>
 

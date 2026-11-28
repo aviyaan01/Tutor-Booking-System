@@ -163,6 +163,32 @@ class ProfileController extends Controller
         }
     }
 
+    public function apiDarkMode(): void
+    {
+        $user = $this->requireLogin(true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        $enabled = array_key_exists('dark_mode', $body)
+            ? (bool) $body['dark_mode']
+            : empty($user['dark_mode']);
+
+        try {
+            (new User())->setDarkMode((int) $user['id'], $enabled);
+
+            $sessionUser = Session::user();
+            if ($sessionUser) {
+                $sessionUser['dark_mode'] = $enabled ? 1 : 0;
+                Session::set('user', $sessionUser);
+            }
+
+            $this->json(true, 'Theme preference saved.', ['dark_mode' => $enabled], 200);
+        } catch (\Throwable $e) {
+            log_error('ProfileController::apiDarkMode failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
     private function failUpdate(array $errors, string $name, string $email): never
     {
         Session::set('_profile_errors', $errors);

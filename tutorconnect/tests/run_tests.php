@@ -265,8 +265,8 @@ $activeRow = $userModel->findByEmail('newtutor@example.com');
 Session::setUser($activeRow);
 $sessUser = Session::user();
 assertTrue(
-    array_keys($sessUser) === ['id', 'name', 'email', 'role', 'avatar'] && !isset($sessUser['password_hash']),
-    'Session::setUser() stores only minimal user data (id, name, email, role, avatar)'
+    array_keys($sessUser) === ['id', 'name', 'email', 'role', 'avatar', 'dark_mode'] && !isset($sessUser['password_hash']),
+    'Session::setUser() stores only minimal user data (id, name, email, role, avatar, dark_mode)'
 );
 $ctrlProbe = new class extends Controller {
     public function verifyActive(): array

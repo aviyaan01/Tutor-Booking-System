@@ -44,7 +44,7 @@ $oldEmail = old('email');
                 <hr class="my-4">
                 <p class="small text-muted mb-2">New to TutorConnect? <a href="<?= e(url('signup')) ?>">Create an account</a></p>
 
-                <div class="bg-light border rounded p-3 small">
+                <div class="bg-body-tertiary border rounded p-3 small">
                     <div class="fw-semibold mb-1">Seeded Demo Accounts (Password: <code>Password123</code>)</div>
                     <div>Student: <code>sara@tutorconnect.local</code></div>
                     <div>Tutor: <code>maya@tutorconnect.local</code></div>

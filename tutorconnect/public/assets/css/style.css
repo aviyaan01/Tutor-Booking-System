@@ -1,4 +1,4 @@
-/* TutorConnect custom styles layered on Bootstrap 5 */
+/* TutorConnect custom styles layered on Bootstrap 5 (light + dark theme compatible) */
 
 .tc-spinner-overlay {
     position: fixed;
@@ -11,12 +11,20 @@
     z-index: 2000;
 }
 
+[data-bs-theme="dark"] .tc-spinner-overlay {
+    background: rgba(15, 23, 42, 0.78);
+}
+
 .tc-toast-container {
     z-index: 2050;
 }
 
 .tc-hero {
     background: linear-gradient(135deg, #ffffff 0%, #f0f6ff 100%);
+}
+
+[data-bs-theme="dark"] .tc-hero {
+    background: linear-gradient(135deg, #1b2230 0%, #111827 100%);
 }
 
 .tc-step-circle {

@@ -44,7 +44,7 @@
                         </div>
 
                         <?php if (!empty($booking['notes'])): ?>
-                            <p class="small text-muted bg-light rounded p-2 mb-3"><?= e($booking['notes']) ?></p>
+                            <p class="small text-muted bg-body-tertiary rounded p-2 mb-3"><?= e($booking['notes']) ?></p>
                         <?php endif; ?>
 
                         <div class="mt-auto d-flex flex-wrap gap-2">

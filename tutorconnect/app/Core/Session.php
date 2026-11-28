@@ -106,6 +106,7 @@ class Session
             'email' => (string) $user['email'],
             'role' => (string) $user['role'],
             'avatar' => $user['avatar'] ?? null,
+            'dark_mode' => !empty($user['dark_mode']) ? 1 : 0,
         ];
     }
 

@@ -55,7 +55,7 @@
                     <div class="row g-2">
                         <?php foreach ($availability as $window): ?>
                             <div class="col-12 col-sm-6">
-                                <div class="border rounded px-3 py-2 small bg-light d-flex justify-content-between">
+                                <div class="border rounded px-3 py-2 small bg-body-tertiary d-flex justify-content-between">
                                     <span class="fw-semibold"><?= e(day_name((int) $window['day_of_week'])) ?></span>
                                     <span><?= e(date('g:i A', strtotime($window['start_time']))) ?> - <?= e(date('g:i A', strtotime($window['end_time']))) ?></span>
                                 </div>

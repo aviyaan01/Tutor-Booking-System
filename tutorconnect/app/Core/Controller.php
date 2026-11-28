@@ -164,6 +164,7 @@ class Controller
                 'role' => (string) $dbUser['role'],
                 'status' => (string) $dbUser['status'],
                 'avatar' => $dbUser['avatar'] ?? null,
+                'dark_mode' => !empty($dbUser['dark_mode']) ? 1 : 0,
             ];
         } catch (\Throwable $e) {
             log_error('Controller::requireLogin verification failed', $e);
