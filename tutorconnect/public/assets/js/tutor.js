@@ -213,4 +213,73 @@
             e.stopPropagation();
         }
     });
+
+    // In-place Delete / Block / Unblock slot actions via Fetch
+    const slotsBody = document.getElementById('slotsTableBody');
+    const totalBadge = document.getElementById('slotsTotalBadge');
+
+    function renderSlotActions(slotId, status) {
+        if (status === 'open') {
+            return `
+                <button type="button" class="btn btn-outline-warning btn-sm js-slot-action" data-action="block" data-slot-id="${slotId}">Block</button>
+                <button type="button" class="btn btn-outline-danger btn-sm js-slot-action" data-action="delete" data-slot-id="${slotId}">Delete</button>`;
+        }
+        if (status === 'blocked') {
+            return `<button type="button" class="btn btn-outline-success btn-sm js-slot-action" data-action="unblock" data-slot-id="${slotId}">Unblock</button>`;
+        }
+        return '<span class="text-muted small">Booked</span>';
+    }
+
+    function renderStatusBadge(status) {
+        const cls = status === 'open' ? 'bg-success' : (status === 'booked' ? 'bg-primary' : 'bg-secondary');
+        const label = status.charAt(0).toUpperCase() + status.slice(1);
+        return `<span class="badge ${cls} text-capitalize">${label}</span>`;
+    }
+
+    if (slotsBody) {
+        slotsBody.addEventListener('click', async (event) => {
+            const btn = event.target.closest('.js-slot-action');
+            if (!btn) return;
+
+            const slotId = Number(btn.dataset.slotId);
+            const action = btn.dataset.action;
+            const row = btn.closest('tr');
+            if (!slotId || !action || !row) return;
+
+            const rowButtons = row.querySelectorAll('.js-slot-action');
+            const originalHtml = btn.innerHTML;
+            rowButtons.forEach((b) => { b.disabled = true; });
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Working...';
+
+            try {
+                const res = await window.apiFetch(`api/slots/${slotId}/${action}`, {
+                    method: 'POST',
+                    body: JSON.stringify({}),
+                });
+
+                if (action === 'delete') {
+                    row.remove();
+                    if (totalBadge) {
+                        const nextTotal = Math.max(0, Number(totalBadge.dataset.total || 0) - 1);
+                        totalBadge.dataset.total = String(nextTotal);
+                        totalBadge.textContent = `${nextTotal} total`;
+                    }
+                    if (slotsBody.querySelectorAll('tr').length === 0) {
+                        slotsBody.innerHTML = '<tr><td colspan="5" class="text-muted small">No slots left on this page.</td></tr>';
+                    }
+                } else {
+                    const newStatus = res.data?.status || (action === 'block' ? 'blocked' : 'open');
+                    const statusCell = row.querySelector('.js-slot-status-cell');
+                    const actionsCell = row.querySelector('.js-slot-actions-cell');
+                    if (statusCell) statusCell.innerHTML = renderStatusBadge(newStatus);
+                    if (actionsCell) actionsCell.innerHTML = renderSlotActions(slotId, newStatus);
+                }
+
+                window.showToast?.(res.message, 'success');
+            } catch (_) {
+                btn.innerHTML = originalHtml;
+                rowButtons.forEach((b) => { b.disabled = false; });
+            }
+        });
+    }
 })();

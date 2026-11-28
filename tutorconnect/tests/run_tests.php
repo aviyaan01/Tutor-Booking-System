@@ -450,6 +450,27 @@ assertTrue(
     'Slot::getUpcomingPaginated() returns 10 slots on page 1 and 2 on page 2'
 );
 
+// 15. Slot delete/block/unblock ownership and status guards
+$slot1Id = (int) $page1['slots'][0]['id'];
+$otherTutorDelete = $slotModel->deleteOpenOwned($slot1Id, $tutorId + 999);
+assertTrue($otherTutorDelete['ok'] === false && $otherTutorDelete['status'] === 403, 'Slot::deleteOpenOwned() blocks non-owner tutor with 403');
+
+$blockRes = $slotModel->setBlockedStatusOwned($slot1Id, $tutorId, true);
+assertTrue($blockRes['ok'] === true && $blockRes['data']['status'] === 'blocked', 'Slot::setBlockedStatusOwned() blocks open slot');
+
+$deleteBlocked = $slotModel->deleteOpenOwned($slot1Id, $tutorId);
+assertTrue($deleteBlocked['ok'] === false && $deleteBlocked['status'] === 422, 'Slot::deleteOpenOwned() rejects deleting a blocked slot');
+
+$unblockRes = $slotModel->setBlockedStatusOwned($slot1Id, $tutorId, false);
+assertTrue($unblockRes['ok'] === true && $unblockRes['data']['status'] === 'open', 'Slot::setBlockedStatusOwned() unblocks blocked slot');
+
+$deleteOpen = $slotModel->deleteOpenOwned($slot1Id, $tutorId);
+assertTrue($deleteOpen['ok'] === true && $slotModel->findById($slot1Id) === null, 'Slot::deleteOpenOwned() deletes open slot');
+
+$bookedSlotId = $slotModel->create($tutorId, '2026-12-20 10:00:00', '2026-12-20 11:00:00', 'booked');
+$blockBooked = $slotModel->setBlockedStatusOwned($bookedSlotId, $tutorId, true);
+assertTrue($blockBooked['ok'] === false && $blockBooked['status'] === 422, 'Slot::setBlockedStatusOwned() rejects blocking a booked slot');
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

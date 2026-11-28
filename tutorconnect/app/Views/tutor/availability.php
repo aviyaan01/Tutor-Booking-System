@@ -74,7 +74,9 @@ $oldEnd = old('end_time', '10:00');
         <div class="card shadow-sm border-0">
             <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
                 <span class="fw-bold">Upcoming Slots</span>
-                <span class="badge bg-primary-subtle text-primary"><?= (int) $pagination['total'] ?> total</span>
+                <span class="badge bg-primary-subtle text-primary" id="slotsTotalBadge" data-total="<?= (int) $pagination['total'] ?>">
+                    <?= (int) $pagination['total'] ?> total
+                </span>
             </div>
             <div class="card-body">
                 <?php if (empty($slots)): ?>
@@ -88,9 +90,10 @@ $oldEnd = old('end_time', '10:00');
                                     <th>Time (UTC)</th>
                                     <th>Duration</th>
                                     <th>Status</th>
+                                    <th class="text-end">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody id="slotsTableBody">
                                 <?php foreach ($slots as $slot): ?>
                                     <?php
                                         $startTs = strtotime($slot['start_time']);
@@ -102,14 +105,30 @@ $oldEnd = old('end_time', '10:00');
                                             default => 'bg-secondary',
                                         };
                                     ?>
-                                    <tr>
+                                    <tr data-slot-row="<?= (int) $slot['id'] ?>">
                                         <td class="fw-semibold"><?= e(date('D, M j, Y', $startTs)) ?></td>
                                         <td><?= e(date('H:i', $startTs)) ?> – <?= e(date('H:i', $endTs)) ?></td>
                                         <td class="small text-muted"><?= $mins ?> min</td>
-                                        <td>
+                                        <td class="js-slot-status-cell">
                                             <span class="badge <?= $badgeClass ?> text-capitalize">
                                                 <?= e($slot['status']) ?>
                                             </span>
+                                        </td>
+                                        <td class="text-end text-nowrap js-slot-actions-cell">
+                                            <?php if ($slot['status'] === 'open'): ?>
+                                                <button type="button" class="btn btn-outline-warning btn-sm js-slot-action" data-action="block" data-slot-id="<?= (int) $slot['id'] ?>">
+                                                    Block
+                                                </button>
+                                                <button type="button" class="btn btn-outline-danger btn-sm js-slot-action" data-action="delete" data-slot-id="<?= (int) $slot['id'] ?>">
+                                                    Delete
+                                                </button>
+                                            <?php elseif ($slot['status'] === 'blocked'): ?>
+                                                <button type="button" class="btn btn-outline-success btn-sm js-slot-action" data-action="unblock" data-slot-id="<?= (int) $slot['id'] ?>">
+                                                    Unblock
+                                                </button>
+                                            <?php else: ?>
+                                                <span class="text-muted small">Booked</span>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

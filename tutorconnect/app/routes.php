@@ -54,6 +54,10 @@ $router->group('/api', function (Router $router): void {
     $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');
     $router->post('/tutor/availability/{id}/delete', 'TutorDashboardController@apiDeleteAvailability');
 
+    $router->post('/slots/{id}/delete', 'Api\SlotController@delete');
+    $router->post('/slots/{id}/block', 'Api\SlotController@block');
+    $router->post('/slots/{id}/unblock', 'Api\SlotController@unblock');
+
     $router->get('/admin/stats', 'AdminController@apiStats');
     $router->post('/admin/tutors/{id}/verify', 'AdminController@apiToggleVerifyTutor');
     $router->post('/admin/users/{id}/toggle-active', 'AdminController@apiToggleUserActive');

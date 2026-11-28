@@ -129,4 +129,103 @@ class Slot extends Model
         $stmt->execute([$slotId, $tutorId, 'booked']);
         return $stmt->rowCount() > 0;
     }
+
+    /**
+     * Delete a slot only if owned by $tutorId and currently 'open'.
+     *
+     * @return array{ok:bool, status:int, message:string, data:?array}
+     */
+    public function deleteOpenOwned(int $slotId, int $tutorId): array
+    {
+        $pdo = $this->db();
+        $pdo->beginTransaction();
+
+        try {
+            $slot = $this->lockSlotForUpdate($slotId);
+            if (!$slot) {
+                $pdo->rollBack();
+                return ['ok' => false, 'status' => 404, 'message' => 'Slot not found.', 'data' => null];
+            }
+            if ((int) $slot['tutor_id'] !== $tutorId) {
+                $pdo->rollBack();
+                return ['ok' => false, 'status' => 403, 'message' => 'You do not own this slot.', 'data' => null];
+            }
+            if ($slot['status'] !== 'open') {
+                $pdo->rollBack();
+                return ['ok' => false, 'status' => 422, 'message' => 'Only open slots can be deleted.', 'data' => null];
+            }
+
+            $del = $pdo->prepare('DELETE FROM availability_slots WHERE id = ? AND tutor_id = ? AND status = ?');
+            $del->execute([$slotId, $tutorId, 'open']);
+            $pdo->commit();
+
+            return ['ok' => true, 'status' => 200, 'message' => 'Slot deleted successfully.', 'data' => ['slot_id' => $slotId]];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Transition an owned slot between 'open' and 'blocked' atomically.
+     *
+     * @return array{ok:bool, status:int, message:string, data:?array}
+     */
+    public function setBlockedStatusOwned(int $slotId, int $tutorId, bool $block): array
+    {
+        $expectedCurrent = $block ? 'open' : 'blocked';
+        $targetStatus = $block ? 'blocked' : 'open';
+        $invalidStatusMsg = $block
+            ? 'Only open slots can be blocked.'
+            : 'Only blocked slots can be unblocked.';
+        $successMsg = $block ? 'Slot blocked successfully.' : 'Slot unblocked successfully.';
+
+        $pdo = $this->db();
+        $pdo->beginTransaction();
+
+        try {
+            $slot = $this->lockSlotForUpdate($slotId);
+            if (!$slot) {
+                $pdo->rollBack();
+                return ['ok' => false, 'status' => 404, 'message' => 'Slot not found.', 'data' => null];
+            }
+            if ((int) $slot['tutor_id'] !== $tutorId) {
+                $pdo->rollBack();
+                return ['ok' => false, 'status' => 403, 'message' => 'You do not own this slot.', 'data' => null];
+            }
+            if ($slot['status'] !== $expectedCurrent) {
+                $pdo->rollBack();
+                return ['ok' => false, 'status' => 422, 'message' => $invalidStatusMsg, 'data' => null];
+            }
+
+            $upd = $pdo->prepare('UPDATE availability_slots SET status = ? WHERE id = ? AND tutor_id = ?');
+            $upd->execute([$targetStatus, $slotId, $tutorId]);
+            $pdo->commit();
+
+            return [
+                'ok' => true,
+                'status' => 200,
+                'message' => $successMsg,
+                'data' => ['slot_id' => $slotId, 'status' => $targetStatus],
+            ];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function lockSlotForUpdate(int $slotId): ?array
+    {
+        $forUpdate = $this->db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+        $stmt = $this->db()->prepare(
+            'SELECT id, tutor_id, status FROM availability_slots WHERE id = ?' . $forUpdate
+        );
+        $stmt->execute([$slotId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
 }
