@@ -11,6 +11,7 @@ use App\Core\Session;
 use App\Core\Validator;
 use App\Models\TutorProfile;
 use App\Models\User;
+use App\Services\LoginThrottle;
 
 class AuthController extends Controller
 {
@@ -52,11 +53,22 @@ class AuthController extends Controller
             $this->redirect('login');
         }
 
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+
         try {
+            $throttle = new LoginThrottle();
+            $lockoutMessage = $throttle->getLockoutMessage($email, $ip);
+            if ($lockoutMessage !== null) {
+                flash_old(['email' => $email]);
+                flash('error', $lockoutMessage);
+                $this->redirect('login');
+            }
+
             $userModel = new User();
             $user = $userModel->findByEmail($email);
 
             if (!$user || !password_verify($password, $user['password_hash'])) {
+                $throttle->recordFailure($email, $ip);
                 flash_old(['email' => $email]);
                 flash('error', 'Invalid email or password.');
                 $this->redirect('login');
@@ -68,6 +80,7 @@ class AuthController extends Controller
                 $this->redirect('login');
             }
 
+            $throttle->clear($email, $ip);
             Session::setUser($user);
             flash('success', 'Welcome back, ' . $user['name'] . '!');
             $this->redirectByRole($user['role']);

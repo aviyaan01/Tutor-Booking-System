@@ -16,6 +16,7 @@ use App\Core\Validator;
 use App\Models\TutorProfile;
 use App\Models\User;
 use App\Services\BookingService;
+use App\Services\LoginThrottle;
 
 require_once dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/app/Core/helpers.php';
@@ -276,6 +277,39 @@ $verifiedUser = $ctrlProbe->verifyActive();
 assertTrue($verifiedUser['id'] === (int) $activeRow['id'] && $verifiedUser['status'] === 'active', 'Controller::requireLogin() validates active user from DB');
 Session::logout();
 Database::setConnection(null);
+
+// 10. LoginThrottle rate limiting, clear on success, and 1-day pruning
+$memDb->exec(
+    'CREATE TABLE login_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL,
+        ip TEXT NOT NULL,
+        attempted_at TEXT NOT NULL
+    )'
+);
+$throttle = new LoginThrottle($memDb);
+$baseTime = time();
+$testIp = '127.0.0.1';
+for ($i = 0; $i < 4; $i++) {
+    $throttle->recordFailure('sara@example.com', $testIp, $baseTime + ($i * 30));
+}
+assertTrue($throttle->getLockoutMessage('sara@example.com', $testIp, $baseTime + 120) === null, 'LoginThrottle allows attempts below 5 failures');
+
+$throttle->recordFailure('sara@example.com', $testIp, $baseTime + 120);
+$lockMsg = $throttle->getLockoutMessage('sara@example.com', $testIp, $baseTime + 125);
+assertTrue(
+    $lockMsg !== null && (bool) preg_match('/^Too many attempts\. Try again in \d+ minutes\.$/', $lockMsg),
+    'LoginThrottle blocks 5th failure within 15 minutes with minutes countdown message'
+);
+assertTrue($throttle->isBlocked('sara@example.com', '10.0.0.99', $baseTime + 125) === false, 'LoginThrottle isolates counters by email + IP');
+assertTrue($throttle->isBlocked('sara@example.com', $testIp, $baseTime + 905) === false, 'LoginThrottle expires block after 15-minute window');
+
+$throttle->clear('sara@example.com', $testIp);
+assertTrue($throttle->isBlocked('sara@example.com', $testIp, $baseTime + 130) === false, 'LoginThrottle::clear() resets attempts after successful login');
+
+$throttle->recordFailure('old@example.com', $testIp, $baseTime - 90000); // > 1 day ago
+$prunedCount = $throttle->pruneOldAttempts($baseTime);
+assertTrue($prunedCount === 1, 'LoginThrottle::pruneOldAttempts() removes attempts older than 1 day');
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
