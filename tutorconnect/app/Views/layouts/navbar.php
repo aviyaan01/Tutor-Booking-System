@@ -38,7 +38,7 @@ use App\Core\Csrf;
                         <?= e($currentUser['name']) ?> (<?= e(ucfirst($currentUser['role'])) ?>)
                     </span>
                     <form method="POST" action="<?= e(url('logout')) ?>" class="d-inline m-0">
-                        <?= Csrf::field() ?>
+                        <?= csrf_field() ?>
                         <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
                     </form>
                 <?php else: ?>

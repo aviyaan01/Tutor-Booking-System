@@ -1,7 +1,7 @@
 <?php
 /**
  * Lightweight MVC Router supporting GET/POST routes, route groups (e.g. /api),
- * {param} placeholders, and "Controller@method" dispatch.
+ * {param} placeholders, "Controller@method" dispatch, and automatic POST CSRF enforcement.
  */
 
 namespace App\Core;
@@ -14,6 +14,13 @@ class Router
     private array $routes = [];
 
     private string $groupPrefix = '';
+
+    private bool $terminateOnResponse;
+
+    public function __construct(bool $terminateOnResponse = true)
+    {
+        $this->terminateOnResponse = $terminateOnResponse;
+    }
 
     /**
      * Register a GET route.
@@ -73,7 +80,7 @@ class Router
     }
 
     /**
-     * Match request method and path, then invoke the controller action with route parameters.
+     * Enforce CSRF on every POST request, match route, and invoke controller action.
      */
     public function dispatch(string $requestMethod, string $requestUri): void
     {
@@ -89,6 +96,15 @@ class Router
         $path = '/' . trim($path, '/');
         if ($path === '') {
             $path = '/';
+        }
+
+        // Automatic CSRF validation for every POST request (form field _csrf or header X-CSRF-Token).
+        if ($method === 'POST') {
+            $submittedToken = Csrf::extractFromRequest();
+            if (!Csrf::verify($submittedToken)) {
+                $this->handleCsrfFailure($path);
+                return;
+            }
         }
 
         foreach ($this->routes as $route) {
@@ -144,25 +160,75 @@ class Router
         $controller->$action(...$params);
     }
 
-    private function handleNotFound(string $path): void
+    private function isJsonExpected(string $path): bool
     {
         $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
+        $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
         $isAjax = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
         $isApiPath = $path === '/api' || str_starts_with($path, '/api/');
 
-        if ($isApiPath || str_contains($accept, 'application/json') || $isAjax) {
-            http_response_code(404);
-            header('Content-Type: application/json; charset=utf-8');
+        return $isApiPath
+            || str_contains($accept, 'application/json')
+            || str_contains($contentType, 'application/json')
+            || $isAjax;
+    }
+
+    private function handleCsrfFailure(string $path): void
+    {
+        http_response_code(419);
+
+        if ($this->isJsonExpected($path)) {
+            if (!headers_sent()) {
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            echo json_encode([
+                'success' => false,
+                'message' => 'Invalid or expired security token. Please refresh and try again.',
+                'data' => null,
+            ]);
+            if ($this->terminateOnResponse) {
+                exit;
+            }
+            return;
+        }
+
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>419 Page Expired | TutorConnect</title>'
+            . '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"></head>'
+            . '<body class="bg-light d-flex align-items-center min-vh-100"><div class="container text-center py-5">'
+            . '<h1 class="display-5 fw-bold text-warning">419</h1>'
+            . '<p class="lead text-muted mb-4">Your form session has expired. Please refresh and try again.</p>'
+            . '<a href="' . e(url()) . '" class="btn btn-primary">Return Home</a>'
+            . '</div></body></html>';
+
+        if ($this->terminateOnResponse) {
+            exit;
+        }
+    }
+
+    private function handleNotFound(string $path): void
+    {
+        http_response_code(404);
+
+        if ($this->isJsonExpected($path)) {
+            if (!headers_sent()) {
+                header('Content-Type: application/json; charset=utf-8');
+            }
             echo json_encode([
                 'success' => false,
                 'message' => 'Resource not found.',
                 'data' => null,
             ]);
-            exit;
+            if ($this->terminateOnResponse) {
+                exit;
+            }
+            return;
         }
 
-        http_response_code(404);
         $pageTitle = 'Page Not Found';
         require dirname(__DIR__) . '/Views/errors/404.php';
+        if ($this->terminateOnResponse) {
+            exit;
+        }
     }
 }

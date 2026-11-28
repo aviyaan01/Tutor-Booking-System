@@ -13,6 +13,26 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('csrf_field')) {
+    /**
+     * Output a hidden _csrf input field for HTML forms.
+     */
+    function csrf_field(): string
+    {
+        return \App\Core\Csrf::field();
+    }
+}
+
+if (!function_exists('csrf_meta')) {
+    /**
+     * Output a csrf-token <meta> tag for Fetch API calls.
+     */
+    function csrf_meta(): string
+    {
+        return \App\Core\Csrf::meta();
+    }
+}
+
 if (!function_exists('app_config')) {
     /**
      * Read application configuration values from config/config.php.

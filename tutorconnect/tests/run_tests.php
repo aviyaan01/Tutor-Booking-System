@@ -58,13 +58,23 @@ $hash = password_hash('Password123!', PASSWORD_DEFAULT);
 assertTrue(password_verify('Password123!', $hash), 'password_verify() validates password_hash()');
 assertTrue(!password_verify('WrongPass!', $hash), 'password_verify() rejects wrong password');
 
-// 3. CSRF token generation & validation
+// 3. CSRF token generation, helpers & validation
 Session::start();
 $token = Csrf::token();
 assertTrue(strlen($token) === 64, 'Csrf::token() generates 64-char hex token');
 assertTrue(Csrf::verify($token), 'Csrf::verify() accepts matching token');
 assertTrue(!Csrf::verify('invalid-token'), 'Csrf::verify() rejects mismatched token');
 assertTrue(!Csrf::verify(''), 'Csrf::verify() rejects empty token');
+assertTrue(str_contains(csrf_field(), 'name="_csrf"') && str_contains(csrf_field(), $token), 'csrf_field() renders hidden CSRF input');
+assertTrue(str_contains(csrf_meta(), 'name="csrf-token"') && str_contains(csrf_meta(), $token), 'csrf_meta() renders CSRF meta tag');
+
+// 3b. Session flash & idle timeout
+Session::setFlash('notice', 'Saved!');
+assertTrue(Session::getFlash('notice') === 'Saved!', 'Session::getFlash() returns set flash message');
+assertTrue(Session::getFlash('notice') === null, 'Session::getFlash() clears message after read');
+Session::set('user', ['id' => 1, 'name' => 'Test', 'email' => 't@example.com', 'role' => 'student']);
+$_SESSION['_last_activity'] = time() - (SESSION_TIMEOUT + 10);
+assertTrue(Session::enforceIdleTimeout() === true && Session::user() === null, 'Session::enforceIdleTimeout() clears expired session');
 
 // 4. Validator rules
 $v = new Validator();
@@ -94,8 +104,8 @@ assertTrue(base_path_url() === '/tutorconnect', 'base_path_url() strips /public 
 $_SERVER['REQUEST_URI'] = '/tutorconnect/public/tutors';
 assertTrue(base_path_url() === '/tutorconnect/public', 'base_path_url() keeps /public when accessed directly');
 
-// 6. Router GET/POST, {id} param, and /api group prefix
-$routerTest = new Router();
+// 6. Router GET/POST, {id} param, /api group prefix, and automatic POST CSRF enforcement
+$routerTest = new Router(false);
 $matchedRoute = null;
 $routerTest->get('/items/{id}', function (string $id) use (&$matchedRoute): void {
     $matchedRoute = ['GET', $id];
@@ -109,9 +119,26 @@ $_SERVER['SCRIPT_NAME'] = '/index.php';
 $_SERVER['REQUEST_URI'] = '/items/42';
 $routerTest->dispatch('GET', '/items/42');
 assertTrue($matchedRoute === ['GET', '42'], 'Router dispatches GET route with {id} parameter');
+
+// POST without CSRF token must return 419 and NOT invoke route handler
+$matchedRoute = null;
+$_POST = [];
+unset($_SERVER['HTTP_X_CSRF_TOKEN']);
 $_SERVER['REQUEST_URI'] = '/api/items/99';
+ob_start();
 $routerTest->dispatch('POST', '/api/items/99');
-assertTrue($matchedRoute === ['POST_API', '99'], 'Router dispatches /api grouped POST route with {id} parameter');
+$csrfFailBody = ob_get_clean();
+$csrfFailJson = json_decode((string) $csrfFailBody, true);
+assertTrue(
+    http_response_code() === 419 && $matchedRoute === null && ($csrfFailJson['success'] ?? true) === false,
+    'Router blocks POST without CSRF token with HTTP 419 JSON error'
+);
+
+// POST with X-CSRF-Token header succeeds
+$_SERVER['HTTP_X_CSRF_TOKEN'] = Csrf::token();
+$routerTest->dispatch('POST', '/api/items/99');
+assertTrue($matchedRoute === ['POST_API', '99'], 'Router dispatches /api grouped POST route when X-CSRF-Token is valid');
+unset($_SERVER['HTTP_X_CSRF_TOKEN']);
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
