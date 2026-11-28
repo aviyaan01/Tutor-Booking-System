@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\Api\TutorApiController;
 use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
@@ -571,6 +572,147 @@ $reviewsStmt = $tutorVisibilityPdo->prepare(
 $reviewsStmt->execute([10]);
 $tvReviews = $reviewsStmt->fetchAll();
 assertTrue(count($tvReviews) === 1 && $tvReviews[0]['student_name'] === 'Student Reviewer', 'Tutor reviews include student_name and rating');
+
+// 17. GET /api/tutors parameter validation/clamping & paginated dynamic search
+$clamped = TutorApiController::parseParams([
+    'q' => str_repeat('a', 120),
+    'subject' => '-5',
+    'min_rating' => '7.5',
+    'max_price' => '-20',
+    'mode' => 'DROP TABLE',
+    'sort' => 'invalid_sort',
+    'page' => '-9',
+]);
+assertTrue(
+    mb_strlen($clamped['q']) === 100
+    && $clamped['subject'] === null
+    && $clamped['min_rating'] === 5.0
+    && $clamped['max_price'] === 0.0
+    && $clamped['mode'] === ''
+    && $clamped['sort'] === 'rating'
+    && $clamped['page'] === 1,
+    'TutorApiController::parseParams() validates and clamps all query params'
+);
+
+$clampedNegRating = TutorApiController::parseParams([
+    'min_rating' => '-2',
+    'subject' => '2',
+    'mode' => 'Online',
+    'sort' => 'newest',
+    'page' => '3',
+]);
+assertTrue(
+    $clampedNegRating['min_rating'] === 0.0
+    && $clampedNegRating['subject'] === 2
+    && $clampedNegRating['mode'] === 'online'
+    && $clampedNegRating['sort'] === 'newest'
+    && $clampedNegRating['page'] === 3,
+    'TutorApiController::parseParams() accepts valid whitelisted mode/sort and clamps min_rating >= 0'
+);
+
+$searchPdo = new PDO('sqlite::memory:');
+$searchPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$searchPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$searchPdo->exec(
+    'CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        role TEXT NOT NULL,
+        status TEXT NOT NULL,
+        avatar TEXT NULL,
+        created_at TEXT NOT NULL
+    )'
+);
+$searchPdo->exec(
+    'CREATE TABLE tutor_profiles (
+        user_id INTEGER PRIMARY KEY,
+        bio TEXT NULL,
+        hourly_rate REAL NOT NULL,
+        mode TEXT NOT NULL,
+        education TEXT NULL,
+        experience_years INTEGER NOT NULL DEFAULT 0,
+        verified INTEGER NOT NULL DEFAULT 0,
+        avg_rating REAL NOT NULL DEFAULT 0,
+        review_count INTEGER NOT NULL DEFAULT 0
+    )'
+);
+$searchPdo->exec('CREATE TABLE subjects (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1)');
+$searchPdo->exec('CREATE TABLE tutor_subjects (tutor_id INTEGER NOT NULL, subject_id INTEGER NOT NULL, PRIMARY KEY (tutor_id, subject_id))');
+
+$searchPdo->exec("INSERT INTO subjects (id, name, is_active) VALUES (1, 'Physics', 1), (2, 'Calculus', 1), (3, 'Hidden', 0)");
+
+// Seed 12 verified+active tutors, 1 unverified, 1 suspended
+for ($i = 1; $i <= 12; $i++) {
+    $created = sprintf('2026-11-%02d 10:00:00', $i);
+    $name = $i === 12 ? 'Dr. Quantum Alpha' : "Tutor {$i}";
+    $bio = $i === 11 ? 'Specializes in thermodynamics and 100% pass rate' : ($i === 1 ? 'MIT only bio' : 'General STEM coach');
+    $rate = 100.0 + ($i * 50.0);
+    $rating = round(3.5 + ($i * 0.1), 2);
+    $mode = $i % 3 === 0 ? 'both' : ($i % 2 === 0 ? 'offline' : 'online');
+    $edu = $i === 2 ? 'Oxford University' : 'State University';
+
+    $searchPdo->prepare('INSERT INTO users (id, name, email, role, status, avatar, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)')
+        ->execute([$i, $name, "t{$i}@test.local", 'tutor', 'active', $created]);
+    $searchPdo->prepare('INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified, avg_rating, review_count) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)')
+        ->execute([$i, $bio, $rate, $mode, $edu, $i, $rating, $i]);
+    $searchPdo->prepare('INSERT INTO tutor_subjects (tutor_id, subject_id) VALUES (?, ?)')->execute([$i, $i <= 6 ? 1 : 2]);
+}
+// Unverified active tutor (must be excluded)
+$searchPdo->exec("INSERT INTO users (id, name, email, role, status, avatar, created_at) VALUES (90, 'Dr. Quantum Unverified', 'u90@test.local', 'tutor', 'active', NULL, '2026-11-25 10:00:00')");
+$searchPdo->exec("INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified, avg_rating, review_count) VALUES (90, 'Bio', 50, 'online', 'Uni', 5, 0, 5.0, 10)");
+// Verified suspended tutor (must be excluded)
+$searchPdo->exec("INSERT INTO users (id, name, email, role, status, avatar, created_at) VALUES (91, 'Dr. Quantum Suspended', 'u91@test.local', 'tutor', 'suspended', NULL, '2026-11-26 10:00:00')");
+$searchPdo->exec("INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified, avg_rating, review_count) VALUES (91, 'Bio', 50, 'online', 'Uni', 5, 1, 5.0, 10)");
+
+$tpSearch = new TutorProfile($searchPdo);
+$p1 = $tpSearch->searchPaginated(TutorApiController::parseParams([]), 1, 10);
+$p2 = $tpSearch->searchPaginated(TutorApiController::parseParams(['page' => '99']), 99, 10);
+assertTrue(
+    $p1['total'] === 12 && $p1['per_page'] === 10 && $p1['total_pages'] === 2 && count($p1['items']) === 10 && $p1['page'] === 1,
+    'TutorProfile::searchPaginated() returns 10 verified active items on page 1'
+);
+assertTrue(
+    $p2['page'] === 2 && count($p2['items']) === 2 && $p2['total_pages'] === 2,
+    'TutorProfile::searchPaginated() clamps out-of-range page to total_pages and returns remaining 2 items'
+);
+
+$qName = $tpSearch->searchPaginated(TutorApiController::parseParams(['q' => 'Quantum']), 1, 10);
+assertTrue(
+    $qName['total'] === 1 && (int) $qName['items'][0]['user_id'] === 12,
+    'q searches tutor name and excludes unverified/suspended matches'
+);
+
+$qBioPercent = $tpSearch->searchPaginated(TutorApiController::parseParams(['q' => '100%']), 1, 10);
+assertTrue(
+    $qBioPercent['total'] === 1 && (int) $qBioPercent['items'][0]['user_id'] === 11,
+    'q searches bio safely with literal % wildcard escaped'
+);
+
+$qEduOnly = $tpSearch->searchPaginated(TutorApiController::parseParams(['q' => 'Oxford']), 1, 10);
+assertTrue($qEduOnly['total'] === 0, 'q searches only name and bio, not education');
+
+$subjRes = $tpSearch->searchPaginated(TutorApiController::parseParams(['subject' => '1']), 1, 10);
+assertTrue($subjRes['total'] === 6, 'subject filters verified active tutors via tutor_subjects');
+
+$priceRatingMode = $tpSearch->searchPaginated(TutorApiController::parseParams([
+    'min_rating' => '4.3',
+    'max_price' => '600',
+    'mode' => 'online',
+    'sort' => 'price_asc',
+]), 1, 10);
+// Tutors 8..10 have rating >= 4.3 (4.3, 4.4, 4.5) and rate <= 600 (500, 550, 600); modes: 8=offline, 9=both, 10=offline => only 9 matches online/both!
+assertTrue(
+    $priceRatingMode['total'] === 1 && (int) $priceRatingMode['items'][0]['user_id'] === 9,
+    'min_rating, max_price, and mode=online (including both) filter accurately'
+);
+
+$sortNewest = $tpSearch->searchPaginated(TutorApiController::parseParams(['sort' => 'newest']), 1, 10);
+$sortPriceDesc = $tpSearch->searchPaginated(TutorApiController::parseParams(['sort' => 'price_desc']), 1, 10);
+assertTrue(
+    (int) $sortNewest['items'][0]['user_id'] === 12 && (int) $sortPriceDesc['items'][0]['user_id'] === 12,
+    'sort=newest and sort=price_desc order results correctly'
+);
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

@@ -183,6 +183,151 @@ class TutorProfile extends Model
         return $stmt->fetchAll();
     }
 
+    /**
+     * Paginated public tutor search for GET /api/tutors.
+     * Enforces active user + verified tutor and uses prepared statement placeholders only.
+     *
+     * @return array{items: array<int, array<string, mixed>>, page: int, per_page: int, total: int, total_pages: int}
+     */
+    public function searchPaginated(array $filters, int $page = 1, int $perPage = 10): array
+    {
+        $perPage = max(1, min(50, $perPage));
+        $page = max(1, $page);
+
+        $where = ['u.role = ?', 'u.status = ?', 'tp.verified = ?'];
+        $params = ['tutor', 'active', 1];
+
+        if (!empty($filters['q'])) {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $filters['q']);
+            $like = '%' . $escaped . '%';
+            $where[] = "(u.name LIKE ? ESCAPE '!' OR COALESCE(tp.bio, '') LIKE ? ESCAPE '!')";
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        if (!empty($filters['subject']) && (int) $filters['subject'] > 0) {
+            $where[] = 'EXISTS (
+                SELECT 1 FROM tutor_subjects ts_f
+                INNER JOIN subjects s_f ON s_f.id = ts_f.subject_id AND s_f.is_active = ?
+                WHERE ts_f.tutor_id = u.id AND ts_f.subject_id = ?
+            )';
+            $params[] = 1;
+            $params[] = (int) $filters['subject'];
+        }
+
+        if (isset($filters['min_rating']) && $filters['min_rating'] !== null) {
+            $where[] = 'tp.avg_rating >= ?';
+            $params[] = (float) $filters['min_rating'];
+        }
+
+        if (isset($filters['max_price']) && $filters['max_price'] !== null) {
+            $where[] = 'tp.hourly_rate <= ?';
+            $params[] = (float) $filters['max_price'];
+        }
+
+        if (!empty($filters['mode']) && in_array($filters['mode'], ['online', 'offline', 'both'], true)) {
+            if ($filters['mode'] === 'both') {
+                $where[] = 'tp.mode = ?';
+                $params[] = 'both';
+            } else {
+                $where[] = '(tp.mode = ? OR tp.mode = ?)';
+                $params[] = $filters['mode'];
+                $params[] = 'both';
+            }
+        }
+
+        $whereSql = implode(' AND ', $where);
+
+        $countSql = "SELECT COUNT(*)
+                     FROM users u
+                     INNER JOIN tutor_profiles tp ON tp.user_id = u.id
+                     WHERE {$whereSql}";
+        $countStmt = $this->db()->prepare($countSql);
+        foreach ($params as $i => $val) {
+            $countStmt->bindValue($i + 1, $val, is_int($val) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+        }
+        $countStmt->execute();
+        $total = (int) $countStmt->fetchColumn();
+
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $totalPages));
+        $offset = ($page - 1) * $perPage;
+
+        $orderBy = match ($filters['sort'] ?? 'rating') {
+            'price_asc' => 'tp.hourly_rate ASC, tp.avg_rating DESC, u.id ASC',
+            'price_desc' => 'tp.hourly_rate DESC, tp.avg_rating DESC, u.id ASC',
+            'newest' => 'u.created_at DESC, u.id DESC',
+            default => 'tp.avg_rating DESC, tp.review_count DESC, u.name ASC, u.id ASC',
+        };
+
+        $dataSql = "SELECT u.id AS user_id, u.name, u.avatar, u.created_at,
+                           tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
+                           tp.verified, tp.avg_rating, tp.review_count
+                    FROM users u
+                    INNER JOIN tutor_profiles tp ON tp.user_id = u.id
+                    WHERE {$whereSql}
+                    ORDER BY {$orderBy}
+                    LIMIT ? OFFSET ?";
+
+        $dataStmt = $this->db()->prepare($dataSql);
+        $idx = 1;
+        foreach ($params as $val) {
+            $dataStmt->bindValue($idx++, $val, is_int($val) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+        }
+        $dataStmt->bindValue($idx++, $perPage, \PDO::PARAM_INT);
+        $dataStmt->bindValue($idx, $offset, \PDO::PARAM_INT);
+        $dataStmt->execute();
+        $rows = $dataStmt->fetchAll();
+
+        if (!empty($rows)) {
+            $tutorIds = array_map(static fn(array $r): int => (int) $r['user_id'], $rows);
+            $placeholders = implode(', ', array_fill(0, count($tutorIds), '?'));
+            $subSql = "SELECT ts.tutor_id, s.id, s.name
+                       FROM tutor_subjects ts
+                       INNER JOIN subjects s ON s.id = ts.subject_id
+                       WHERE s.is_active = ? AND ts.tutor_id IN ({$placeholders})
+                       ORDER BY s.name ASC";
+            $subStmt = $this->db()->prepare($subSql);
+            $subStmt->bindValue(1, 1, \PDO::PARAM_INT);
+            foreach ($tutorIds as $k => $tid) {
+                $subStmt->bindValue($k + 2, $tid, \PDO::PARAM_INT);
+            }
+            $subStmt->execute();
+
+            $subjectsByTutor = [];
+            foreach ($subStmt->fetchAll() as $subRow) {
+                $tid = (int) $subRow['tutor_id'];
+                $subjectsByTutor[$tid][] = [
+                    'id' => (int) $subRow['id'],
+                    'name' => (string) $subRow['name'],
+                ];
+            }
+
+            foreach ($rows as &$row) {
+                $tid = (int) $row['user_id'];
+                $subs = $subjectsByTutor[$tid] ?? [];
+                $row['user_id'] = $tid;
+                $row['hourly_rate'] = (float) $row['hourly_rate'];
+                $row['experience_years'] = (int) $row['experience_years'];
+                $row['verified'] = (int) $row['verified'];
+                $row['avg_rating'] = (float) $row['avg_rating'];
+                $row['review_count'] = (int) $row['review_count'];
+                $row['avatar_url'] = !empty($row['avatar']) ? upload_url((string) $row['avatar']) : null;
+                $row['subjects'] = $subs;
+                $row['subject_names'] = implode(', ', array_column($subs, 'name'));
+            }
+            unset($row);
+        }
+
+        return [
+            'items' => $rows,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'total_pages' => $totalPages,
+        ];
+    }
+
     public function listForAdmin(): array
     {
         $stmt = $this->db()->prepare(

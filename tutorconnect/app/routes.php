@@ -41,7 +41,7 @@ $router->get('/admin', 'AdminController@index');
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
-    $router->get('/tutors', 'TutorController@apiSearch');
+    $router->get('/tutors', 'Api\TutorApiController@index');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
 
     $router->post('/bookings', 'BookingController@apiCreate');
