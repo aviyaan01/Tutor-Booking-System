@@ -100,11 +100,16 @@
             try {
                 payload = await response.json();
             } catch (_) {
-                throw new Error('Something went wrong, please try again.');
+                const parseErr = new Error('Something went wrong, please try again.');
+                parseErr.status = response.status;
+                throw parseErr;
             }
 
             if (!response.ok || !payload || !payload.success) {
-                throw new Error(payload?.message || 'Something went wrong, please try again.');
+                const apiErr = new Error(payload?.message || 'Something went wrong, please try again.');
+                apiErr.status = response.status;
+                apiErr.payload = payload;
+                throw apiErr;
             }
             return payload;
         } catch (err) {

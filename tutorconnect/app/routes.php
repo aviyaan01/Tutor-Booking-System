@@ -44,9 +44,11 @@ $router->group('/api', function (Router $router): void {
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
 
-    $router->post('/bookings', 'BookingController@apiCreate');
-    $router->post('/bookings/{id}/cancel', 'BookingController@apiCancel');
-    $router->post('/bookings/{id}/status', 'BookingController@apiTutorUpdateStatus');
+    $router->post('/bookings', 'Api\BookingApiController@create');
+    $router->post('/bookings/{id}/confirm', 'Api\BookingApiController@confirm');
+    $router->post('/bookings/{id}/reject', 'Api\BookingApiController@reject');
+    $router->post('/bookings/{id}/complete', 'Api\BookingApiController@complete');
+    $router->post('/bookings/{id}/cancel', 'Api\BookingApiController@cancel');
     $router->post('/bookings/{id}/review', 'BookingController@apiReview');
 
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');

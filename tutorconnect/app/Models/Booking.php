@@ -100,8 +100,10 @@ class Booking extends Model
     public function findById(int $id): ?array
     {
         $stmt = $this->db()->prepare(
-            'SELECT b.id, b.student_id, b.tutor_id, b.slot_id, b.status,
-                    b.price, b.meeting_link, b.active_slot_id, b.created_at,
+            "SELECT b.id, b.student_id, b.tutor_id, b.slot_id, b.status,
+                    b.price,
+                    CASE WHEN b.status = 'confirmed' THEN b.meeting_link ELSE NULL END AS meeting_link,
+                    b.active_slot_id, b.created_at,
                     s.start_time, s.end_time, s.status AS slot_status,
                     stu.name AS student_name, stu.email AS student_email, stu.avatar AS student_avatar,
                     tut.name AS tutor_name, tut.email AS tutor_email, tut.avatar AS tutor_avatar,
@@ -112,7 +114,7 @@ class Booking extends Model
              INNER JOIN users tut ON tut.id = b.tutor_id
              LEFT JOIN reviews r ON r.booking_id = b.id
              WHERE b.id = ?
-             LIMIT 1'
+             LIMIT 1"
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
@@ -189,7 +191,9 @@ class Booking extends Model
         $offset = ($page - 1) * $perPage;
 
         $sql = "SELECT b.id, b.student_id, b.tutor_id, b.slot_id, b.status,
-                       b.price, b.meeting_link, b.active_slot_id, b.created_at,
+                       b.price,
+                       CASE WHEN b.status = 'confirmed' THEN b.meeting_link ELSE NULL END AS meeting_link,
+                       b.active_slot_id, b.created_at,
                        s.start_time, s.end_time, s.status AS slot_status,
                        stu.name AS student_name, stu.avatar AS student_avatar,
                        tut.name AS tutor_name, tut.avatar AS tutor_avatar,

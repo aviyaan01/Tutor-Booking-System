@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 use App\Controllers\Api\TutorApiController;
 use App\Exceptions\InvalidTransitionException;
+use App\Exceptions\SlotUnavailableException;
 use App\Models\Booking;
 use App\Core\Controller;
 use App\Core\Csrf;
@@ -785,6 +786,215 @@ assertTrue(
 assertTrue(
     $tutConfirmed['total'] === 9 && count($tutConfirmed['items']) === 9,
     'Booking::forTutor() filters by status accurately'
+);
+
+// 19. BookingService::book(), SlotUnavailableException, and cancel/confirm/reject/complete
+$bsPdo = new PDO('sqlite::memory:');
+$bsPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$bsPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$bsPdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, role TEXT, status TEXT, avatar TEXT)');
+$bsPdo->exec('CREATE TABLE tutor_profiles (user_id INTEGER PRIMARY KEY, bio TEXT, hourly_rate REAL, mode TEXT, education TEXT, experience_years INTEGER, verified INTEGER, avg_rating REAL, review_count INTEGER)');
+$bsPdo->exec('CREATE TABLE availability_slots (id INTEGER PRIMARY KEY AUTOINCREMENT, tutor_id INTEGER, start_time TEXT, end_time TEXT, status TEXT)');
+$bsPdo->exec('CREATE TABLE bookings (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, tutor_id INTEGER, slot_id INTEGER, status TEXT, price REAL, meeting_link TEXT, active_slot_id INTEGER UNIQUE, created_at TEXT)');
+$bsPdo->exec('CREATE TABLE reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER, student_id INTEGER, tutor_id INTEGER, rating INTEGER, comment TEXT, created_at TEXT)');
+
+$bsPdo->exec("INSERT INTO users VALUES (1, 'Student A', 'sa@t.local', 'student', 'active', NULL), (2, 'Tutor Verified', 'tv@t.local', 'tutor', 'active', NULL), (3, 'Tutor Unverified', 'tu@t.local', 'tutor', 'active', NULL), (4, 'Tutor Suspended', 'ts@t.local', 'tutor', 'suspended', NULL)");
+$bsPdo->exec("INSERT INTO tutor_profiles VALUES (2, 'Bio', 600.00, 'online', 'MIT', 5, 1, 0, 0), (3, 'Bio', 500.00, 'online', 'DU', 2, 0, 0, 0), (4, 'Bio', 500.00, 'online', 'BUET', 3, 1, 0, 0)");
+
+// Slot 1: open future 90 min (1.5h * 600 = 900.00)
+// Slot 2: blocked
+// Slot 3: past
+// Slot 4: unverified tutor
+// Slot 5: suspended tutor
+// Slot 6: open future 60 min (600.00) for unique constraint test
+$bsPdo->exec("INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALUES
+  (1, 2, '2026-12-10 10:00:00', '2026-12-10 11:30:00', 'open'),
+  (2, 2, '2026-12-10 12:00:00', '2026-12-10 13:00:00', 'blocked'),
+  (3, 2, '2026-11-01 10:00:00', '2026-11-01 11:00:00', 'open'),
+  (4, 3, '2026-12-10 14:00:00', '2026-12-10 15:00:00', 'open'),
+  (5, 4, '2026-12-10 16:00:00', '2026-12-10 17:00:00', 'open'),
+  (6, 2, '2026-12-11 10:00:00', '2026-12-11 11:00:00', 'open')");
+
+$bs = new BookingService($bsPdo);
+$bsNow = '2026-11-29 12:00:00';
+
+// Book 1.5h slot -> pending, price = 900.00, slot = booked, active_slot_id = 1
+$booked1 = $bs->book(1, 1, $bsNow);
+$slot1After = $bsPdo->query('SELECT status FROM availability_slots WHERE id = 1')->fetchColumn();
+assertTrue(
+    $booked1['status'] === 'pending' && (float) $booked1['price'] === 900.0 && (int) $booked1['active_slot_id'] === 1 && $slot1After === 'booked',
+    'BookingService::book() creates pending booking with hourly_rate * duration price and marks slot booked'
+);
+
+// Re-booking non-open slot throws SlotUnavailableException
+$rebookThrew = false;
+try {
+    $bs->book(1, 1, $bsNow);
+} catch (SlotUnavailableException $e) {
+    $rebookThrew = true;
+}
+assertTrue($rebookThrew, 'BookingService::book() throws SlotUnavailableException when slot is already booked');
+
+// Blocked slot throws SlotUnavailableException
+$blockedThrew = false;
+try {
+    $bs->book(1, 2, $bsNow);
+} catch (SlotUnavailableException $e) {
+    $blockedThrew = true;
+}
+assertTrue($blockedThrew, 'BookingService::book() throws SlotUnavailableException for blocked slot');
+
+// SQLSTATE 23000 on active_slot_id throws SlotUnavailableException even if slot row is still open
+$bsPdo->exec("INSERT INTO bookings (student_id, tutor_id, slot_id, status, price, active_slot_id, created_at) VALUES (1, 2, 6, 'pending', 600.0, 6, '2026-11-29 00:00:00')");
+$dup23000Threw = false;
+try {
+    $bs->book(1, 6, $bsNow);
+} catch (SlotUnavailableException $e) {
+    $dup23000Threw = true;
+}
+assertTrue($dup23000Threw, 'BookingService::book() converts SQLSTATE 23000 unique constraint into SlotUnavailableException');
+
+// Self-booking rejected
+$selfThrew = false;
+try {
+    $bs->book(2, 6, $bsNow);
+} catch (InvalidArgumentException $e) {
+    $selfThrew = true;
+}
+assertTrue($selfThrew, 'BookingService::book() rejects self-booking');
+
+// Past slot rejected
+$pastThrew = false;
+try {
+    $bs->book(1, 3, $bsNow);
+} catch (InvalidArgumentException $e) {
+    $pastThrew = true;
+}
+assertTrue($pastThrew, 'BookingService::book() rejects past slot');
+
+// Unverified & suspended tutors rejected
+$unverifiedThrew = false;
+try {
+    $bs->book(1, 4, $bsNow);
+} catch (RuntimeException $e) {
+    $unverifiedThrew = true;
+}
+$suspendedThrew = false;
+try {
+    $bs->book(1, 5, $bsNow);
+} catch (RuntimeException $e) {
+    $suspendedThrew = true;
+}
+assertTrue($unverifiedThrew && $suspendedThrew, 'BookingService::book() rejects unverified or suspended tutor');
+
+// cancel() transitions to cancelled, clears active_slot_id, and reopens slot
+$cancelled1 = $bs->cancel((int) $booked1['id'], 1);
+$slot1Reopened = $bsPdo->query('SELECT status FROM availability_slots WHERE id = 1')->fetchColumn();
+assertTrue(
+    $cancelled1['status'] === 'cancelled' && $cancelled1['active_slot_id'] === null && $slot1Reopened === 'open',
+    'BookingService::cancel() sets status=cancelled, active_slot_id=NULL, and reopens slot'
+);
+
+// Re-booking reopened slot 1 succeeds, then confirm() -> complete()
+$bookedAgain = $bs->book(1, 1, $bsNow);
+$confirmed = $bs->confirm((int) $bookedAgain['id'], 2);
+$completed = $bs->complete((int) $bookedAgain['id'], 2, '2026-12-10 10:30:00');
+$slot1Final = $bsPdo->query('SELECT status FROM availability_slots WHERE id = 1')->fetchColumn();
+assertTrue(
+    $confirmed['status'] === 'confirmed'
+    && $completed['status'] === 'completed'
+    && $completed['active_slot_id'] === null
+    && $slot1Final === 'booked',
+    'BookingService::confirm() and complete() transition state and keep completed slot booked'
+);
+
+// reject() on slot 6 booking sets rejected, active_slot_id=NULL, and reopens slot 6
+$bsPdo->exec("UPDATE availability_slots SET status = 'booked' WHERE id = 6");
+$rejected = $bs->reject((int) $bsPdo->query('SELECT id FROM bookings WHERE slot_id = 6')->fetchColumn(), 2);
+$slot6Reopened = $bsPdo->query('SELECT status FROM availability_slots WHERE id = 6')->fetchColumn();
+assertTrue(
+    $rejected['status'] === 'rejected' && $rejected['active_slot_id'] === null && $slot6Reopened === 'open',
+    'BookingService::reject() sets status=rejected, active_slot_id=NULL, and reopens slot'
+);
+
+// 20. BookingService time & ownership rules for API endpoints (12h cancel, complete after start, 403 wrong owner)
+$bsPdo->exec("INSERT INTO users VALUES (99, 'Other Student', 'os@t.local', 'student', 'active', NULL), (98, 'Other Tutor', 'ot@t.local', 'tutor', 'active', NULL)");
+$bsPdo->exec("INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALUES (7, 2, '2026-12-01 18:00:00', '2026-12-01 19:00:00', 'open')");
+$b7 = $bs->book(1, 7, '2026-12-01 01:00:00');
+$bs->confirm((int) $b7['id'], 2);
+
+// Complete before start_time -> InvalidArgumentException (422)
+$earlyCompleteThrew = false;
+try {
+    $bs->complete((int) $b7['id'], 2, '2026-12-01 17:30:00');
+} catch (InvalidArgumentException $e) {
+    $earlyCompleteThrew = ((int) $e->getCode() === 422);
+}
+assertTrue($earlyCompleteThrew, 'BookingService::complete() rejects completion before start_time (422)');
+
+// Wrong tutor confirm/complete -> 403 RuntimeException
+$wrongOwnerThrew = false;
+try {
+    $bs->complete((int) $b7['id'], 98, '2026-12-01 18:30:00');
+} catch (RuntimeException $e) {
+    $wrongOwnerThrew = ((int) $e->getCode() === 403);
+}
+assertTrue($wrongOwnerThrew, 'BookingService::complete() rejects wrong tutor owner with 403');
+
+// Student cancel within 12 hours -> 422 InvalidArgumentException
+$lateCancelThrew = false;
+try {
+    $bs->cancel((int) $b7['id'], 1, '2026-12-01 06:00:00'); // exactly 12h left (not > 12h)
+} catch (InvalidArgumentException $e) {
+    $lateCancelThrew = ((int) $e->getCode() === 422);
+}
+assertTrue($lateCancelThrew, 'BookingService::cancel() rejects student cancellation <= 12 hours before start (422)');
+
+// Student cancel with > 12 hours left -> succeeds
+$earlyCancel = $bs->cancel((int) $b7['id'], 1, '2026-12-01 05:59:59');
+assertTrue($earlyCancel['status'] === 'cancelled', 'BookingService::cancel() allows student cancellation > 12 hours before start');
+
+// 21. Jitsi meeting_link generation on confirm for online/both and visibility gating
+$bsPdo->exec("INSERT INTO users VALUES (10, 'Tutor Both', 'tb@t.local', 'tutor', 'active', NULL), (11, 'Tutor Offline', 'toff@t.local', 'tutor', 'active', NULL)");
+$bsPdo->exec("INSERT INTO tutor_profiles VALUES (10, 'Bio', 500.00, 'both', 'MIT', 4, 1, 0, 0), (11, 'Bio', 500.00, 'offline', 'DU', 4, 1, 0, 0)");
+$bsPdo->exec("INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALUES
+  (8, 2, '2026-12-15 10:00:00', '2026-12-15 11:00:00', 'open'),
+  (9, 10, '2026-12-15 12:00:00', '2026-12-15 13:00:00', 'open'),
+  (10, 11, '2026-12-15 14:00:00', '2026-12-15 15:00:00', 'open')");
+
+$bOnline = $bs->book(1, 8, $bsNow);
+$bBoth = $bs->book(1, 9, $bsNow);
+$bOffline = $bs->book(1, 10, $bsNow);
+assertTrue($bOnline['meeting_link'] === null, 'Pending booking has no meeting_link');
+
+$bOnlineConfirmed = $bs->confirm((int) $bOnline['id'], 2);
+$bBothConfirmed = $bs->confirm((int) $bBoth['id'], 10);
+$bOfflineConfirmed = $bs->confirm((int) $bOffline['id'], 11);
+
+assertTrue(
+    is_string($bOnlineConfirmed['meeting_link'])
+    && preg_match('#^https://meet\.jit\.si/TutorConnect-[0-9a-f]{12}$#', $bOnlineConfirmed['meeting_link']) === 1,
+    'Confirming online-mode tutor generates Jitsi TutorConnect- + 12 random char meeting_link'
+);
+assertTrue(
+    is_string($bBothConfirmed['meeting_link'])
+    && preg_match('#^https://meet\.jit\.si/TutorConnect-[0-9a-f]{12}$#', $bBothConfirmed['meeting_link']) === 1
+    && $bBothConfirmed['meeting_link'] !== $bOnlineConfirmed['meeting_link'],
+    'Confirming both-mode tutor generates unique Jitsi meeting_link'
+);
+assertTrue($bOfflineConfirmed['meeting_link'] === null, 'Confirming offline-mode tutor leaves meeting_link NULL');
+
+// Cancelling a confirmed booking hides meeting_link from finders
+$bOnlineCancelled = $bs->cancel((int) $bOnline['id'], 2);
+$bkFinder = new Booking($bsPdo);
+$stuList = $bkFinder->forStudent(1);
+$cancelledRow = array_values(array_filter($stuList['items'], static fn(array $r): bool => (int) $r['id'] === (int) $bOnline['id']))[0] ?? null;
+$confirmedRow = array_values(array_filter($stuList['items'], static fn(array $r): bool => (int) $r['id'] === (int) $bBoth['id']))[0] ?? null;
+assertTrue(
+    $bOnlineCancelled['meeting_link'] === null
+    && $cancelledRow !== null && $cancelledRow['meeting_link'] === null
+    && $confirmedRow !== null && $confirmedRow['meeting_link'] === $bBothConfirmed['meeting_link'],
+    'Booking finders expose meeting_link only when confirmed and hide it when cancelled'
 );
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";

@@ -184,18 +184,21 @@ $subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
           <?php else: ?>
             <div class="vstack gap-3" id="slotsByDateList">
               <?php foreach ($slotsByDate as $dateKey => $daySlots): ?>
-                <div>
+                <div data-date-group="<?= e($dateKey) ?>">
                   <h3 class="h6 text-body-secondary border-bottom pb-1 mb-2">
                     <?= e(date('D, M j, Y', strtotime($dateKey))) ?>
                   </h3>
-                  <div class="vstack gap-2">
+                  <div class="vstack gap-2" data-date-slots>
                     <?php foreach ($daySlots as $slot): ?>
                       <?php
                         $startTs = strtotime((string) $slot['start_time']);
                         $endTs = strtotime((string) $slot['end_time']);
                         $timeLabel = date('H:i', $startTs) . ' - ' . date('H:i', $endTs) . ' UTC';
+                        $dateLabel = date('D, M j, Y', $startTs);
+                        $durationHours = max(0, ($endTs - $startTs) / 3600);
+                        $slotPrice = round($hourlyRate * $durationHours, 2);
                       ?>
-                      <div class="d-flex justify-content-between align-items-center border rounded px-3 py-2">
+                      <div class="d-flex justify-content-between align-items-center border rounded px-3 py-2" data-slot-row="<?= (int) $slot['id'] ?>">
                         <span class="fw-medium small"><?= e($timeLabel) ?></span>
                         <?php if ($isGuest): ?>
                           <a href="<?= e(url('login')) ?>" class="btn btn-outline-primary btn-sm">Login to book</a>
@@ -204,7 +207,9 @@ $subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
                             type="button"
                             class="btn btn-primary btn-sm js-book-slot"
                             data-slot-id="<?= (int) $slot['id'] ?>"
-                            title="Booking will be enabled in the booking module"
+                            data-slot-date="<?= e($dateLabel) ?>"
+                            data-slot-time="<?= e($timeLabel) ?>"
+                            data-slot-price="<?= e(number_format($slotPrice, 2)) ?>"
                           >Book</button>
                         <?php else: ?>
                           <button type="button" class="btn btn-secondary btn-sm" disabled>Book</button>
@@ -221,3 +226,34 @@ $subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
     </div>
   </div>
 </div>
+
+<?php if ($isStudent): ?>
+<div class="modal fade" id="bookConfirmModal" tabindex="-1" aria-labelledby="bookConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="bookConfirmModalLabel">Confirm Booking</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-body-secondary small mb-3">
+          Review the session details before sending your booking request to <strong><?= e($tutorName) ?></strong>.
+        </p>
+        <dl class="row mb-0 small">
+          <dt class="col-4 text-body-secondary">Date</dt>
+          <dd class="col-8 fw-medium" id="confirmBookingDate">—</dd>
+          <dt class="col-4 text-body-secondary">Time</dt>
+          <dd class="col-8 fw-medium" id="confirmBookingTime">—</dd>
+          <dt class="col-4 text-body-secondary mb-0">Price</dt>
+          <dd class="col-8 fw-bold text-primary mb-0" id="confirmBookingPrice">—</dd>
+        </dl>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelBookingModalBtn" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmBookingBtn">Confirm Booking</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="<?= e(asset('js/booking.js')) ?>"></script>
+<?php endif; ?>

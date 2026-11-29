@@ -1,270 +1,307 @@
 <?php
 /**
- * BookingService: computes real availability and performs conflict-proof booking
- * using a DB transaction, SELECT ... FOR UPDATE, and a DB unique constraint.
+ * BookingService: atomic, conflict-proof booking creation and state transitions.
  */
 
 namespace App\Services;
 
-use App\Models\Availability;
+use App\Core\Database;
+use App\Exceptions\InvalidTransitionException;
+use App\Exceptions\SlotUnavailableException;
 use App\Models\Booking;
-use DateTimeImmutable;
+use InvalidArgumentException;
 use PDO;
 use PDOException;
+use RuntimeException;
 
 class BookingService
 {
     private PDO $db;
-    private int $slotMinutes;
 
-    public function __construct(?PDO $db = null, int $slotMinutes = 60)
+    public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::getConnection();
-        $this->slotMinutes = $slotMinutes;
     }
 
     /**
-     * Compute real 1-hour slots for a tutor on a specific Y-m-d date.
+     * Atomically book an open future availability slot for a student.
+     *
+     * @throws SlotUnavailableException
+     * @throws InvalidArgumentException
+     * @throws RuntimeException
      */
-    public function getAvailableSlots(int $tutorId, string $date): array
+    public function book(int $studentId, int $slotId, ?string $nowStr = null): array
     {
-        $targetDate = DateTimeImmutable::createFromFormat('Y-m-d', $date);
-        if (!$targetDate || $targetDate->format('Y-m-d') !== $date) {
-            return [];
+        $now = $nowStr ?? date('Y-m-d H:i:s');
+        $nowTs = strtotime($now);
+        $driver = (string) $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $forUpdate = $driver === 'sqlite' ? '' : ' FOR UPDATE';
+
+        try {
+            $this->db->beginTransaction();
+
+            $slotStmt = $this->db->prepare(
+                "SELECT s.id, s.tutor_id, s.start_time, s.end_time, s.status,
+                        tp.hourly_rate, tp.verified,
+                        u.status AS tutor_status, u.role AS tutor_role
+                 FROM availability_slots s
+                 INNER JOIN tutor_profiles tp ON tp.user_id = s.tutor_id
+                 INNER JOIN users u ON u.id = s.tutor_id
+                 WHERE s.id = ?
+                 LIMIT 1{$forUpdate}"
+            );
+            $slotStmt->execute([$slotId]);
+            $slot = $slotStmt->fetch();
+
+            if (!$slot) {
+                throw new SlotUnavailableException('Selected time slot was not found.', 404);
+            }
+
+            if (($slot['status'] ?? '') !== 'open') {
+                throw new SlotUnavailableException('This time slot is no longer available.');
+            }
+
+            $startTs = strtotime((string) $slot['start_time']);
+            $endTs = strtotime((string) $slot['end_time']);
+            if ($startTs === false || $endTs === false || $endTs <= $startTs) {
+                throw new SlotUnavailableException('Selected slot has an invalid time range.', 422);
+            }
+
+            if ($startTs <= $nowTs) {
+                throw new InvalidArgumentException('You can only book slots in the future.', 422);
+            }
+
+            $tutorId = (int) $slot['tutor_id'];
+            if ($studentId === $tutorId) {
+                throw new InvalidArgumentException('You cannot book your own tutoring slot.', 422);
+            }
+
+            if (
+                (int) ($slot['verified'] ?? 0) !== 1
+                || ($slot['tutor_status'] ?? '') !== 'active'
+                || ($slot['tutor_role'] ?? '') !== 'tutor'
+            ) {
+                throw new RuntimeException('This tutor is not currently available for booking.', 422);
+            }
+
+            $durationHours = ($endTs - $startTs) / 3600.0;
+            $price = round(((float) $slot['hourly_rate']) * $durationHours, 2);
+
+            try {
+                $insStmt = $this->db->prepare(
+                    'INSERT INTO bookings (student_id, tutor_id, slot_id, status, price, active_slot_id)
+                     VALUES (?, ?, ?, ?, ?, ?)'
+                );
+                $insStmt->execute([$studentId, $tutorId, $slotId, 'pending', $price, $slotId]);
+            } catch (PDOException $e) {
+                if ((string) $e->getCode() === '23000') {
+                    throw new SlotUnavailableException(
+                        'This slot has just been booked by someone else.',
+                        409,
+                        $e
+                    );
+                }
+                throw $e;
+            }
+
+            $bookingId = (int) $this->db()->lastInsertId();
+
+            $updStmt = $this->db->prepare(
+                'UPDATE availability_slots
+                 SET status = ?
+                 WHERE id = ? AND status = ?'
+            );
+            $updStmt->execute(['booked', $slotId, 'open']);
+            if ($updStmt->rowCount() === 0) {
+                throw new SlotUnavailableException('This time slot is no longer available.');
+            }
+
+            $this->db->commit();
+
+            return (new Booking($this->db))->findById($bookingId) ?? [
+                'id' => $bookingId,
+                'student_id' => $studentId,
+                'tutor_id' => $tutorId,
+                'slot_id' => $slotId,
+                'status' => 'pending',
+                'price' => $price,
+                'active_slot_id' => $slotId,
+            ];
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
+    }
 
-        $today = new DateTimeImmutable('today');
-        if ($targetDate < $today) {
-            return [];
-        }
+    /**
+     * Cancel a pending or confirmed booking (student > 12h before start, or tutor anytime) and reopen the slot.
+     *
+     * @throws InvalidTransitionException
+     * @throws InvalidArgumentException
+     * @throws RuntimeException
+     */
+    public function cancel(int $bookingId, int $actorUserId, ?string $nowStr = null): array
+    {
+        $nowTs = strtotime($nowStr ?? date('Y-m-d H:i:s'));
 
-        $dayOfWeek = (int) $targetDate->format('N'); // 1 (Mon) .. 7 (Sun)
-        $availabilityModel = new Availability($this->db);
-        $windows = $availabilityModel->getForTutorOnDay($tutorId, $dayOfWeek);
-
-        if (empty($windows)) {
-            return [];
-        }
-
-        $bookingModel = new Booking($this->db);
-        $occupied = $bookingModel->getOccupiedSlotsForDate($tutorId, $date);
-
-        $now = new DateTimeImmutable('now');
-        $slots = [];
-
-        foreach ($windows as $window) {
-            $cursor = new DateTimeImmutable($date . ' ' . $window['start_time']);
-            $windowEnd = new DateTimeImmutable($date . ' ' . $window['end_time']);
-
-            while ($cursor < $windowEnd) {
-                $slotEnd = $cursor->modify('+' . $this->slotMinutes . ' minutes');
-                if ($slotEnd > $windowEnd) {
-                    break;
+        return $this->applyTransition(
+            $bookingId,
+            'cancelled',
+            static function (array $booking) use ($actorUserId, $nowTs): void {
+                $isStudent = $actorUserId === (int) $booking['student_id'];
+                $isTutor = $actorUserId === (int) $booking['tutor_id'];
+                if (!$isStudent && !$isTutor) {
+                    throw new RuntimeException('You are not authorized to cancel this booking.', 403);
                 }
 
-                $startStr = $cursor->format('H:i:s');
-                $endStr = $slotEnd->format('H:i:s');
-
-                // Skip slots that have already started today.
-                if ($cursor <= $now) {
-                    $cursor = $slotEnd;
-                    continue;
-                }
-
-                $isOccupied = false;
-                foreach ($occupied as $booked) {
-                    if ($booked['start_time'] < $endStr && $booked['end_time'] > $startStr) {
-                        $isOccupied = true;
-                        break;
+                if ($isStudent && Booking::canTransition((string) $booking['status'], 'cancelled')) {
+                    $startTs = strtotime((string) $booking['start_time']);
+                    if ($startTs === false || ($startTs - $nowTs) <= 12 * 3600) {
+                        throw new InvalidArgumentException(
+                            'Students can only cancel a booking more than 12 hours before the session start time.',
+                            422
+                        );
                     }
                 }
-
-                $slots[] = [
-                    'start_time' => $cursor->format('H:i'),
-                    'end_time' => $slotEnd->format('H:i'),
-                    'label' => $cursor->format('g:i A') . ' - ' . $slotEnd->format('g:i A'),
-                    'available' => !$isOccupied,
-                ];
-
-                $cursor = $slotEnd;
-            }
-        }
-
-        return $slots;
+            },
+            true
+        );
     }
 
     /**
-     * Create a booking inside an atomic transaction.
+     * Confirm a pending booking (tutor only).
+     * Generates and persists a Jitsi meeting_link inside the same transaction
+     * when the tutor's teaching mode is online or both.
      *
-     * Returns ['ok' => bool, 'status' => int, 'message' => string, 'data' => ?array].
+     * @throws InvalidTransitionException
+     * @throws RuntimeException
      */
-    public function createBooking(
-        int $studentId,
-        int $tutorId,
-        int $subjectId,
-        string $date,
-        string $startTime,
-        string $mode,
-        ?string $notes = null
+    public function confirm(int $bookingId, int $tutorId): array
+    {
+        $bookingModel = new Booking($this->db);
+
+        try {
+            $this->db->beginTransaction();
+
+            $booking = $bookingModel->findById($bookingId);
+            if (!$booking) {
+                throw new RuntimeException("Booking #{$bookingId} not found.", 404);
+            }
+
+            if ($tutorId !== (int) $booking['tutor_id']) {
+                throw new RuntimeException('You are not authorized to confirm this booking.', 403);
+            }
+
+            $updated = $bookingModel->transition($bookingId, 'confirmed');
+
+            $modeStmt = $this->db->prepare('SELECT mode FROM tutor_profiles WHERE user_id = ? LIMIT 1');
+            $modeStmt->execute([$tutorId]);
+            $mode = (string) ($modeStmt->fetchColumn() ?: '');
+
+            if (in_array($mode, ['online', 'both'], true)) {
+                $meetingLink = 'https://meet.jit.si/TutorConnect-' . bin2hex(random_bytes(6));
+                $linkStmt = $this->db->prepare('UPDATE bookings SET meeting_link = ? WHERE id = ?');
+                $linkStmt->execute([$meetingLink, $bookingId]);
+            }
+
+            $this->db->commit();
+
+            return $bookingModel->findById($bookingId) ?? $updated;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Reject a pending booking (tutor only) and reopen the slot.
+     *
+     * @throws InvalidTransitionException
+     * @throws RuntimeException
+     */
+    public function reject(int $bookingId, int $tutorId): array
+    {
+        return $this->applyTransition(
+            $bookingId,
+            'rejected',
+            static function (array $booking) use ($tutorId): void {
+                if ($tutorId !== (int) $booking['tutor_id']) {
+                    throw new RuntimeException('You are not authorized to reject this booking.', 403);
+                }
+            },
+            true
+        );
+    }
+
+    /**
+     * Mark a confirmed booking as completed (tutor only, after start_time has passed).
+     *
+     * @throws InvalidTransitionException
+     * @throws InvalidArgumentException
+     * @throws RuntimeException
+     */
+    public function complete(int $bookingId, int $tutorId, ?string $nowStr = null): array
+    {
+        $nowTs = strtotime($nowStr ?? date('Y-m-d H:i:s'));
+
+        return $this->applyTransition(
+            $bookingId,
+            'completed',
+            static function (array $booking) use ($tutorId, $nowTs): void {
+                if ($tutorId !== (int) $booking['tutor_id']) {
+                    throw new RuntimeException('You are not authorized to complete this booking.', 403);
+                }
+
+                if (Booking::canTransition((string) $booking['status'], 'completed')) {
+                    $startTs = strtotime((string) $booking['start_time']);
+                    if ($startTs === false || $startTs > $nowTs) {
+                        throw new InvalidArgumentException(
+                            'You can only mark a booking as completed after its start time has passed.',
+                            422
+                        );
+                    }
+                }
+            },
+            false
+        );
+    }
+
+    private function applyTransition(
+        int $bookingId,
+        string $newStatus,
+        callable $authorize,
+        bool $reopenSlot
     ): array {
-        $slotStart = DateTimeImmutable::createFromFormat('Y-m-d H:i', $date . ' ' . $startTime);
-        if (!$slotStart) {
-            return ['ok' => false, 'status' => 422, 'message' => 'Invalid booking date or start time.', 'data' => null];
-        }
-
-        if ($slotStart <= new DateTimeImmutable('now')) {
-            return ['ok' => false, 'status' => 422, 'message' => 'Booking slot must be in the future.', 'data' => null];
-        }
-
-        if ($studentId === $tutorId) {
-            return ['ok' => false, 'status' => 422, 'message' => 'You cannot book a session with yourself.', 'data' => null];
-        }
-
-        $slotEnd = $slotStart->modify('+' . $this->slotMinutes . ' minutes');
-        // Prevent slots crossing midnight into another day.
-        if ($slotEnd->format('Y-m-d') !== $date && $slotEnd->format('H:i:s') !== '00:00:00') {
-            return ['ok' => false, 'status' => 422, 'message' => 'Invalid slot time range.', 'data' => null];
-        }
-
-        $startSql = $slotStart->format('H:i:s');
-        $endSql = $slotEnd->format('H:i:s');
-        $dayOfWeek = (int) $slotStart->format('N');
+        $bookingModel = new Booking($this->db);
 
         try {
             $this->db->beginTransaction();
 
-            // 1. Lock the tutor's profile row to serialize concurrent booking requests for this tutor.
-            $tutorStmt = $this->db->prepare(
-                'SELECT tp.user_id, tp.hourly_rate, tp.teaching_mode, tp.is_verified, u.is_active
-                 FROM tutor_profiles tp
-                 INNER JOIN users u ON u.id = tp.user_id
-                 WHERE tp.user_id = ? AND u.role = "tutor"
-                 FOR UPDATE'
-            );
-            $tutorStmt->execute([$tutorId]);
-            $tutor = $tutorStmt->fetch();
-
-            if (!$tutor || (int) $tutor['is_active'] !== 1 || (int) $tutor['is_verified'] !== 1) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 404, 'message' => 'Tutor is unavailable or not verified.', 'data' => null];
+            $booking = $bookingModel->findById($bookingId);
+            if (!$booking) {
+                throw new RuntimeException("Booking #{$bookingId} not found.", 404);
             }
 
-            // Verify teaching mode compatibility.
-            if ($tutor['teaching_mode'] !== 'both' && $tutor['teaching_mode'] !== $mode) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 422, 'message' => 'Selected mode is not offered by this tutor.', 'data' => null];
+            $authorize($booking);
+
+            $updated = $bookingModel->transition($bookingId, $newStatus);
+
+            if ($reopenSlot) {
+                $slotStmt = $this->db->prepare(
+                    'UPDATE availability_slots
+                     SET status = ?
+                     WHERE id = ? AND status = ?'
+                );
+                $slotStmt->execute(['open', (int) $booking['slot_id'], 'booked']);
             }
 
-            // 2. Verify tutor teaches this active subject.
-            $subjStmt = $this->db->prepare(
-                'SELECT s.id
-                 FROM subjects s
-                 INNER JOIN tutor_subjects ts ON ts.subject_id = s.id
-                 WHERE ts.tutor_id = ? AND s.id = ? AND s.is_active = 1
-                 LIMIT 1'
-            );
-            $subjStmt->execute([$tutorId, $subjectId]);
-            if (!$subjStmt->fetch()) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 422, 'message' => 'This tutor does not teach the selected subject.', 'data' => null];
-            }
-
-            // 3. Verify the requested slot falls inside an active weekly availability window
-            // and aligns to the configured slot duration (e.g. 60-minute steps).
-            $availStmt = $this->db->prepare(
-                'SELECT start_time, end_time
-                 FROM tutor_availability
-                 WHERE tutor_id = ? AND day_of_week = ? AND is_active = 1
-                   AND start_time <= ? AND end_time >= ?
-                 FOR UPDATE'
-            );
-            $availStmt->execute([$tutorId, $dayOfWeek, $startSql, $endSql]);
-            $window = $availStmt->fetch();
-
-            if (!$window) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 422, 'message' => 'The tutor is not available during this time slot.', 'data' => null];
-            }
-
-            $windowStart = new DateTimeImmutable($date . ' ' . $window['start_time']);
-            $diffMinutes = (int) (($slotStart->getTimestamp() - $windowStart->getTimestamp()) / 60);
-            if ($diffMinutes < 0 || ($diffMinutes % $this->slotMinutes) !== 0) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 422, 'message' => 'Please choose one of the listed available slots.', 'data' => null];
-            }
-
-            // 4. Lock any overlapping active tutor bookings with SELECT ... FOR UPDATE.
-            $conflictStmt = $this->db->prepare(
-                'SELECT id
-                 FROM bookings
-                 WHERE tutor_id = ? AND booking_date = ?
-                   AND status IN ("pending", "accepted", "completed")
-                   AND start_time < ? AND end_time > ?
-                 FOR UPDATE'
-            );
-            $conflictStmt->execute([$tutorId, $date, $endSql, $startSql]);
-            if ($conflictStmt->fetch()) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 409, 'message' => 'This time slot has already been booked. Please select another slot.', 'data' => null];
-            }
-
-            // 5. Prevent student from double-booking themselves at the same time.
-            $studentConflictStmt = $this->db->prepare(
-                'SELECT id
-                 FROM bookings
-                 WHERE student_id = ? AND booking_date = ?
-                   AND status IN ("pending", "accepted", "completed")
-                   AND start_time < ? AND end_time > ?
-                 FOR UPDATE'
-            );
-            $studentConflictStmt->execute([$studentId, $date, $endSql, $startSql]);
-            if ($studentConflictStmt->fetch()) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 409, 'message' => 'You already have another booking at this date and time.', 'data' => null];
-            }
-
-            // 6. Insert booking with active_lock = 1 (protected by UNIQUE KEY uniq_tutor_slot_active).
-            $insertStmt = $this->db->prepare(
-                'INSERT INTO bookings
-                 (student_id, tutor_id, subject_id, booking_date, start_time, end_time, mode, hourly_rate, notes, status, active_lock)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "pending", 1)'
-            );
-            $insertStmt->execute([
-                $studentId,
-                $tutorId,
-                $subjectId,
-                $date,
-                $startSql,
-                $endSql,
-                $mode,
-                (float) $tutor['hourly_rate'],
-                $notes !== null ? trim($notes) : null,
-            ]);
-
-            $bookingId = (int) $this->db->lastInsertId();
             $this->db->commit();
 
-            return [
-                'ok' => true,
-                'status' => 201,
-                'message' => 'Booking request submitted successfully.',
-                'data' => [
-                    'booking_id' => $bookingId,
-                    'booking_date' => $date,
-                    'start_time' => $slotStart->format('H:i'),
-                    'end_time' => $slotEnd->format('H:i'),
-                    'status' => 'pending',
-                ],
-            ];
-        } catch (PDOException $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            // SQLSTATE 23000 = Integrity constraint violation (catches uniq_tutor_slot_active under race conditions).
-            if ((string) $e->getCode() === '23000') {
-                return ['ok' => false, 'status' => 409, 'message' => 'This time slot has already been booked. Please select another slot.', 'data' => null];
-            }
-            throw $e;
+            return $bookingModel->findById($bookingId) ?? $updated;
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -273,103 +310,8 @@ class BookingService
         }
     }
 
-    /**
-     * Tutor updates booking status (accept, reject, or mark completed).
-     */
-    public function updateStatusByTutor(int $bookingId, int $tutorId, string $newStatus): array
+    private function db(): PDO
     {
-        if (!in_array($newStatus, ['accepted', 'rejected', 'completed'], true)) {
-            return ['ok' => false, 'status' => 422, 'message' => 'Invalid booking status.', 'data' => null];
-        }
-
-        try {
-            $this->db->beginTransaction();
-
-            $stmt = $this->db->prepare(
-                'SELECT id, status FROM bookings WHERE id = ? AND tutor_id = ? FOR UPDATE'
-            );
-            $stmt->execute([$bookingId, $tutorId]);
-            $booking = $stmt->fetch();
-
-            if (!$booking) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 404, 'message' => 'Booking not found.', 'data' => null];
-            }
-
-            $current = $booking['status'];
-            $allowedNext = match ($current) {
-                'pending' => ['accepted', 'rejected'],
-                'accepted' => ['completed'],
-                default => [],
-            };
-
-            if (!in_array($newStatus, $allowedNext, true)) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 422, 'message' => "Cannot change status from {$current} to {$newStatus}.", 'data' => null];
-            }
-
-            // Release the active_lock if rejected so another student can book the slot.
-            $activeLock = ($newStatus === 'rejected') ? null : 1;
-
-            $upd = $this->db->prepare('UPDATE bookings SET status = ?, active_lock = ? WHERE id = ?');
-            $upd->execute([$newStatus, $activeLock, $bookingId]);
-
-            $this->db->commit();
-
-            return [
-                'ok' => true,
-                'status' => 200,
-                'message' => 'Booking ' . $newStatus . ' successfully.',
-                'data' => ['booking_id' => $bookingId, 'status' => $newStatus],
-            ];
-        } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $e;
-        }
-    }
-
-    /**
-     * Student cancels an upcoming pending or accepted booking, freeing the slot lock.
-     */
-    public function cancelByStudent(int $bookingId, int $studentId): array
-    {
-        try {
-            $this->db->beginTransaction();
-
-            $stmt = $this->db->prepare(
-                'SELECT id, status FROM bookings WHERE id = ? AND student_id = ? FOR UPDATE'
-            );
-            $stmt->execute([$bookingId, $studentId]);
-            $booking = $stmt->fetch();
-
-            if (!$booking) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 404, 'message' => 'Booking not found.', 'data' => null];
-            }
-
-            if (!in_array($booking['status'], ['pending', 'accepted'], true)) {
-                $this->db->rollBack();
-                return ['ok' => false, 'status' => 422, 'message' => 'Only pending or accepted bookings can be cancelled.', 'data' => null];
-            }
-
-            $upd = $this->db->prepare('UPDATE bookings SET status = "cancelled", active_lock = NULL WHERE id = ?');
-            $upd->execute([$bookingId]);
-
-            $this->db->commit();
-
-            return [
-                'ok' => true,
-                'status' => 200,
-                'message' => 'Booking cancelled successfully.',
-                'data' => ['booking_id' => $bookingId, 'status' => 'cancelled'],
-            ];
-        } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $e;
-        }
+        return $this->db;
     }
 }

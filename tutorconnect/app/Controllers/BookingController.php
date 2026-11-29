@@ -18,10 +18,10 @@ class BookingController extends Controller
         $student = $this->requireRole('student', false);
 
         try {
-            $bookings = (new Booking())->getForStudent((int) $student['id']);
+            $result = (new Booking())->forStudent((int) $student['id'], null, 1, 20);
             $this->render('bookings/student', [
                 'pageTitle' => 'My Bookings',
-                'bookings' => $bookings,
+                'bookings' => $result['items'],
             ]);
         } catch (\Throwable $e) {
             log_error('BookingController::studentIndex failed', $e);

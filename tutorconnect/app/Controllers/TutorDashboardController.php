@@ -21,9 +21,17 @@ class TutorDashboardController extends Controller
     {
         $tutor = $this->requireRole(['tutor'], false);
 
+        $bookings = [];
+        try {
+            $bookings = (new Booking())->forTutor((int) $tutor['id'], null, 1, 20)['items'];
+        } catch (\Throwable $e) {
+            log_error('TutorDashboardController::index failed to load bookings', $e);
+        }
+
         $this->render('tutor/dashboard', [
             'pageTitle' => 'Tutor Dashboard',
             'user' => $tutor,
+            'bookings' => $bookings,
         ]);
     }
 
