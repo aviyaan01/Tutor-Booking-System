@@ -1,89 +1,325 @@
-<section class="tc-hero p-4 p-md-5 mb-4 rounded-3 shadow-sm border">
-    <div class="row align-items-center g-4">
+<?php
+/**
+ * Public Home / Landing Page
+ * Variables passed from HomeController::index():
+ *   - array $subjects   Active subjects from Subject::allActive()
+ *   - array $topTutors  Top 3 verified tutors from TutorProfile::searchPaginated()
+ */
+
+$subjects = $subjects ?? [];
+$topTutors = $topTutors ?? [];
+$featuredSubjects = array_slice($subjects, 0, 6);
+
+$modeLabels = [
+    'online' => 'Online',
+    'offline' => 'In-person',
+    'both' => 'Online & in-person',
+];
+
+$avatarPalette = ['tc-avatar-teal', 'tc-avatar-ink', 'tc-avatar-coral'];
+
+$makeInitials = static function (string $name): string {
+    $parts = preg_split('/\s+/', trim($name)) ?: [];
+    if (empty($parts)) {
+        return 'T';
+    }
+    $first = mb_substr($parts[0], 0, 1);
+    $second = count($parts) > 1 ? mb_substr($parts[count($parts) - 1], 0, 1) : '';
+    return mb_strtoupper($first . $second);
+};
+?>
+
+<!-- 1. Hero (flat sand background, two columns on desktop, stacked on mobile) -->
+<section class="tc-home-hero" aria-labelledby="homeHeroTitle">
+    <div class="row align-items-center g-4 g-lg-5">
         <div class="col-12 col-lg-7">
-            <span class="badge bg-primary-subtle text-primary mb-2">Verified University Tutors</span>
-            <h1 class="display-6 fw-bold mb-3">Book 1-on-1 tutoring with real-time slot availability.</h1>
-            <p class="lead text-muted mb-4">
-                Search verified tutors by subject, hourly rate, rating, and online or offline mode. Book an open time slot with conflict-proof scheduling.
+            <span class="tc-chip-coral mb-3">Verified tutors only</span>
+
+            <h1 id="homeHeroTitle" class="tc-home-hero-title mb-3">
+                Learn from tutors who are checked, rated and ready.
+            </h1>
+
+            <p class="tc-home-hero-subtext mb-4">
+                Compare subject, price and real reviews. Pick an open slot and get confirmed in minutes.
             </p>
-            <div class="d-flex flex-wrap gap-2">
-                <a href="<?= e(url('tutors')) ?>" class="btn btn-primary btn-lg">Browse Tutors</a>
-                <?php if (!$currentUser): ?>
-                    <a href="<?= e(url('signup')) ?>" class="btn btn-outline-primary btn-lg">Signup Free</a>
+
+            <!-- Search bar (submits GET /tutors?q=...) -->
+            <form action="<?= e(url('tutors')) ?>" method="GET" class="tc-hero-search mb-3" role="search" aria-label="Search tutors">
+                <span class="tc-hero-search-icon" aria-hidden="true">
+                    <i class="bi bi-search"></i>
+                </span>
+                <label for="homeQuery" class="visually-hidden">Search by subject, topic, or tutor name</label>
+                <input
+                    type="search"
+                    name="q"
+                    id="homeQuery"
+                    class="form-control tc-hero-search-input"
+                    placeholder="Try Calculus, Python, Physics, or a tutor's name..."
+                    maxlength="100"
+                >
+                <button type="submit" class="btn btn-primary tc-hero-search-btn">Search</button>
+            </form>
+
+            <!-- Subject chips -->
+            <div class="tc-hero-chips" aria-label="Popular subjects">
+                <?php if (!empty($featuredSubjects)): ?>
+                    <?php foreach ($featuredSubjects as $subject): ?>
+                        <a
+                            href="<?= e(url('tutors') . '?subject=' . (int) $subject['id']) ?>"
+                            class="tc-chip tc-chip-link"
+                        ><?= e((string) $subject['name']) ?></a>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <a href="<?= e(url('tutors')) ?>" class="tc-chip tc-chip-link">Mathematics</a>
+                    <a href="<?= e(url('tutors')) ?>" class="tc-chip tc-chip-link">Computer Science</a>
+                    <a href="<?= e(url('tutors')) ?>" class="tc-chip tc-chip-link">Physics</a>
+                    <a href="<?= e(url('tutors')) ?>" class="tc-chip tc-chip-link">Chemistry</a>
                 <?php endif; ?>
             </div>
         </div>
 
+        <!-- Decorative "Next session" showcase card -->
         <div class="col-12 col-lg-5">
-            <div class="card bg-primary text-white border-0 shadow-sm">
+            <aside class="card tc-showcase-card" aria-label="Sample session preview">
                 <div class="card-body p-4">
-                    <h2 class="h5 fw-bold mb-3">Find a Tutor Now</h2>
-                    <form action="<?= e(url('tutors')) ?>" method="GET">
-                        <div class="mb-3">
-                            <label for="homeQuery" class="form-label small text-white-50">Keyword or Name</label>
-                            <input type="text" name="q" id="homeQuery" class="form-control" placeholder="e.g. Calculus, Python, Maya...">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                        <span class="tc-eyebrow">Next session</span>
+                        <span class="badge tc-badge-confirmed">Confirmed</span>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="tc-avatar-teal tc-showcase-avatar" aria-hidden="true">MR</span>
+                        <div class="min-w-0">
+                            <div class="fw-semibold tc-showcase-name text-truncate">Dr. Maya Rahman</div>
+                            <div class="small text-muted">Calculus II &middot; Thu, 4:00 PM</div>
                         </div>
-                        <div class="mb-3">
-                            <label for="homeSubject" class="form-label small text-white-50">Subject</label>
-                            <select name="subject" id="homeSubject" class="form-select">
-                                <option value="">All Subjects</option>
-                                <?php foreach ($subjects as $subject): ?>
-                                    <option value="<?= (int) $subject['id'] ?>"><?= e($subject['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                    </div>
+
+                    <div class="tc-showcase-meta mb-4">
+                        <span><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Online 1-on-1</span>
+                        <span><i class="bi bi-clock me-1" aria-hidden="true"></i>60 min</span>
+                    </div>
+
+                    <div class="btn btn-primary w-100 tc-showcase-btn" aria-hidden="true">
+                        <i class="bi bi-camera-video-fill"></i>
+                        <span>Join meeting</span>
+                    </div>
+                    <p class="tc-showcase-caption mb-0 mt-2 text-center">Sample student dashboard preview</p>
+                </div>
+            </aside>
+        </div>
+    </div>
+</section>
+
+<!-- 2. Top-rated tutors (shown only when real verified tutors are available) -->
+<?php if (!empty($topTutors)): ?>
+<section class="tc-home-section" aria-labelledby="topTutorsHeading">
+    <div class="d-flex flex-column flex-sm-row align-items-sm-end justify-content-between gap-2 mb-4">
+        <div>
+            <span class="tc-eyebrow mb-1">Top-rated</span>
+            <h2 id="topTutorsHeading" class="tc-home-section-title mb-0">Top-rated tutors</h2>
+        </div>
+        <a href="<?= e(url('tutors')) ?>" class="tc-inline-link">
+            <span>View all tutors</span>
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <?php foreach ($topTutors as $idx => $tutor): ?>
+            <?php
+            $tutorName = (string) ($tutor['name'] ?? 'Tutor');
+            $tutorId = (int) ($tutor['user_id'] ?? 0);
+            $avgRating = (float) ($tutor['avg_rating'] ?? 0);
+            $reviewCount = (int) ($tutor['review_count'] ?? 0);
+            $hourlyRate = (float) ($tutor['hourly_rate'] ?? 0);
+            $modeKey = (string) ($tutor['mode'] ?? 'online');
+            $modeLabel = $modeLabels[$modeKey] ?? 'Online';
+            $tutorSubjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
+            $shownSubjects = array_slice($tutorSubjects, 0, 3);
+            $extraSubjects = max(0, count($tutorSubjects) - count($shownSubjects));
+            $rawBio = trim((string) ($tutor['bio'] ?? ''));
+            $bioSnippet = mb_strlen($rawBio) > 115 ? mb_substr($rawBio, 0, 112) . '...' : ($rawBio !== '' ? $rawBio : 'Verified tutor ready to help.');
+            $avatarClass = $avatarPalette[$idx % count($avatarPalette)];
+            ?>
+            <div class="col-12 col-md-6 col-lg-4">
+                <article class="card tc-card-hover tc-tutor-card h-100">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex align-items-start gap-3 mb-3">
+                            <?php if (!empty($tutor['avatar_url'])): ?>
+                                <img
+                                    src="<?= e((string) $tutor['avatar_url']) ?>"
+                                    alt="<?= e($tutorName) ?>"
+                                    class="tc-avatar rounded-circle object-fit-cover"
+                                >
+                            <?php else: ?>
+                                <span class="tc-avatar-placeholder <?= e($avatarClass) ?>" aria-hidden="true">
+                                    <?= e($makeInitials($tutorName)) ?>
+                                </span>
+                            <?php endif; ?>
+
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="d-flex align-items-center gap-1">
+                                    <h3 class="tc-tutor-name mb-0 text-truncate"><?= e($tutorName) ?></h3>
+                                    <?php if (!empty($tutor['verified'])): ?>
+                                        <i class="bi bi-patch-check-fill tc-verified-icon" title="Verified tutor" aria-label="Verified tutor"></i>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="tc-tutor-rating mt-1">
+                                    <i class="bi bi-star-fill tc-star" aria-hidden="true"></i>
+                                    <span class="fw-semibold"><?= e(number_format($avgRating, 1)) ?></span>
+                                    <span class="text-muted">(<?= $reviewCount ?> <?= $reviewCount === 1 ? 'review' : 'reviews' ?>)</span>
+                                </div>
+                            </div>
+
+                            <div class="tc-tutor-rate text-end">
+                                <span class="tc-tutor-rate-amount">&#2547;<?= e(number_format($hourlyRate, 0)) ?></span>
+                                <span class="tc-tutor-rate-unit">/hr</span>
+                            </div>
                         </div>
-                        <div class="mb-3">
-                            <label for="homeMode" class="form-label small text-white-50">Session Mode</label>
-                            <select name="mode" id="homeMode" class="form-select">
-                                <option value="">Any Mode</option>
-                                <option value="online">Online</option>
-                                <option value="offline">Offline</option>
-                            </select>
+
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            <span class="tc-chip-teal"><?= e($modeLabel) ?></span>
+                            <?php foreach ($shownSubjects as $sub): ?>
+                                <span class="tc-chip"><?= e((string) ($sub['name'] ?? '')) ?></span>
+                            <?php endforeach; ?>
+                            <?php if ($extraSubjects > 0): ?>
+                                <span class="tc-chip">+<?= $extraSubjects ?></span>
+                            <?php endif; ?>
                         </div>
-                        <button type="submit" class="btn btn-light text-primary fw-semibold w-100">
-                            <i class="bi bi-search me-1"></i>Search Tutors
-                        </button>
-                    </form>
+
+                        <p class="tc-tutor-bio mb-4 flex-grow-1"><?= e($bioSnippet) ?></p>
+
+                        <a href="<?= e(url('tutors/' . $tutorId)) ?>" class="btn btn-outline-primary w-100 mt-auto">
+                            View profile
+                        </a>
+                    </div>
+                </article>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</section>
+<?php endif; ?>
+
+<!-- 3. How it works (3 numbered cards with teal-tint icon squares) -->
+<section id="how-it-works" class="tc-home-section tc-anchor-target" aria-labelledby="howItWorksHeading">
+    <div class="mb-4">
+        <span class="tc-eyebrow mb-1">How it works</span>
+        <h2 id="howItWorksHeading" class="tc-home-section-title mb-1">Book a session in three simple steps</h2>
+        <p class="text-muted mb-0">No back-and-forth messages. Pick an open slot and get confirmed fast.</p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-md-4">
+            <div class="card h-100 tc-step-card">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="tc-icon-square" aria-hidden="true"><i class="bi bi-search"></i></span>
+                        <span class="tc-step-num" aria-hidden="true">01</span>
+                    </div>
+                    <h3 class="tc-card-title mb-2">Search</h3>
+                    <p class="small text-muted mb-0">Filter verified tutors by subject, hourly rate, rating, and online or in-person preference.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card h-100 tc-step-card">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="tc-icon-square" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
+                        <span class="tc-step-num" aria-hidden="true">02</span>
+                    </div>
+                    <h3 class="tc-card-title mb-2">Book</h3>
+                    <p class="small text-muted mb-0">Choose an open time slot directly from the tutor's live calendar with zero double-booking risk.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card h-100 tc-step-card">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="tc-icon-square" aria-hidden="true"><i class="bi bi-mortarboard"></i></span>
+                        <span class="tc-step-num" aria-hidden="true">03</span>
+                    </div>
+                    <h3 class="tc-card-title mb-2">Learn and review</h3>
+                    <p class="small text-muted mb-0">Join your confirmed session online or in person, then leave an honest review after class.</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<section class="mb-2">
-    <div class="text-center mb-4">
-        <h2 class="h3 fw-bold mb-1">How It Works</h2>
-        <p class="text-muted small mb-0">Book your next tutoring session in three simple steps.</p>
+<!-- 4. Benefits row (4 small cards) -->
+<section class="tc-home-section" aria-labelledby="benefitsHeading">
+    <h2 id="benefitsHeading" class="visually-hidden">Why choose TutorConnect</h2>
+    <div class="row g-3 g-lg-4">
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card h-100 tc-benefit-card">
+                <div class="card-body p-4">
+                    <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
+                        <i class="bi bi-patch-check"></i>
+                    </span>
+                    <h3 class="tc-benefit-title mb-1">Verified tutors</h3>
+                    <p class="small text-muted mb-0">Every tutor profile is reviewed and approved by an admin before appearing in search.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card h-100 tc-benefit-card">
+                <div class="card-body p-4">
+                    <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
+                        <i class="bi bi-shield-check"></i>
+                    </span>
+                    <h3 class="tc-benefit-title mb-1">No double-booking</h3>
+                    <p class="small text-muted mb-0">Database-level slot locking ensures each open time slot can only be booked once.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card h-100 tc-benefit-card">
+                <div class="card-body p-4">
+                    <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
+                        <i class="bi bi-laptop"></i>
+                    </span>
+                    <h3 class="tc-benefit-title mb-1">Online or in person</h3>
+                    <p class="small text-muted mb-0">Automatic Jitsi meeting links for online classes, or meet face-to-face on campus.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card h-100 tc-benefit-card">
+                <div class="card-body p-4">
+                    <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
+                        <i class="bi bi-star"></i>
+                    </span>
+                    <h3 class="tc-benefit-title mb-1">Honest reviews</h3>
+                    <p class="small text-muted mb-0">Only students who completed a session can rate and review their tutor.</p>
+                </div>
+            </div>
+        </div>
     </div>
+</section>
 
-    <div class="row g-3">
-        <div class="col-12 col-md-4">
-            <div class="card h-100 shadow-sm border-0">
-                <div class="card-body p-4">
-                    <div class="tc-step-circle rounded-circle bg-primary text-white fw-bold d-flex align-items-center justify-content-center mb-3">1</div>
-                    <h3 class="h5 fw-bold mb-2">Search Tutors</h3>
-                    <p class="small text-muted mb-0">Filter verified tutors by subject, hourly price, student rating, and online or offline availability.</p>
-                </div>
-            </div>
+<!-- 5. Final call-to-action band (solid teal, white text) -->
+<section class="tc-cta-band" aria-labelledby="homeCtaHeading">
+    <div class="row align-items-center g-4">
+        <div class="col-12 col-lg-7">
+            <h2 id="homeCtaHeading" class="tc-cta-title mb-2">Ready for your next 1-on-1 session?</h2>
+            <p class="tc-cta-subtext mb-0">
+                Browse verified tutors across university subjects and lock in a time that fits your week.
+            </p>
         </div>
-
-        <div class="col-12 col-md-4">
-            <div class="card h-100 shadow-sm border-0">
-                <div class="card-body p-4">
-                    <div class="tc-step-circle rounded-circle bg-primary text-white fw-bold d-flex align-items-center justify-content-center mb-3">2</div>
-                    <h3 class="h5 fw-bold mb-2">Pick an Open Slot</h3>
-                    <p class="small text-muted mb-0">View real open time slots on the tutor's profile and submit your booking with zero double-booking risk.</p>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-12 col-md-4">
-            <div class="card h-100 shadow-sm border-0">
-                <div class="card-body p-4">
-                    <div class="tc-step-circle rounded-circle bg-primary text-white fw-bold d-flex align-items-center justify-content-center mb-3">3</div>
-                    <h3 class="h5 fw-bold mb-2">Learn &amp; Review</h3>
-                    <p class="small text-muted mb-0">Attend your confirmed session online or in person, then rate your tutor to help future students.</p>
-                </div>
+        <div class="col-12 col-lg-5">
+            <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+                <a href="<?= e(url('tutors')) ?>" class="btn tc-cta-btn-light">Find a tutor</a>
+                <?php if (!$currentUser): ?>
+                    <a href="<?= e(url('signup')) ?>" class="btn tc-cta-btn-outline">Become a tutor</a>
+                <?php endif; ?>
             </div>
         </div>
     </div>

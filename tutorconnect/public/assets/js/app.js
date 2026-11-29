@@ -35,22 +35,23 @@
     function showToast(message, type = 'success') {
         if (!toastContainer) return;
 
-        const colorClass = {
-            success: 'text-bg-success',
-            danger: 'text-bg-danger',
-            warning: 'text-bg-warning',
-            info: 'text-bg-info',
-        }[type] || 'text-bg-primary';
+        const toastVariant = {
+            success: { cls: 'tc-toast-success', icon: 'bi-check-circle-fill' },
+            danger: { cls: 'tc-toast-danger', icon: 'bi-x-circle-fill' },
+            warning: { cls: 'tc-toast-warning', icon: 'bi-exclamation-triangle-fill' },
+            info: { cls: 'tc-toast-info', icon: 'bi-info-circle-fill' },
+        }[type] || { cls: 'tc-toast-info', icon: 'bi-info-circle-fill' };
 
         const toastEl = document.createElement('div');
-        toastEl.className = `toast align-items-center ${colorClass} border-0`;
+        toastEl.className = `toast tc-toast ${toastVariant.cls}`;
         toastEl.setAttribute('role', 'alert');
         toastEl.setAttribute('aria-live', 'assertive');
         toastEl.setAttribute('aria-atomic', 'true');
         toastEl.innerHTML = `
-            <div class="d-flex">
-                <div class="toast-body">${escapeHtml(message)}</div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            <div class="tc-toast-inner">
+                <i class="bi ${toastVariant.icon} tc-toast-icon" aria-hidden="true"></i>
+                <div class="toast-body p-0 flex-grow-1">${escapeHtml(message)}</div>
+                <button type="button" class="btn-close tc-toast-close" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>`;
 
         toastContainer.appendChild(toastEl);

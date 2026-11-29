@@ -6,6 +6,19 @@ $flashError = $flashError ?? flash('error');
 $flashWarning = $flashWarning ?? flash('warning');
 $flashInfo = $flashInfo ?? flash('info');
 $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : 'light';
+
+$footerDashboardPath = match ($currentUser['role'] ?? null) {
+    'admin' => 'admin',
+    'tutor' => 'tutor/dashboard',
+    default => 'student/dashboard',
+};
+
+$flashItems = array_filter([
+    ['type' => 'success', 'icon' => 'bi-check-circle-fill', 'message' => $flashSuccess],
+    ['type' => 'danger',  'icon' => 'bi-x-circle-fill', 'message' => $flashError],
+    ['type' => 'warning', 'icon' => 'bi-exclamation-triangle-fill', 'message' => $flashWarning],
+    ['type' => 'info',    'icon' => 'bi-info-circle-fill', 'message' => $flashInfo],
+], static fn (array $item): bool => !empty($item['message']));
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="<?= e($initialTheme) ?>">
@@ -33,161 +46,69 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
     <span class="visually-hidden">Loading...</span>
 </div>
 
-<!-- Bootstrap Toast container for Fetch API notifications -->
+<!-- Toast container for Fetch API feedback -->
 <div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3 tc-toast-container" aria-live="polite" aria-atomic="true"></div>
 
-<nav class="navbar navbar-expand-lg tc-navbar sticky-top">
-    <div class="container">
-        <a class="navbar-brand tc-brand" href="<?= e(url()) ?>">
-            <span class="tc-brand-mark" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
-            <span class="tc-serif"><?= e(APP_NAME) ?></span>
-        </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
+<?php require __DIR__ . '/navbar.php'; ?>
 
-        <div class="collapse navbar-collapse" id="mainNav">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item">
-                    <a class="nav-link" href="<?= e(url()) ?>">Home</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" href="<?= e(url('tutors')) ?>">Tutors</a>
-                </li>
-                <?php if ($currentUser && $currentUser['role'] === 'student'): ?>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('student/dashboard')) ?>">Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('bookings')) ?>">My Bookings</a>
-                    </li>
-                <?php elseif ($currentUser && $currentUser['role'] === 'tutor'): ?>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('tutor/dashboard')) ?>">Tutor Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('tutor/profile')) ?>">Tutor Profile</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('tutor/availability')) ?>">Availability</a>
-                    </li>
-                <?php elseif ($currentUser && $currentUser['role'] === 'admin'): ?>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('admin')) ?>">Admin Panel</a>
-                    </li>
-                <?php endif; ?>
-                <?php if ($currentUser): ?>
-                    <li class="nav-item">
-                        <a class="nav-link" href="<?= e(url('profile')) ?>">Profile</a>
-                    </li>
-                <?php endif; ?>
-            </ul>
-
-            <div class="d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0 mt-2 mt-lg-0 tc-nav-actions">
-                <button
-                    type="button"
-                    id="darkModeToggle"
-                    class="btn btn-outline-secondary btn-sm tc-icon-btn"
-                    data-authenticated="<?= $currentUser ? '1' : '0' ?>"
-                    aria-label="Toggle dark mode"
-                    title="Toggle light/dark mode"
-                >
-                    <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?>"></i>
-                </button>
-
-                <?php if ($currentUser): ?>
-                    <div class="dropdown" id="notificationsDropdown">
-                        <button
-                            type="button"
-                            id="notificationsBellBtn"
-                            class="btn btn-outline-secondary btn-sm tc-icon-btn position-relative"
-                            data-bs-toggle="dropdown"
-                            data-bs-auto-close="outside"
-                            aria-expanded="false"
-                            aria-label="Notifications"
-                            title="Notifications"
-                        >
-                            <i class="bi bi-bell-fill"></i>
-                            <span class="d-lg-none ms-1">Notifications</span>
-                            <span
-                                id="notificationsUnreadBadge"
-                                class="position-absolute top-0 start-100 translate-middle badge rounded-pill tc-badge-coral d-none"
-                            >0</span>
-                        </button>
-                        <div class="dropdown-menu dropdown-menu-end shadow-sm p-0 tc-notifications-menu" aria-labelledby="notificationsBellBtn">
-                            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
-                                <span class="fw-semibold small">Notifications</span>
-                                <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
-                                    Mark all read
-                                </button>
-                            </div>
-                            <div id="notificationsList" class="list-group list-group-flush tc-notifications-list">
-                                <div class="px-3 py-3 text-center text-body-secondary small">Loading notifications...</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <a href="<?= e(url('profile')) ?>" class="d-flex align-items-center gap-2 text-decoration-none tc-nav-user">
-                        <?php if (!empty($currentUser['avatar'])): ?>
-                            <img src="<?= e(upload_url($currentUser['avatar'])) ?>" alt="<?= e($currentUser['name']) ?>" class="tc-nav-avatar rounded-circle object-fit-cover border">
-                        <?php else: ?>
-                            <span class="tc-nav-avatar-placeholder tc-avatar-teal rounded-circle fw-semibold d-inline-flex align-items-center justify-content-center">
-                                <?= e(strtoupper(mb_substr($currentUser['name'], 0, 1))) ?>
-                            </span>
-                        <?php endif; ?>
-                        <span class="small fw-medium d-none d-lg-inline">
-                            <?= e($currentUser['name']) ?>
-                        </span>
-                    </a>
-                    <form method="POST" action="<?= e(url('logout')) ?>" class="d-inline m-0">
-                        <?= csrf_field() ?>
-                        <button type="submit" class="btn btn-outline-secondary btn-sm">Logout</button>
-                    </form>
-                <?php else: ?>
-                    <a href="<?= e(url('login')) ?>" class="btn btn-outline-secondary btn-sm">Login</a>
-                    <a href="<?= e(url('signup')) ?>" class="btn btn-primary btn-sm">Sign up</a>
-                <?php endif; ?>
-            </div>
-        </div>
-    </div>
-</nav>
-
-<main class="container py-4 flex-grow-1">
+<main class="container tc-container tc-main flex-grow-1">
     <!-- Server-rendered flash messages -->
-    <div id="flashArea">
-        <?php if (!empty($flashSuccess)): ?>
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <?= e($flashSuccess) ?>
+    <div id="flashArea" class="tc-flash-area<?= empty($flashItems) ? '' : ' mb-4' ?>">
+        <?php foreach ($flashItems as $item): ?>
+            <div class="alert tc-alert tc-alert-<?= e($item['type']) ?> alert-dismissible fade show" role="alert">
+                <i class="bi <?= e($item['icon']) ?> tc-alert-icon" aria-hidden="true"></i>
+                <div class="tc-alert-body"><?= e($item['message']) ?></div>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
-        <?php endif; ?>
-        <?php if (!empty($flashError)): ?>
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <?= e($flashError) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        <?php endif; ?>
-        <?php if (!empty($flashWarning)): ?>
-            <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                <?= e($flashWarning) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        <?php endif; ?>
-        <?php if (!empty($flashInfo)): ?>
-            <div class="alert alert-info alert-dismissible fade show" role="alert">
-                <?= e($flashInfo) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        <?php endif; ?>
+        <?php endforeach; ?>
     </div>
 
     <?= $content ?>
 </main>
 
-<footer class="bg-body border-top py-3 mt-auto">
-    <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center text-muted small gap-2">
-        <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?> — University Final Project</span>
-        <span>Conflict-free 1-on-1 tutoring appointments</span>
+<footer class="tc-footer mt-auto">
+    <div class="container tc-container py-4 py-md-5">
+        <div class="row g-4">
+            <div class="col-12 col-md-5">
+                <a class="tc-brand mb-2" href="<?= e(url()) ?>">
+                    <span class="tc-brand-mark" aria-hidden="true">T</span>
+                    <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
+                </a>
+                <p class="tc-footer-tagline mb-0">
+                    Conflict-free 1-on-1 tutoring with verified university tutors, online or in person.
+                </p>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <h2 class="tc-footer-heading">Quick links</h2>
+                <ul class="list-unstyled tc-footer-links mb-0">
+                    <li><a href="<?= e(url('tutors')) ?>">Find tutors</a></li>
+                    <li><a href="<?= e(url()) ?>#how-it-works">How it works</a></li>
+                    <?php if ($currentUser): ?>
+                        <li><a href="<?= e(url($footerDashboardPath)) ?>">Dashboard</a></li>
+                        <li><a href="<?= e(url('profile')) ?>">Account profile</a></li>
+                    <?php else: ?>
+                        <li><a href="<?= e(url('login')) ?>">Log in</a></li>
+                        <li><a href="<?= e(url('signup')) ?>">Sign up</a></li>
+                    <?php endif; ?>
+                </ul>
+            </div>
+
+            <div class="col-6 col-md-4">
+                <h2 class="tc-footer-heading">Support</h2>
+                <p class="tc-footer-text mb-0">
+                    Need help with a booking, time slot, or tutor verification? Check your dashboard notifications or reach out at
+                    <span class="fw-medium">support@tutorconnect.local</span>.
+                </p>
+            </div>
+        </div>
+
+        <hr class="tc-divider my-4">
+
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 tc-footer-meta">
+            <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?></span>
+            <span>Built for clear, conflict-free 1-on-1 learning</span>
+        </div>
     </div>
 </footer>
 

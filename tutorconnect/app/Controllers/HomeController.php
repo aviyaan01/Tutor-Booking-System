@@ -7,22 +7,28 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Subject;
+use App\Models\TutorProfile;
 
 class HomeController extends Controller
 {
     public function index(): void
     {
         $subjects = [];
+        $topTutors = [];
+
         try {
             $subjects = (new Subject())->allActive();
+            $topResult = (new TutorProfile())->searchPaginated(['sort' => 'rating'], 1, 3);
+            $topTutors = $topResult['items'] ?? [];
         } catch (\Throwable $e) {
             // Keep landing page usable even before DB is initialized.
-            log_error('HomeController::index subject fetch skipped', $e);
+            log_error('HomeController::index data fetch skipped', $e);
         }
 
         $this->render('home/index', [
             'pageTitle' => 'Find Your Ideal Tutor',
             'subjects' => $subjects,
+            'topTutors' => $topTutors,
         ]);
     }
 }
