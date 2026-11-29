@@ -300,6 +300,17 @@ $past = $past ?? [];
                                             <div class="mt-auto small text-warning fw-semibold">
                                                 Rated <?= (int) $b['review_rating'] ?>/5 ★
                                             </div>
+                                        <?php elseif ($status === 'completed'): ?>
+                                            <div class="mt-auto d-flex justify-content-end review-action-container">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-warning btn-sm js-leave-review-btn"
+                                                    data-booking-id="<?= (int) $b['id'] ?>"
+                                                    data-tutor-name="<?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?>"
+                                                >
+                                                    <i class="bi bi-star me-1"></i>Leave review
+                                                </button>
+                                            </div>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -311,6 +322,8 @@ $past = $past ?? [];
         </div>
     </div>
 </div>
+
+<?php require __DIR__ . '/../partials/booking_history.php'; ?>
 
 <!-- Cancel Confirm Modal -->
 <div class="modal fade" id="cancelConfirmModal" tabindex="-1" aria-labelledby="cancelConfirmModalLabel" aria-hidden="true">
@@ -330,6 +343,60 @@ $past = $past ?? [];
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Keep Booking</button>
                 <button type="button" class="btn btn-danger btn-sm" id="confirmCancelSubmitBtn">Confirm Cancellation</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leave Review Modal -->
+<div class="modal fade" id="leaveReviewModal" tabindex="-1" aria-labelledby="leaveReviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="leaveReviewModalLabel">Leave a Review</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">How was your session with <strong id="reviewModalTutorName">Tutor</strong>?</p>
+
+                <div class="alert alert-danger py-2 px-3 small d-none" id="reviewModalError" role="alert"></div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-medium d-block">Rating <span class="text-danger">*</span></label>
+                    <div class="d-flex align-items-center gap-1" id="reviewStarGroup" role="radiogroup" aria-label="Star rating">
+                        <?php for ($star = 1; $star <= 5; $star++): ?>
+                            <button
+                                type="button"
+                                class="btn btn-link p-1 text-decoration-none fs-4 js-review-star-btn"
+                                data-rating="<?= $star ?>"
+                                aria-label="Rate <?= $star ?> out of 5 stars"
+                                aria-checked="false"
+                                role="radio"
+                            >
+                                <i class="bi bi-star text-body-secondary"></i>
+                            </button>
+                        <?php endfor; ?>
+                    </div>
+                    <input type="hidden" id="reviewRatingInput" value="0">
+                </div>
+
+                <div class="mb-1">
+                    <label for="reviewCommentInput" class="form-label small fw-medium">Comment (optional)</label>
+                    <textarea
+                        id="reviewCommentInput"
+                        class="form-control"
+                        rows="3"
+                        maxlength="500"
+                        placeholder="Share your experience with this tutor (max 500 characters)..."
+                    ></textarea>
+                    <div class="d-flex justify-content-end mt-1">
+                        <span class="small text-body-secondary" id="reviewCommentCount">0 / 500</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="submitReviewBtn">Submit Review</button>
             </div>
         </div>
     </div>

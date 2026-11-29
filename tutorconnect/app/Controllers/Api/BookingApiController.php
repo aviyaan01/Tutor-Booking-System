@@ -8,12 +8,54 @@ namespace App\Controllers\Api;
 use App\Core\Controller;
 use App\Exceptions\InvalidTransitionException;
 use App\Exceptions\SlotUnavailableException;
+use App\Models\Booking;
 use App\Services\BookingService;
 use InvalidArgumentException;
 use RuntimeException;
 
 class BookingApiController extends Controller
 {
+    private const ALLOWED_HISTORY_STATUSES = ['pending', 'confirmed', 'completed', 'rejected', 'cancelled'];
+
+    public function history(): void
+    {
+        $user = $this->requireRole(['student', 'tutor'], true);
+
+        $rawStatus = strtolower(trim((string) ($_GET['status'] ?? '')));
+        if ($rawStatus !== '' && !in_array($rawStatus, self::ALLOWED_HISTORY_STATUSES, true)) {
+            $this->json(
+                false,
+                'Invalid status filter. Allowed values: ' . implode(', ', self::ALLOWED_HISTORY_STATUSES) . '.',
+                null,
+                422
+            );
+        }
+
+        $rawPage = $_GET['page'] ?? '1';
+        $page = is_numeric($rawPage) ? max(1, (int) $rawPage) : 1;
+        $statusFilter = $rawStatus !== '' ? $rawStatus : null;
+
+        try {
+            $bookingModel = new Booking();
+            $result = $user['role'] === 'tutor'
+                ? $bookingModel->forTutor((int) $user['id'], $statusFilter, $page, 10)
+                : $bookingModel->forStudent((int) $user['id'], $statusFilter, $page, 10);
+
+            $this->json(true, 'Booking history loaded.', [
+                'role' => $user['role'],
+                'status' => $rawStatus,
+                'items' => $result['items'],
+                'page' => $result['page'],
+                'per_page' => $result['per_page'],
+                'total' => $result['total'],
+                'total_pages' => $result['total_pages'],
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('BookingApiController::history failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
     public function create(): void
     {
         $this->requireCsrf(true, $this->jsonBody());

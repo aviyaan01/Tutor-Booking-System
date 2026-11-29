@@ -52,4 +52,9 @@ class Review
         ]);
         return (int) $this->db->lastInsertId();
     }
+
+    public static function recalculateTutorRating(int $tutorId): void
+    {
+        // TODO: Recalculate avg_rating and review_count on tutor_profiles for $tutorId.
+    }
 }

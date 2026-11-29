@@ -1079,6 +1079,57 @@ assertTrue(
     'Tutor dashboard past list holds completed and rejected bookings without meeting links'
 );
 
+// 24. Booking History pagination (10 per page) and status whitelist filtering
+for ($hIdx = 1; $hIdx <= 12; $hIdx++) {
+    $slotId = 700 + $hIdx;
+    $bookId = 800 + $hIdx;
+    $day = str_pad((string) $hIdx, 2, '0', STR_PAD_LEFT);
+    $status = $hIdx <= 11 ? 'completed' : 'cancelled';
+    $bsPdo->exec("INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALUES ({$slotId}, 101, '2026-10-{$day} 10:00:00', '2026-10-{$day} 11:00:00', 'booked')");
+    $bsPdo->exec("INSERT INTO bookings (id, student_id, tutor_id, slot_id, status, price, meeting_link, active_slot_id, created_at) VALUES ({$bookId}, 100, 101, {$slotId}, '{$status}', 300.00, NULL, NULL, '2026-10-{$day} 00:00:00')");
+}
+$histPage1 = $bkFinder->forTutor(101, 'completed', 1, 10);
+$histPage2 = $bkFinder->forTutor(101, 'completed', 2, 10);
+$histInvalid = $bkFinder->forStudent(100, 'bogus_status', 1, 10);
+
+assertTrue(
+    count($histPage1['items']) === 10 && $histPage1['total'] >= 12 && $histPage1['total_pages'] >= 2,
+    'Booking::forTutor() paginates history at 10 per page for whitelisted status'
+);
+assertTrue(
+    count($histPage2['items']) >= 2 && $histPage2['page'] === 2,
+    'Booking::forTutor() returns page 2 items accurately'
+);
+assertTrue(
+    $histInvalid['items'] === [] && $histInvalid['total'] === 0,
+    'Booking history finder rejects non-whitelisted status values'
+);
+
+// 25. Review creation, duplicate booking_id UNIQUE constraint, and recalculateTutorRating stub
+$bsPdo->exec("CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER NOT NULL UNIQUE,
+    student_id INTEGER NOT NULL,
+    tutor_id INTEGER NOT NULL,
+    rating INTEGER NOT NULL,
+    comment TEXT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+)");
+$bsPdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS uniq_reviews_booking ON reviews(booking_id)");
+$revModel = new \App\Models\Review($bsPdo);
+assertTrue($revModel->existsForBooking(503) === false, 'Completed booking 503 has no review yet');
+$revId = $revModel->create(503, 100, 2, 5, 'Great lesson!');
+assertTrue($revId > 0 && $revModel->existsForBooking(503) === true, 'Review::create() inserts review for completed booking');
+
+$dupReviewThrew = false;
+try {
+    $revModel->create(503, 100, 2, 4, 'Duplicate review');
+} catch (PDOException $e) {
+    $dupReviewThrew = ((string) $e->getCode() === '23000' || str_contains(strtolower($e->getMessage()), 'unique'));
+}
+assertTrue($dupReviewThrew, 'UNIQUE constraint on reviews.booking_id prevents duplicate reviews');
+assertTrue(method_exists(\App\Models\Review::class, 'recalculateTutorRating'), 'Review::recalculateTutorRating() stub exists');
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

@@ -280,4 +280,6 @@ $nowTs = time();
     </div>
 <?php endif; ?>
 
+<?php require __DIR__ . '/../partials/booking_history.php'; ?>
+
 <script src="<?= e(url('assets/js/tutor-dashboard.js')) ?>"></script>

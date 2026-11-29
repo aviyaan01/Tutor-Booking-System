@@ -196,3 +196,175 @@
         }
     });
 })();
+
+/**
+ * Leave Review Modal: star rating selection, comment character counter,
+ * Fetch submission to POST /api/reviews, and in-place card update.
+ */
+(function () {
+    'use strict';
+
+    const reviewModalEl = document.getElementById('leaveReviewModal');
+    const tutorNameEl = document.getElementById('reviewModalTutorName');
+    const ratingInput = document.getElementById('reviewRatingInput');
+    const commentInput = document.getElementById('reviewCommentInput');
+    const commentCountEl = document.getElementById('reviewCommentCount');
+    const errorEl = document.getElementById('reviewModalError');
+    const submitBtn = document.getElementById('submitReviewBtn');
+    const starBtns = document.querySelectorAll('.js-review-star-btn');
+
+    if (!reviewModalEl || !ratingInput || !submitBtn) return;
+
+    let targetBookingId = null;
+    let targetCard = null;
+    let isSubmitting = false;
+    const defaultSubmitText = submitBtn.textContent || 'Submit Review';
+
+    function getModalInstance() {
+        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            return bootstrap.Modal.getOrCreateInstance(reviewModalEl);
+        }
+        return null;
+    }
+
+    function setRating(value) {
+        ratingInput.value = String(value);
+        starBtns.forEach((btn) => {
+            const starVal = parseInt(btn.getAttribute('data-rating') || '0', 10);
+            const active = starVal <= value;
+            btn.setAttribute('aria-checked', starVal === value ? 'true' : 'false');
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.className = active
+                    ? 'bi bi-star-fill text-warning'
+                    : 'bi bi-star text-body-secondary';
+            }
+        });
+    }
+
+    function showModalError(msg) {
+        if (!errorEl) return;
+        errorEl.textContent = msg;
+        errorEl.classList.remove('d-none');
+    }
+
+    function clearModalError() {
+        if (!errorEl) return;
+        errorEl.textContent = '';
+        errorEl.classList.add('d-none');
+    }
+
+    function setSubmitLoading(loading) {
+        submitBtn.disabled = loading;
+        if (loading) {
+            const spinner = document.createElement('span');
+            spinner.className = 'spinner-border spinner-border-sm me-1';
+            spinner.setAttribute('role', 'status');
+            spinner.setAttribute('aria-hidden', 'true');
+            submitBtn.replaceChildren(spinner, document.createTextNode('Submitting...'));
+        } else {
+            submitBtn.textContent = defaultSubmitText;
+        }
+    }
+
+    starBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const val = parseInt(btn.getAttribute('data-rating') || '0', 10);
+            if (val >= 1 && val <= 5) {
+                setRating(val);
+                clearModalError();
+            }
+        });
+    });
+
+    if (commentInput && commentCountEl) {
+        commentInput.addEventListener('input', () => {
+            commentCountEl.textContent = `${commentInput.value.length} / 500`;
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-leave-review-btn');
+        if (!btn || isSubmitting) return;
+
+        targetBookingId = btn.dataset.bookingId;
+        targetCard = btn.closest('[data-booking-card]');
+
+        if (tutorNameEl) {
+            tutorNameEl.textContent = btn.dataset.tutorName || 'Tutor';
+        }
+        setRating(0);
+        clearModalError();
+        if (commentInput) {
+            commentInput.value = '';
+        }
+        if (commentCountEl) {
+            commentCountEl.textContent = '0 / 500';
+        }
+
+        const modal = getModalInstance();
+        if (modal) modal.show();
+    });
+
+    submitBtn.addEventListener('click', async () => {
+        if (isSubmitting || !targetBookingId) return;
+
+        const rating = parseInt(ratingInput.value || '0', 10);
+        if (rating < 1 || rating > 5) {
+            showModalError('Please select a rating from 1 to 5 stars.');
+            return;
+        }
+
+        const comment = commentInput ? commentInput.value.trim() : '';
+        if (comment.length > 500) {
+            showModalError('Comment must be 500 characters or fewer.');
+            return;
+        }
+
+        isSubmitting = true;
+        clearModalError();
+        setSubmitLoading(true);
+
+        const card = targetCard;
+        const bookingId = parseInt(targetBookingId, 10);
+
+        try {
+            const res = await window.apiFetch('api/reviews', {
+                method: 'POST',
+                body: JSON.stringify({
+                    booking_id: bookingId,
+                    rating,
+                    comment,
+                }),
+                suppressErrorToast: true,
+            });
+
+            getModalInstance()?.hide();
+
+            if (card) {
+                const container = card.querySelector('.review-action-container');
+                if (container) {
+                    const ratedDiv = document.createElement('div');
+                    ratedDiv.className = 'mt-auto small text-warning fw-semibold';
+                    ratedDiv.textContent = `Rated ${rating}/5 \u2605`;
+                    container.replaceWith(ratedDiv);
+                }
+            }
+
+            if (typeof window.showToast === 'function') {
+                window.showToast(res?.message || 'Thank you for your review!', 'success');
+            }
+            targetBookingId = null;
+            targetCard = null;
+        } catch (err) {
+            const msg = err?.message || 'Could not submit review. Please try again.';
+            showModalError(msg);
+            if (typeof window.showToast === 'function') {
+                window.showToast(msg, 'danger');
+            }
+        } finally {
+            setSubmitLoading(false);
+            isSubmitting = false;
+        }
+    });
+})();
