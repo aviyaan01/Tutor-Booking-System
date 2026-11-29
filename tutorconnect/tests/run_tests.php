@@ -7,6 +7,8 @@
 declare(strict_types=1);
 
 use App\Controllers\Api\TutorApiController;
+use App\Exceptions\InvalidTransitionException;
+use App\Models\Booking;
 use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Database;
@@ -712,6 +714,77 @@ $sortPriceDesc = $tpSearch->searchPaginated(TutorApiController::parseParams(['so
 assertTrue(
     (int) $sortNewest['items'][0]['user_id'] === 12 && (int) $sortPriceDesc['items'][0]['user_id'] === 12,
     'sort=newest and sort=price_desc order results correctly'
+);
+
+// 18. Booking state machine transitions & finders
+assertTrue(Booking::canTransition('pending', 'confirmed') === true, 'Booking allows pending -> confirmed');
+assertTrue(Booking::canTransition('pending', 'rejected') === true, 'Booking allows pending -> rejected');
+assertTrue(Booking::canTransition('pending', 'cancelled') === true, 'Booking allows pending -> cancelled');
+assertTrue(Booking::canTransition('pending', 'completed') === false, 'Booking rejects pending -> completed');
+assertTrue(Booking::canTransition('confirmed', 'completed') === true, 'Booking allows confirmed -> completed');
+assertTrue(Booking::canTransition('confirmed', 'cancelled') === true, 'Booking allows confirmed -> cancelled');
+assertTrue(Booking::canTransition('confirmed', 'rejected') === false, 'Booking rejects confirmed -> rejected');
+assertTrue(Booking::canTransition('completed', 'cancelled') === false, 'Booking rejects completed -> cancelled');
+assertTrue(Booking::canTransition('cancelled', 'confirmed') === false, 'Booking rejects cancelled -> confirmed');
+assertTrue(Booking::canTransition('rejected', 'confirmed') === false, 'Booking rejects rejected -> confirmed');
+
+$bookingPdo = new PDO('sqlite::memory:');
+$bookingPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$bookingPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$bookingPdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, role TEXT, status TEXT, avatar TEXT)');
+$bookingPdo->exec('CREATE TABLE availability_slots (id INTEGER PRIMARY KEY, tutor_id INTEGER, start_time TEXT, end_time TEXT, status TEXT)');
+$bookingPdo->exec('CREATE TABLE bookings (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, tutor_id INTEGER, slot_id INTEGER, status TEXT, price REAL, meeting_link TEXT, active_slot_id INTEGER UNIQUE, created_at TEXT)');
+$bookingPdo->exec('CREATE TABLE reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER, student_id INTEGER, tutor_id INTEGER, rating INTEGER, comment TEXT, created_at TEXT)');
+
+$bookingPdo->exec("INSERT INTO users VALUES (1, 'Student One', 's1@t.local', 'student', 'active', NULL), (2, 'Tutor Two', 't2@t.local', 'tutor', 'active', NULL)");
+for ($s = 1; $s <= 12; $s++) {
+    $day = sprintf('2026-12-%02d 09:00:00', $s);
+    $end = sprintf('2026-12-%02d 10:00:00', $s);
+    $bookingPdo->prepare('INSERT INTO availability_slots VALUES (?, 2, ?, ?, ?)')->execute([$s, $day, $end, 'booked']);
+    $bookingPdo->prepare('INSERT INTO bookings (student_id, tutor_id, slot_id, status, price, meeting_link, active_slot_id, created_at) VALUES (1, 2, ?, ?, 500.0, NULL, ?, ?)')
+        ->execute([$s, $s === 1 ? 'pending' : ($s === 2 ? 'pending' : 'confirmed'), $s, '2026-11-29 00:00:00']);
+}
+
+$bookingModel = new Booking($bookingPdo);
+$b1 = $bookingModel->findById(1);
+assertTrue($b1 !== null && $b1['student_name'] === 'Student One' && $b1['tutor_name'] === 'Tutor Two', 'Booking::findById() returns joined booking details');
+
+// pending -> confirmed keeps active_slot_id
+$b1Confirmed = $bookingModel->transition(1, 'confirmed');
+assertTrue($b1Confirmed['status'] === 'confirmed' && (int) $b1Confirmed['active_slot_id'] === 1, 'pending -> confirmed keeps active_slot_id non-null');
+
+// confirmed -> completed sets active_slot_id = NULL
+$b1Completed = $bookingModel->transition(1, 'completed');
+assertTrue($b1Completed['status'] === 'completed' && $b1Completed['active_slot_id'] === null, 'confirmed -> completed sets active_slot_id = NULL');
+
+// Invalid transition throws InvalidTransitionException
+$threwInvalid = false;
+try {
+    $bookingModel->transition(1, 'cancelled');
+} catch (InvalidTransitionException $e) {
+    $threwInvalid = true;
+}
+assertTrue($threwInvalid, 'Booking::transition() throws InvalidTransitionException on completed -> cancelled');
+
+// pending -> rejected sets active_slot_id = NULL
+$b2Rejected = $bookingModel->transition(2, 'rejected');
+assertTrue($b2Rejected['status'] === 'rejected' && $b2Rejected['active_slot_id'] === null, 'pending -> rejected sets active_slot_id = NULL');
+
+// confirmed -> cancelled sets active_slot_id = NULL
+$b3Cancelled = $bookingModel->transition(3, 'cancelled');
+assertTrue($b3Cancelled['status'] === 'cancelled' && $b3Cancelled['active_slot_id'] === null, 'confirmed -> cancelled sets active_slot_id = NULL');
+
+// forStudent / forTutor pagination & status filtering
+$stuPage1 = $bookingModel->forStudent(1, null, 1);
+$stuPage2 = $bookingModel->forStudent(1, null, 2);
+$tutConfirmed = $bookingModel->forTutor(2, 'confirmed', 1);
+assertTrue(
+    $stuPage1['total'] === 12 && $stuPage1['total_pages'] === 2 && count($stuPage1['items']) === 10 && count($stuPage2['items']) === 2,
+    'Booking::forStudent() paginates 10 per page'
+);
+assertTrue(
+    $tutConfirmed['total'] === 9 && count($tutConfirmed['items']) === 9,
+    'Booking::forTutor() filters by status accurately'
 );
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";

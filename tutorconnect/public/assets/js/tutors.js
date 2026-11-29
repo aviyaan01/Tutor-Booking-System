@@ -156,19 +156,76 @@
     }
 
     function renderLoading() {
-        const col = createEl('div', 'col-12 text-center py-4 text-body-secondary');
-        const spinner = createEl('div', 'spinner-border spinner-border-sm me-2');
-        spinner.setAttribute('role', 'status');
-        spinner.setAttribute('aria-hidden', 'true');
-        col.appendChild(spinner);
-        col.appendChild(document.createTextNode('Loading verified tutors...'));
+        const skeletons = [];
+        for (let i = 0; i < 6; i++) {
+            const col = createEl('div', 'col-12 col-md-6 col-lg-4');
+            const card = createEl('div', 'card h-100 shadow-sm border-0');
+            card.setAttribute('aria-hidden', 'true');
+
+            const body = createEl('div', 'card-body d-flex flex-column placeholder-glow');
+
+            const header = createEl('div', 'd-flex align-items-center gap-3 mb-3');
+            const avatarPh = createEl('span', 'placeholder rounded-circle tc-avatar');
+            header.appendChild(avatarPh);
+
+            const titleWrap = createEl('div', 'flex-grow-1');
+            titleWrap.appendChild(createEl('span', 'placeholder col-8 mb-2 d-block'));
+            titleWrap.appendChild(createEl('span', 'placeholder col-5 d-block'));
+            header.appendChild(titleWrap);
+            body.appendChild(header);
+
+            const badges = createEl('div', 'd-flex gap-1 mb-2');
+            badges.appendChild(createEl('span', 'placeholder col-3 rounded-pill'));
+            badges.appendChild(createEl('span', 'placeholder col-3 rounded-pill'));
+            body.appendChild(badges);
+
+            body.appendChild(createEl('span', 'placeholder col-11 mb-1'));
+            body.appendChild(createEl('span', 'placeholder col-9 mb-3'));
+            body.appendChild(createEl('span', 'placeholder btn btn-primary disabled col-12 mt-auto'));
+
+            card.appendChild(body);
+            col.appendChild(card);
+            skeletons.push(col);
+        }
+        grid.replaceChildren(...skeletons);
+    }
+
+    function renderEmptyState() {
+        const col = createEl('div', 'col-12');
+        const box = createEl('div', 'card border-0 shadow-sm text-center py-5 px-3');
+        const body = createEl('div', 'card-body');
+
+        const icon = createEl('i', 'bi bi-search fs-1 text-body-secondary d-block mb-2');
+        icon.setAttribute('aria-hidden', 'true');
+        body.appendChild(icon);
+
+        body.appendChild(createEl('p', 'mb-3 fw-medium', 'No tutors found. Try changing your filters.'));
+
+        const clearBtn = createEl('button', 'btn btn-outline-primary btn-sm', 'Clear filters');
+        clearBtn.type = 'button';
+        clearBtn.addEventListener('click', resetFilters);
+        body.appendChild(clearBtn);
+
+        box.appendChild(body);
+        col.appendChild(box);
         grid.replaceChildren(col);
     }
 
-    function renderMessage(alertClass, message) {
+    function renderErrorState(message) {
         const col = createEl('div', 'col-12');
-        const alert = createEl('div', `alert ${alertClass} mb-0`, message);
+        const alert = createEl(
+            'div',
+            'alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0'
+        );
         alert.setAttribute('role', 'alert');
+
+        alert.appendChild(createEl('span', '', message));
+
+        const retryBtn = createEl('button', 'btn btn-outline-danger btn-sm flex-shrink-0', 'Retry');
+        retryBtn.type = 'button';
+        retryBtn.addEventListener('click', () => loadTutors(currentPage));
+        alert.appendChild(retryBtn);
+
         col.appendChild(alert);
         grid.replaceChildren(col);
     }
@@ -189,20 +246,41 @@
                 'li',
                 `page-item${disabled ? ' disabled' : ''}${active ? ' active' : ''}`
             );
+            if (active) {
+                li.setAttribute('aria-current', 'page');
+            }
             const btn = createEl('button', 'page-link', label);
             btn.type = 'button';
             btn.disabled = disabled;
-            if (!disabled && !active) {
-                btn.addEventListener('click', () => loadTutors(targetPage));
+            if (!disabled && !active && targetPage !== null) {
+                btn.addEventListener('click', () => {
+                    loadTutors(targetPage);
+                    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
             }
             li.appendChild(btn);
             return li;
         }
 
         items.push(makePageItem('Previous', Math.max(1, page - 1), page <= 1, false));
-        for (let p = 1; p <= totalPages; p++) {
-            items.push(makePageItem(String(p), p, false, p === page));
+
+        if (totalPages <= 7) {
+            for (let p = 1; p <= totalPages; p++) {
+                items.push(makePageItem(String(p), p, false, p === page));
+            }
+        } else {
+            const windowPages = new Set([1, totalPages, page - 1, page, page + 1]);
+            let lastAdded = 0;
+            for (let p = 1; p <= totalPages; p++) {
+                if (!windowPages.has(p)) continue;
+                if (lastAdded && p - lastAdded > 1) {
+                    items.push(makePageItem('...', null, true, false));
+                }
+                items.push(makePageItem(String(p), p, false, p === page));
+                lastAdded = p;
+            }
         }
+
         items.push(makePageItem('Next', Math.min(totalPages, page + 1), page >= totalPages, false));
 
         paginationList.replaceChildren(...items);
@@ -228,6 +306,7 @@
         activeAbort = new AbortController();
 
         const params = collectQueryParams(currentPage);
+        syncUrlQuery(params, currentPage);
         renderLoading();
 
         try {
@@ -251,12 +330,15 @@
             const page = Number(data.page || 1);
             const totalPages = Number(data.total_pages || 1);
 
+            currentPage = page;
+            syncUrlQuery(params, page);
+
             if (countBadge) {
                 countBadge.textContent = `${total} ${total === 1 ? 'tutor' : 'tutors'} found`;
             }
 
             if (items.length === 0) {
-                renderMessage('alert-info', 'No verified tutors match your filters. Try adjusting your search.');
+                renderEmptyState();
             } else {
                 const cards = items.map(renderTutorCard);
                 grid.replaceChildren(...cards);
@@ -267,13 +349,50 @@
             if (err && err.name === 'AbortError') return;
             if (countBadge) countBadge.textContent = '0 tutors found';
             renderPagination(1, 1);
-            renderMessage('alert-danger', err?.message || 'Failed to load tutors. Please try again.');
+            renderErrorState(err?.message || 'Failed to load tutors. Please try again.');
         }
+    }
+
+    function syncUrlQuery(params, resolvedPage) {
+        if (typeof window.history?.replaceState !== 'function') return;
+        const cleanParams = new URLSearchParams();
+        const q = (params.get('q') || '').trim();
+        const subject = params.get('subject') || '';
+        const minRating = params.get('min_rating') || '';
+        const maxPrice = (params.get('max_price') || '').trim();
+        const mode = params.get('mode') || '';
+        const sort = params.get('sort') || 'rating';
+
+        if (q !== '') cleanParams.set('q', q);
+        if (subject !== '') cleanParams.set('subject', subject);
+        if (minRating !== '') cleanParams.set('min_rating', minRating);
+        if (maxPrice !== '') cleanParams.set('max_price', maxPrice);
+        if (mode !== '') cleanParams.set('mode', mode);
+        if (sort !== '' && sort !== 'rating') cleanParams.set('sort', sort);
+        if (resolvedPage > 1) cleanParams.set('page', String(resolvedPage));
+
+        const queryStr = cleanParams.toString();
+        const nextUrl = queryStr
+            ? `${window.location.pathname}?${queryStr}`
+            : window.location.pathname;
+        window.history.replaceState(null, '', nextUrl);
+    }
+
+    function resetFilters() {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        form.reset();
+        if (queryInput) queryInput.value = '';
+        if (subjectSelect) subjectSelect.value = '';
+        if (minRatingSelect) minRatingSelect.value = '';
+        if (maxPriceInput) maxPriceInput.value = '';
+        if (modeSelect) modeSelect.value = '';
+        if (sortSelect) sortSelect.value = 'rating';
+        loadTutors(1);
     }
 
     function scheduleSearch() {
         if (debounceTimer) clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => loadTutors(1), 250);
+        debounceTimer = setTimeout(() => loadTutors(1), 300);
     }
 
     form.addEventListener('submit', (e) => {
@@ -292,17 +411,7 @@
         });
     });
 
-    resetBtn?.addEventListener('click', () => {
-        if (debounceTimer) clearTimeout(debounceTimer);
-        form.reset();
-        if (queryInput) queryInput.value = '';
-        if (subjectSelect) subjectSelect.value = '';
-        if (minRatingSelect) minRatingSelect.value = '';
-        if (maxPriceInput) maxPriceInput.value = '';
-        if (modeSelect) modeSelect.value = '';
-        if (sortSelect) sortSelect.value = 'rating';
-        loadTutors(1);
-    });
+    resetBtn?.addEventListener('click', resetFilters);
 
     // Initial load on page render (preserving initial ?page= if provided)
     const urlParams = new URLSearchParams(window.location.search);
