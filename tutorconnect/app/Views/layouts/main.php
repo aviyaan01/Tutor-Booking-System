@@ -18,11 +18,14 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
     <?php if (!$currentUser): ?>
     <script src="<?= e(asset('js/theme-init.js')) ?>"></script>
     <?php endif; ?>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="<?= e(asset('css/style.css')) ?>" rel="stylesheet">
 </head>
-<body class="d-flex flex-column min-vh-100 bg-body-tertiary">
+<body class="d-flex flex-column min-vh-100 tc-page-body">
 
 <!-- Global Fetch loading spinner overlay -->
 <div id="globalSpinner" class="tc-spinner-overlay d-none" role="status" aria-live="polite" aria-label="Loading">
@@ -33,10 +36,11 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
 <!-- Bootstrap Toast container for Fetch API notifications -->
 <div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3 tc-toast-container" aria-live="polite" aria-atomic="true"></div>
 
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm sticky-top">
+<nav class="navbar navbar-expand-lg tc-navbar sticky-top">
     <div class="container">
-        <a class="navbar-brand fw-bold" href="<?= e(url()) ?>">
-            <i class="bi bi-mortarboard-fill me-1"></i><?= e(APP_NAME) ?>
+        <a class="navbar-brand tc-brand" href="<?= e(url()) ?>">
+            <span class="tc-brand-mark" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
+            <span class="tc-serif"><?= e(APP_NAME) ?></span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
@@ -79,11 +83,11 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                 <?php endif; ?>
             </ul>
 
-            <div class="d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0 mt-2 mt-lg-0 border-top border-light border-opacity-25 border-lg-0">
+            <div class="d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0 mt-2 mt-lg-0 tc-nav-actions">
                 <button
                     type="button"
                     id="darkModeToggle"
-                    class="btn btn-outline-light btn-sm"
+                    class="btn btn-outline-secondary btn-sm tc-icon-btn"
                     data-authenticated="<?= $currentUser ? '1' : '0' ?>"
                     aria-label="Toggle dark mode"
                     title="Toggle light/dark mode"
@@ -96,7 +100,7 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                         <button
                             type="button"
                             id="notificationsBellBtn"
-                            class="btn btn-outline-light btn-sm position-relative"
+                            class="btn btn-outline-secondary btn-sm tc-icon-btn position-relative"
                             data-bs-toggle="dropdown"
                             data-bs-auto-close="outside"
                             aria-expanded="false"
@@ -107,10 +111,10 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                             <span class="d-lg-none ms-1">Notifications</span>
                             <span
                                 id="notificationsUnreadBadge"
-                                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none"
+                                class="position-absolute top-0 start-100 translate-middle badge rounded-pill tc-badge-coral d-none"
                             >0</span>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-end shadow p-0 tc-notifications-menu" aria-labelledby="notificationsBellBtn">
+                        <div class="dropdown-menu dropdown-menu-end shadow-sm p-0 tc-notifications-menu" aria-labelledby="notificationsBellBtn">
                             <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
                                 <span class="fw-semibold small">Notifications</span>
                                 <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
@@ -123,25 +127,25 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                         </div>
                     </div>
 
-                    <a href="<?= e(url('profile')) ?>" class="d-flex align-items-center gap-2 text-decoration-none text-white">
+                    <a href="<?= e(url('profile')) ?>" class="d-flex align-items-center gap-2 text-decoration-none tc-nav-user">
                         <?php if (!empty($currentUser['avatar'])): ?>
-                            <img src="<?= e(upload_url($currentUser['avatar'])) ?>" alt="<?= e($currentUser['name']) ?>" class="tc-nav-avatar rounded-circle object-fit-cover border border-light">
+                            <img src="<?= e(upload_url($currentUser['avatar'])) ?>" alt="<?= e($currentUser['name']) ?>" class="tc-nav-avatar rounded-circle object-fit-cover border">
                         <?php else: ?>
-                            <span class="tc-nav-avatar-placeholder rounded-circle bg-light text-primary fw-bold d-inline-flex align-items-center justify-content-center">
+                            <span class="tc-nav-avatar-placeholder tc-avatar-teal rounded-circle fw-semibold d-inline-flex align-items-center justify-content-center">
                                 <?= e(strtoupper(mb_substr($currentUser['name'], 0, 1))) ?>
                             </span>
                         <?php endif; ?>
-                        <span class="small d-none d-lg-inline">
-                            <?= e($currentUser['name']) ?> (<?= e(ucfirst($currentUser['role'])) ?>)
+                        <span class="small fw-medium d-none d-lg-inline">
+                            <?= e($currentUser['name']) ?>
                         </span>
                     </a>
                     <form method="POST" action="<?= e(url('logout')) ?>" class="d-inline m-0">
                         <?= csrf_field() ?>
-                        <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Logout</button>
                     </form>
                 <?php else: ?>
-                    <a href="<?= e(url('login')) ?>" class="btn btn-outline-light btn-sm">Login</a>
-                    <a href="<?= e(url('signup')) ?>" class="btn btn-light btn-sm text-primary fw-semibold">Signup</a>
+                    <a href="<?= e(url('login')) ?>" class="btn btn-outline-secondary btn-sm">Login</a>
+                    <a href="<?= e(url('signup')) ?>" class="btn btn-primary btn-sm">Sign up</a>
                 <?php endif; ?>
             </div>
         </div>
