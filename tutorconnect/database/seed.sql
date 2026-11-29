@@ -41,11 +41,12 @@ INSERT INTO subjects (id, name, is_active) VALUES
 
 -- 5 Verified Tutor Profiles
 INSERT INTO tutor_profiles (user_id, bio, hourly_rate, mode, education, experience_years, verified, avg_rating, review_count) VALUES
-(2, 'PhD in Applied Mathematics helping university students master Calculus, Linear Algebra, and Differential Equations.', 45.00, 'both', 'PhD in Applied Mathematics', 8, 1, 5.00, 2),
-(3, 'Senior software engineer focused on Data Structures, Algorithms, PHP/MySQL MVC architecture, and Python.', 35.00, 'online', 'BSc in Computer Science', 5, 1, 4.00, 1),
-(4, 'Hands-on Physics and General Chemistry tutor specializing in mechanics, electromagnetism, and exam prep.', 30.00, 'offline', 'MSc in Physics', 4, 1, 4.50, 2),
+(2, 'PhD in Applied Mathematics helping university students master Calculus, Linear Algebra, and Differential Equations.', 45.00, 'both', 'PhD in Applied Mathematics', 8, 1, 4.76, 2),
+(3, 'Senior software engineer focused on Data Structures, Algorithms, PHP/MySQL MVC architecture, and Python.', 35.00, 'online', 'BSc in Computer Science', 5, 1, 4.56, 1),
+(4, 'Hands-on Physics and General Chemistry tutor specializing in mechanics, electromagnetism, and exam prep.', 30.00, 'offline', 'MSc in Physics', 4, 1, 4.62, 2),
 (5, 'Graduate Economics & Academic Writing mentor guiding essays, research methods, and econometrics.', 28.00, 'both', 'MA in Economics', 3, 1, 0.00, 0),
-(6, 'Biostatistics and Life Sciences tutor covering Biology, Genetics, and university Statistics.', 50.00, 'online', 'MSc in Biostatistics', 6, 1, 5.00, 1);
+(6, 'Biostatistics and Life Sciences tutor covering Biology, Genetics, and university Statistics.', 50.00, 'online', 'MSc in Biostatistics', 6, 1, 4.72, 1);
+
 
 -- Tutor-Subject Links across all 8 subjects
 INSERT INTO tutor_subjects (tutor_id, subject_id) VALUES
@@ -98,16 +99,21 @@ INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALU
 (33, 3, DATE_ADD(NOW(), INTERVAL -5 DAY),  DATE_ADD(DATE_ADD(NOW(), INTERVAL -5 DAY), INTERVAL 1 HOUR),  'booked'),
 (34, 4, DATE_ADD(NOW(), INTERVAL -4 DAY),  DATE_ADD(DATE_ADD(NOW(), INTERVAL -4 DAY), INTERVAL 1 HOUR),  'booked'),
 (35, 4, DATE_ADD(NOW(), INTERVAL -3 DAY),  DATE_ADD(DATE_ADD(NOW(), INTERVAL -3 DAY), INTERVAL 1 HOUR),  'booked'),
-(36, 6, DATE_ADD(NOW(), INTERVAL -2 DAY),  DATE_ADD(DATE_ADD(NOW(), INTERVAL -2 DAY), INTERVAL 1 HOUR),  'booked');
+(36, 6, DATE_ADD(NOW(), INTERVAL -2 DAY),  DATE_ADD(DATE_ADD(NOW(), INTERVAL -2 DAY), INTERVAL 1 HOUR),  'booked'),
+-- Past completed slots with NO review yet (for testing reviews)
+(37, 3, DATE_ADD(NOW(), INTERVAL -1 DAY),  DATE_ADD(DATE_ADD(NOW(), INTERVAL -1 DAY), INTERVAL 1 HOUR),  'booked'),
+(38, 2, DATE_ADD(NOW(), INTERVAL -1 DAY),  DATE_ADD(DATE_ADD(NOW(), INTERVAL -1 DAY), INTERVAL 1 HOUR),  'booked');
 
 -- Past Completed Bookings matching tutor_profiles ratings
 INSERT INTO bookings (id, student_id, tutor_id, slot_id, status, price, meeting_link, active_slot_id) VALUES
-(1, 7, 2, 31, 'completed', 45.00, 'https://meet.tutorconnect.local/room-101', 31),
-(2, 8, 2, 32, 'completed', 45.00, NULL, 32),
-(3, 7, 3, 33, 'completed', 35.00, 'https://meet.tutorconnect.local/room-102', 33),
-(4, 8, 4, 34, 'completed', 30.00, NULL, 34),
-(5, 9, 4, 35, 'completed', 30.00, NULL, 35),
-(6, 9, 6, 36, 'completed', 50.00, 'https://meet.tutorconnect.local/room-103', 36);
+(1, 7, 2, 31, 'completed', 45.00, 'https://meet.jit.si/TutorConnect-demo101', NULL),
+(2, 8, 2, 32, 'completed', 45.00, NULL, NULL),
+(3, 7, 3, 33, 'completed', 35.00, 'https://meet.jit.si/TutorConnect-demo102', NULL),
+(4, 8, 4, 34, 'completed', 30.00, NULL, NULL),
+(5, 9, 4, 35, 'completed', 30.00, NULL, NULL),
+(6, 9, 6, 36, 'completed', 50.00, 'https://meet.jit.si/TutorConnect-demo103', NULL),
+(7, 7, 3, 37, 'completed', 35.00, NULL, NULL),
+(8, 7, 2, 38, 'completed', 45.00, NULL, NULL);
 
 -- Reviews for completed bookings
 INSERT INTO reviews (booking_id, student_id, tutor_id, rating, comment) VALUES

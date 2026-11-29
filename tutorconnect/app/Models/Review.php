@@ -53,8 +53,35 @@ class Review
         return (int) $this->db->lastInsertId();
     }
 
-    public static function recalculateTutorRating(int $tutorId): void
+      public function recalculateTutorRating(int $tutorId): void
     {
-        // TODO: Recalculate avg_rating and review_count on tutor_profiles for $tutorId.
+        // Step 2: this tutor's review count (v) and average rating (R)
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) AS review_count, COALESCE(AVG(rating), 0) AS avg_rating
+             FROM reviews
+             WHERE tutor_id = ?'
+        );
+        $stmt->execute([$tutorId]);
+        $tutorData = $stmt->fetch();
+
+        $v = (int) $tutorData['review_count'];
+        $R = (float) $tutorData['avg_rating'];
+
+        // Step 3: platform overall average (C)
+        $stmt = $this->db->query('SELECT COALESCE(AVG(rating), 0) FROM reviews');
+        $C = (float) $stmt->fetchColumn();
+
+        // Step 4: weighted rating
+        $m = 5;
+        $weighted = (($v / ($v + $m)) * $R) + (($m / ($v + $m)) * $C);
+        $weighted = round($weighted, 2);
+
+        // Step 5: update tutor profile
+        $stmt = $this->db->prepare(
+            'UPDATE tutor_profiles
+             SET avg_rating = ?, review_count = ?
+             WHERE user_id = ?'
+        );
+        $stmt->execute([$weighted, $v, $tutorId]);
     }
 }
