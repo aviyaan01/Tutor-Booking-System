@@ -163,6 +163,14 @@
     }
 
     async function markRead(notificationId = null) {
+        if (notificationId === null && markAllBtn) {
+            markAllBtn.disabled = true;
+            const spinner = createEl('span', 'spinner-border spinner-border-sm me-1');
+            spinner.setAttribute('role', 'status');
+            spinner.setAttribute('aria-hidden', 'true');
+            markAllBtn.replaceChildren(spinner, document.createTextNode('Updating...'));
+        }
+
         try {
             const body = notificationId !== null ? { id: notificationId } : {};
             const response = await fetch(buildUrl('api/notifications/read'), {
@@ -196,6 +204,11 @@
             renderNotifications(currentItems);
         } catch (_) {
             // Ignore transient failure; next poll will reconcile state.
+        } finally {
+            if (notificationId === null && markAllBtn) {
+                markAllBtn.disabled = false;
+                markAllBtn.textContent = 'Mark all read';
+            }
         }
     }
 

@@ -15,7 +15,7 @@ $isVerified = (int) ($profile['verified'] ?? 0) === 1;
                 <h1 class="h3 fw-bold mb-1">Tutor Profile Setup</h1>
                 <p class="text-muted small mb-0">Complete your teaching details and subjects so students can find and book you.</p>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <?php if ($isVerified): ?>
                     <span class="badge bg-success fs-6"><i class="bi bi-patch-check-fill me-1"></i>Verified Tutor</span>
                 <?php else: ?>
@@ -54,7 +54,7 @@ $isVerified = (int) ($profile['verified'] ?? 0) === 1;
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-sm-4">
-                            <label for="tutorRate" class="form-label fw-semibold">Hourly Rate ($)</label>
+                            <label for="tutorRate" class="form-label fw-semibold">Hourly Rate (&#2547;)</label>
                             <input
                                 type="number"
                                 class="form-control <?= isset($errors['hourly_rate']) ? 'is-invalid' : '' ?>"
@@ -125,7 +125,7 @@ $isVerified = (int) ($profile['verified'] ?? 0) === 1;
                             <div class="row g-2 p-3 border rounded bg-body-tertiary <?= isset($errors['subject_ids']) ? 'border-danger' : '' ?>" id="tutorSubjectsGroup">
                                 <?php foreach ($subjects as $subject): ?>
                                     <?php $isChecked = in_array((int) $subject['id'], $selectedSubjectIds, true); ?>
-                                    <div class="col-6 col-md-4">
+                                    <div class="col-12 col-sm-6 col-md-4">
                                         <div class="form-check">
                                             <input
                                                 class="form-check-input js-tutor-subject-cb"

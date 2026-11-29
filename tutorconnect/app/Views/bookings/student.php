@@ -1,12 +1,12 @@
 <?php
 /** @var array<int, array<string, mixed>> $bookings */
 ?>
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-3 gap-2">
     <div>
         <h1 class="h3 fw-bold mb-1">My Bookings</h1>
         <p class="text-body-secondary small mb-0">Track booking requests, join confirmed online sessions, or manage upcoming slots.</p>
     </div>
-    <a href="<?= e(url('tutors')) ?>" class="btn btn-primary btn-sm">Find a Tutor</a>
+    <a href="<?= e(url('tutors')) ?>" class="btn btn-primary btn-sm align-self-start align-self-sm-center">Find a Tutor</a>
 </div>
 
 <?php if (empty($bookings)): ?>
@@ -97,7 +97,7 @@
 
 <!-- Review Modal -->
 <div class="modal fade" id="reviewModal" tabindex="-1" aria-labelledby="reviewModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <form class="modal-content needs-validation" id="reviewForm" novalidate>
             <div class="modal-header">
                 <h2 class="modal-title h5" id="reviewModalLabel">Rate Your Session</h2>

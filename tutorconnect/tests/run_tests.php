@@ -1391,6 +1391,44 @@ assertTrue(
     'Session::enforceActiveUser() immediately logs out suspended user on next request and flashes suspension notice'
 );
 
+// 30. Admin Subjects CRUD, unique name check, enable/disable, and tutor_subjects delete guard
+$subPdo = new PDO('sqlite::memory:');
+$subPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$subPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$subPdo->exec('CREATE TABLE subjects (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, is_active INTEGER NOT NULL DEFAULT 1)');
+$subPdo->exec('CREATE TABLE tutor_subjects (tutor_id INTEGER NOT NULL, subject_id INTEGER NOT NULL)');
+
+$subModel = new Subject($subPdo);
+$subId1 = $subModel->create('Algorithms', true);
+$subId2 = $subModel->create('Organic Chemistry', true);
+$subPdo->exec("INSERT INTO tutor_subjects (tutor_id, subject_id) VALUES (5, {$subId1})");
+
+assertTrue(
+    $subModel->findByName('algorithms') !== null && (int) $subModel->findByName('ALGORITHMS')['id'] === $subId1,
+    'Subject::findByName() detects existing subject names case-insensitively'
+);
+
+$subModel->update($subId2, 'Advanced Chemistry', true);
+assertTrue($subModel->findById($subId2)['name'] === 'Advanced Chemistry', 'Subject::update() renames subject');
+
+$subModel->setActive($subId1, false);
+assertTrue($subModel->findById($subId1)['is_active'] === false, 'Subject::setActive(false) disables subject');
+$subModel->setActive($subId1, true);
+assertTrue($subModel->findById($subId1)['is_active'] === true, 'Subject::setActive(true) re-enables subject');
+
+assertTrue(
+    $subModel->isUsedByTutors($subId1) === true && $subModel->isUsedByTutors($subId2) === false,
+    'Subject::isUsedByTutors() detects tutor_subjects references accurately'
+);
+
+$allSubs = $subModel->all();
+assertTrue(
+    count($allSubs) === 2 && $allSubs[0]['name'] === 'Advanced Chemistry' && $allSubs[1]['tutor_count'] === 1,
+    'Subject::all() returns sorted subjects with tutor_count and boolean is_active'
+);
+
+assertTrue($subModel->delete($subId2) === true && $subModel->findById($subId2) === null, 'Subject::delete() removes unused subject');
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

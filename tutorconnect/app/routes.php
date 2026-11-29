@@ -75,7 +75,9 @@ $router->group('/api', function (Router $router): void {
     $router->post('/admin/users/{id}/suspend', 'AdminController@apiSuspendUser');
     $router->post('/admin/users/{id}/reactivate', 'AdminController@apiReactivateUser');
     $router->post('/admin/users/{id}/toggle-active', 'AdminController@apiToggleUserActive');
+    $router->get('/admin/subjects', 'AdminController@apiSubjects');
     $router->post('/admin/subjects', 'AdminController@apiCreateSubject');
     $router->post('/admin/subjects/{id}/update', 'AdminController@apiUpdateSubject');
+    $router->post('/admin/subjects/{id}/toggle', 'AdminController@apiToggleSubject');
     $router->post('/admin/subjects/{id}/delete', 'AdminController@apiDeleteSubject');
 });

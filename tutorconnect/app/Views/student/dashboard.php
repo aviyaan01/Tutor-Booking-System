@@ -84,7 +84,7 @@ $past = $past ?? [];
 <!-- Tabs Section -->
 <div class="card shadow-sm border-0">
     <div class="card-header bg-transparent pt-3 pb-0 border-bottom-0">
-        <ul class="nav nav-tabs card-header-tabs" id="studentBookingsTabs" role="tablist">
+        <ul class="nav nav-tabs card-header-tabs tc-tabs-scroll" id="studentBookingsTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button
                     class="nav-link active fw-medium"
@@ -327,7 +327,7 @@ $past = $past ?? [];
 
 <!-- Cancel Confirm Modal -->
 <div class="modal fade" id="cancelConfirmModal" tabindex="-1" aria-labelledby="cancelConfirmModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="cancelConfirmModalLabel">Confirm Cancellation</h2>
@@ -350,7 +350,7 @@ $past = $past ?? [];
 
 <!-- Leave Review Modal -->
 <div class="modal fade" id="leaveReviewModal" tabindex="-1" aria-labelledby="leaveReviewModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="leaveReviewModalLabel">Leave a Review</h2>

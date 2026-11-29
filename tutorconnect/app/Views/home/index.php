@@ -25,7 +25,7 @@
                         </div>
                         <div class="mb-3">
                             <label for="homeSubject" class="form-label small text-white-50">Subject</label>
-                            <select name="subject_id" id="homeSubject" class="form-select">
+                            <select name="subject" id="homeSubject" class="form-select">
                                 <option value="">All Subjects</option>
                                 <?php foreach ($subjects as $subject): ?>
                                     <option value="<?= (int) $subject['id'] ?>"><?= e($subject['name']) ?></option>

@@ -33,8 +33,7 @@ $experienceYears = (int) ($tutor['experience_years'] ?? 0);
 $hourlyRate = (float) ($tutor['hourly_rate'] ?? 0);
 $subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
 ?>
-<div class="container py-4">
-  <nav aria-label="breadcrumb" class="mb-3">
+<nav aria-label="breadcrumb" class="mb-3">
     <ol class="breadcrumb mb-0">
       <li class="breadcrumb-item"><a href="<?= e(url('tutors')) ?>">Tutors</a></li>
       <li class="breadcrumb-item active" aria-current="page"><?= e($tutorName) ?></li>
@@ -169,9 +168,9 @@ $subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
         </div>
         <div class="card-body">
           <?php if ($isGuest): ?>
-            <div class="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
+            <div class="alert alert-info py-2 px-3 small d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
               <span>Sign in as a student to book a slot.</span>
-              <a href="<?= e(url('login')) ?>" class="btn btn-sm btn-primary ms-2 flex-shrink-0">Login to book</a>
+              <a href="<?= e(url('login')) ?>" class="btn btn-sm btn-primary flex-shrink-0">Login to book</a>
             </div>
           <?php elseif (!$isStudent): ?>
             <div class="alert alert-secondary py-2 px-3 small mb-3">
@@ -198,7 +197,7 @@ $subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
                         $durationHours = max(0, ($endTs - $startTs) / 3600);
                         $slotPrice = round($hourlyRate * $durationHours, 2);
                       ?>
-                      <div class="d-flex justify-content-between align-items-center border rounded px-3 py-2" data-slot-row="<?= (int) $slot['id'] ?>">
+                      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border rounded px-3 py-2" data-slot-row="<?= (int) $slot['id'] ?>">
                         <span class="fw-medium small"><?= e($timeLabel) ?></span>
                         <?php if ($isGuest): ?>
                           <a href="<?= e(url('login')) ?>" class="btn btn-outline-primary btn-sm">Login to book</a>
@@ -225,11 +224,10 @@ $subjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
       </div>
     </div>
   </div>
-</div>
 
 <?php if ($isStudent): ?>
 <div class="modal fade" id="bookConfirmModal" tabindex="-1" aria-labelledby="bookConfirmModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
         <h2 class="modal-title h5" id="bookConfirmModalLabel">Confirm Booking</h2>

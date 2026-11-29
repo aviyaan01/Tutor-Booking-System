@@ -88,7 +88,7 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                 <?php endif; ?>
             </ul>
 
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0 mt-2 mt-lg-0 border-top border-light border-opacity-25 border-lg-0">
                 <button
                     type="button"
                     id="darkModeToggle"
@@ -113,19 +113,20 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                             title="Notifications"
                         >
                             <i class="bi bi-bell-fill"></i>
+                            <span class="d-lg-none ms-1">Notifications</span>
                             <span
                                 id="notificationsUnreadBadge"
                                 class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none"
                             >0</span>
                         </button>
-                        <div class="dropdown-menu dropdown-menu-end shadow p-0" aria-labelledby="notificationsBellBtn" style="width: 320px; max-width: 90vw;">
+                        <div class="dropdown-menu dropdown-menu-end shadow p-0 tc-notifications-menu" aria-labelledby="notificationsBellBtn">
                             <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
                                 <span class="fw-semibold small">Notifications</span>
                                 <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
                                     Mark all read
                                 </button>
                             </div>
-                            <div id="notificationsList" class="list-group list-group-flush" style="max-height: 360px; overflow-y: auto;">
+                            <div id="notificationsList" class="list-group list-group-flush tc-notifications-list">
                                 <div class="px-3 py-3 text-center text-body-secondary small">Loading notifications...</div>
                             </div>
                         </div>

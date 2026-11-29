@@ -27,7 +27,7 @@ $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((
 <form id="tutorSearchForm" class="card shadow-sm border-0 mb-4" method="GET" action="<?= e(url('tutors')) ?>">
     <div class="card-body">
         <div class="row g-2 g-md-3">
-            <div class="col-12 col-md-4 col-lg-3">
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
                 <label for="filterQuery" class="form-label small fw-semibold">Search</label>
                 <input
                     type="search"
@@ -40,7 +40,7 @@ $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((
                 >
             </div>
 
-            <div class="col-6 col-md-4 col-lg-2">
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
                 <label for="filterSubject" class="form-label small fw-semibold">Subject</label>
                 <select class="form-select" id="filterSubject" name="subject">
                     <option value="">All Subjects</option>
@@ -53,7 +53,7 @@ $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((
                 </select>
             </div>
 
-            <div class="col-6 col-md-4 col-lg-2">
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
                 <label for="filterMinRating" class="form-label small fw-semibold">Min Rating</label>
                 <select class="form-select" id="filterMinRating" name="min_rating">
                     <option value="">Any Rating</option>
@@ -64,8 +64,8 @@ $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((
                 </select>
             </div>
 
-            <div class="col-6 col-md-4 col-lg-2">
-                <label for="filterMaxPrice" class="form-label small fw-semibold">Max Price ($/hr)</label>
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                <label for="filterMaxPrice" class="form-label small fw-semibold">Max Price (&#2547;/hr)</label>
                 <input
                     type="number"
                     class="form-control"
@@ -75,11 +75,11 @@ $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((
                     max="100000"
                     step="1"
                     value="<?= e($selectedMaxPrice) ?>"
-                    placeholder="e.g. 50"
+                    placeholder="e.g. 500"
                 >
             </div>
 
-            <div class="col-6 col-md-4 col-lg-2">
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
                 <label for="filterMode" class="form-label small fw-semibold">Mode</label>
                 <select class="form-select" id="filterMode" name="mode">
                     <option value="">Any Mode</option>
@@ -89,7 +89,7 @@ $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((
                 </select>
             </div>
 
-            <div class="col-12 col-md-4 col-lg-1 d-flex align-items-end">
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2 d-flex align-items-end">
                 <button type="submit" class="btn btn-primary w-100">Search</button>
             </div>
         </div>

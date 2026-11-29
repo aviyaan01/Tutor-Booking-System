@@ -66,7 +66,7 @@ $activeAdminNav = $activeAdminNav ?? 'users';
 
 <!-- Suspend / Reactivate Confirm Modal -->
 <div class="modal fade" id="userStatusConfirmModal" tabindex="-1" aria-labelledby="userStatusConfirmModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="userStatusConfirmModalLabel">Confirm Action</h2>

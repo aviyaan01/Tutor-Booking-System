@@ -13,7 +13,8 @@
 
     function notify(type, message) {
         if (typeof window.showToast === 'function') {
-            window.showToast(type, message);
+            const toastType = type === 'error' ? 'danger' : type;
+            window.showToast(message, toastType);
         }
     }
 

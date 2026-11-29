@@ -13,12 +13,12 @@ $initial = strtoupper(mb_substr((string) ($user['name'] ?? '?'), 0, 1));
 ?>
 <div class="row justify-content-center">
     <div class="col-12 col-lg-9">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-3 gap-2">
             <div>
                 <h1 class="h3 fw-bold mb-1">My Profile</h1>
                 <p class="text-muted small mb-0">Update your photo, account details, and password.</p>
             </div>
-            <a href="<?= e(url($dashboardPath)) ?>" class="btn btn-outline-secondary btn-sm">Back to Dashboard</a>
+            <a href="<?= e(url($dashboardPath)) ?>" class="btn btn-outline-secondary btn-sm align-self-start align-self-sm-center">Back to Dashboard</a>
         </div>
 
         <!-- Avatar Card -->
@@ -36,17 +36,19 @@ $initial = strtoupper(mb_substr((string) ($user['name'] ?? '?'), 0, 1));
                     <form method="POST" action="<?= e(url('profile/avatar')) ?>" enctype="multipart/form-data" id="avatarForm" class="flex-grow-1" novalidate>
                         <?= csrf_field() ?>
                         <label for="profileAvatar" class="form-label fw-semibold mb-1">Profile Photo</label>
-                        <div class="input-group">
-                            <input
-                                type="file"
-                                class="form-control <?= isset($avatarErrors['avatar']) ? 'is-invalid' : '' ?>"
-                                id="profileAvatar"
-                                name="avatar"
-                                accept="image/jpeg,image/png,image/webp"
-                                required
-                            >
-                            <button type="submit" class="btn btn-primary">Upload</button>
-                            <div class="invalid-feedback" id="profileAvatarError"><?= e($avatarErrors['avatar'] ?? '') ?></div>
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            <div class="flex-grow-1">
+                                <input
+                                    type="file"
+                                    class="form-control <?= isset($avatarErrors['avatar']) ? 'is-invalid' : '' ?>"
+                                    id="profileAvatar"
+                                    name="avatar"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    required
+                                >
+                                <div class="invalid-feedback" id="profileAvatarError"><?= e($avatarErrors['avatar'] ?? '') ?></div>
+                            </div>
+                            <button type="submit" class="btn btn-primary flex-shrink-0 align-self-stretch align-self-sm-start">Upload</button>
                         </div>
                         <div class="form-text">JPG, PNG, or WEBP only. Maximum size 2 MB.</div>
                     </form>

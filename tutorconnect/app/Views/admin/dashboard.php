@@ -128,7 +128,7 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
                             <span class="placeholder col-12 rounded mb-2" style="height: 180px;"></span>
                             <span class="placeholder col-6 rounded"></span>
                         </div>
-                        <div id="dailyChartWrap" class="position-relative d-none" style="height: 280px;">
+                        <div id="dailyChartWrap" class="tc-chart-container d-none">
                             <canvas id="bookingsPerDayChart" role="img" aria-label="Line chart of bookings per day for the last 14 days"></canvas>
                         </div>
                     </div>
@@ -149,7 +149,7 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
                             <i class="bi bi-pie-chart fs-2 d-block mb-2 text-body-tertiary" aria-hidden="true"></i>
                             No bookings recorded yet.
                         </div>
-                        <div id="statusChartWrap" class="position-relative d-none" style="height: 280px;">
+                        <div id="statusChartWrap" class="tc-chart-container d-none">
                             <canvas id="bookingsByStatusChart" role="img" aria-label="Doughnut chart of bookings by status"></canvas>
                         </div>
                     </div>

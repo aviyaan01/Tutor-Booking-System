@@ -80,7 +80,10 @@ $oldEnd = old('end_time', '10:00');
             </div>
             <div class="card-body">
                 <?php if (empty($slots)): ?>
-                    <p class="text-muted small mb-0">No upcoming slots scheduled yet. Add your first open slot using the form.</p>
+                    <div class="text-center py-4 text-body-secondary">
+                        <i class="bi bi-calendar-plus fs-2 d-block mb-2 text-body-tertiary" aria-hidden="true"></i>
+                        <p class="small mb-0">No upcoming slots scheduled yet. Add your first open slot using the form.</p>
+                    </div>
                 <?php else: ?>
                     <div class="table-responsive">
                         <table class="table align-middle mb-0">
@@ -142,7 +145,7 @@ $oldEnd = old('end_time', '10:00');
                             $totalPages = (int) $pagination['total_pages'];
                         ?>
                         <nav class="mt-3" aria-label="Upcoming slots pagination">
-                            <ul class="pagination pagination-sm justify-content-end mb-0">
+                            <ul class="pagination pagination-sm flex-wrap justify-content-center justify-content-sm-end mb-0">
                                 <li class="page-item <?= $currentPage <= 1 ? 'disabled' : '' ?>">
                                     <a class="page-link" href="<?= e(url('tutor/availability?page=' . max(1, $currentPage - 1))) ?>">Previous</a>
                                 </li>

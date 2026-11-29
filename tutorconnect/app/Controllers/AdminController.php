@@ -69,12 +69,10 @@ class AdminController extends Controller
     {
         $admin = $this->requireRole(['admin'], false);
 
-        $this->render('admin/section_placeholder', [
+        $this->render('admin/subjects', [
             'pageTitle' => 'Manage Subjects',
             'user' => $admin,
             'activeAdminNav' => 'subjects',
-            'sectionTitle' => 'Subject Catalog',
-            'sectionSubtitle' => 'Create, update, or deactivate tutoring subjects.',
         ]);
     }
 
@@ -280,20 +278,34 @@ class AdminController extends Controller
         );
     }
 
+    public function apiSubjects(): void
+    {
+        $this->requireRole(['admin'], true);
+
+        try {
+            $subjects = (new Subject())->all();
+            $this->json(true, 'Subjects loaded.', [
+                'items' => $subjects,
+                'total' => count($subjects),
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('AdminController::apiSubjects failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
     public function apiCreateSubject(): void
     {
-        $this->requireRole('admin', true);
+        $this->requireRole(['admin'], true);
         $body = $this->jsonBody();
         $this->requireCsrf(true, $body);
 
         $name = trim((string) ($body['name'] ?? ''));
-        $description = trim((string) ($body['description'] ?? ''));
 
         $validator = new Validator();
         $validator->required(['name' => $name], ['name' => 'Subject name'])
             ->minLength('name', $name, 2, 'Subject name')
-            ->maxLength('name', $name, 100, 'Subject name')
-            ->maxLength('description', $description, 255, 'Description');
+            ->maxLength('name', $name, 100, 'Subject name');
 
         if ($validator->fails()) {
             $this->json(false, $validator->firstError(), ['errors' => $validator->errors()], 422);
@@ -305,11 +317,17 @@ class AdminController extends Controller
                 $this->json(false, 'A subject with this name already exists.', null, 409);
             }
 
-            $id = $subjectModel->create($name, $description !== '' ? $description : null);
-            $this->json(true, 'Subject created successfully.', [
-                'subject' => $subjectModel->findById($id),
-                'subjects' => $subjectModel->all(),
+            $id = $subjectModel->create($name, true);
+            $created = $subjectModel->findById($id);
+            $this->json(true, 'Subject added successfully.', [
+                'subject' => $created,
             ], 201);
+        } catch (\PDOException $e) {
+            if ((string) ($e->errorInfo[0] ?? $e->getCode()) === '23000') {
+                $this->json(false, 'A subject with this name already exists.', null, 409);
+            }
+            log_error('AdminController::apiCreateSubject PDOException', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
         } catch (\Throwable $e) {
             log_error('AdminController::apiCreateSubject failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
@@ -318,24 +336,21 @@ class AdminController extends Controller
 
     public function apiUpdateSubject(string $id): void
     {
-        $this->requireRole('admin', true);
+        $this->requireRole(['admin'], true);
         $body = $this->jsonBody();
         $this->requireCsrf(true, $body);
 
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid subject ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid subject ID.', null, 422);
         }
 
         $subjectId = (int) $id;
         $name = trim((string) ($body['name'] ?? ''));
-        $description = trim((string) ($body['description'] ?? ''));
-        $isActive = !isset($body['is_active']) || (bool) $body['is_active'];
 
         $validator = new Validator();
         $validator->required(['name' => $name], ['name' => 'Subject name'])
             ->minLength('name', $name, 2, 'Subject name')
-            ->maxLength('name', $name, 100, 'Subject name')
-            ->maxLength('description', $description, 255, 'Description');
+            ->maxLength('name', $name, 100, 'Subject name');
 
         if ($validator->fails()) {
             $this->json(false, $validator->firstError(), null, 422);
@@ -343,31 +358,81 @@ class AdminController extends Controller
 
         try {
             $subjectModel = new Subject();
-            if (!$subjectModel->findById($subjectId)) {
+            $current = $subjectModel->findById($subjectId);
+            if (!$current) {
                 $this->json(false, 'Subject not found.', null, 404);
             }
 
             $existing = $subjectModel->findByName($name);
             if ($existing && (int) $existing['id'] !== $subjectId) {
-                $this->json(false, 'Another subject already uses that name.', null, 409);
+                $this->json(false, 'A subject with this name already exists.', null, 409);
             }
 
-            $subjectModel->update($subjectId, $name, $description !== '' ? $description : null, $isActive);
-            $this->json(true, 'Subject updated successfully.', ['subjects' => $subjectModel->all()], 200);
+            $isActive = array_key_exists('is_active', $body)
+                ? (bool) $body['is_active']
+                : (bool) $current['is_active'];
+
+            $subjectModel->update($subjectId, $name, $isActive);
+            $updated = $subjectModel->findById($subjectId);
+            $this->json(true, 'Subject updated successfully.', [
+                'subject' => $updated,
+            ], 200);
+        } catch (\PDOException $e) {
+            if ((string) ($e->errorInfo[0] ?? $e->getCode()) === '23000') {
+                $this->json(false, 'A subject with this name already exists.', null, 409);
+            }
+            log_error('AdminController::apiUpdateSubject PDOException', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
         } catch (\Throwable $e) {
             log_error('AdminController::apiUpdateSubject failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
         }
     }
 
-    public function apiDeleteSubject(string $id): void
+    public function apiToggleSubject(string $id): void
     {
-        $this->requireRole('admin', true);
+        $this->requireRole(['admin'], true);
         $body = $this->jsonBody();
         $this->requireCsrf(true, $body);
 
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid subject ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid subject ID.', null, 422);
+        }
+
+        $subjectId = (int) $id;
+
+        try {
+            $subjectModel = new Subject();
+            $current = $subjectModel->findById($subjectId);
+            if (!$current) {
+                $this->json(false, 'Subject not found.', null, 404);
+            }
+
+            $nextActive = array_key_exists('is_active', $body)
+                ? (bool) $body['is_active']
+                : !(bool) $current['is_active'];
+
+            $subjectModel->setActive($subjectId, $nextActive);
+            $updated = $subjectModel->findById($subjectId);
+            $msg = $nextActive ? 'Subject enabled.' : 'Subject disabled.';
+
+            $this->json(true, $msg, [
+                'subject' => $updated,
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('AdminController::apiToggleSubject failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    public function apiDeleteSubject(string $id): void
+    {
+        $this->requireRole(['admin'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid subject ID.', null, 422);
         }
 
         $subjectId = (int) $id;
@@ -378,12 +443,18 @@ class AdminController extends Controller
                 $this->json(false, 'Subject not found.', null, 404);
             }
 
-            if ($subjectModel->isUsedInBookings($subjectId)) {
-                $this->json(false, 'Cannot delete a subject that has existing bookings. Deactivate it instead.', null, 409);
+            if ($subjectModel->isUsedByTutors($subjectId)) {
+                $this->json(false, 'Subject is in use, disable it instead', null, 409);
             }
 
             $subjectModel->delete($subjectId);
-            $this->json(true, 'Subject deleted successfully.', ['subjects' => $subjectModel->all()], 200);
+            $this->json(true, 'Subject deleted successfully.', ['deleted_id' => $subjectId], 200);
+        } catch (\PDOException $e) {
+            if ((string) ($e->errorInfo[0] ?? $e->getCode()) === '23000') {
+                $this->json(false, 'Subject is in use, disable it instead', null, 409);
+            }
+            log_error('AdminController::apiDeleteSubject PDOException', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
         } catch (\Throwable $e) {
             log_error('AdminController::apiDeleteSubject failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);

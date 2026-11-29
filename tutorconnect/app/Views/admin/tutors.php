@@ -103,7 +103,7 @@ $renderTutorCard = static function (array $tutor, bool $isVerified): void {
 
         <div class="card shadow-sm border-0">
             <div class="card-header bg-transparent pt-3 pb-0">
-                <ul class="nav nav-tabs card-header-tabs" id="adminTutorsTabs" role="tablist">
+                <ul class="nav nav-tabs card-header-tabs tc-tabs-scroll" id="adminTutorsTabs" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active" id="pending-tutors-tab" data-bs-toggle="tab" data-bs-target="#pending-tutors-pane" type="button" role="tab" aria-controls="pending-tutors-pane" aria-selected="true">
                             Pending Verification
@@ -154,7 +154,7 @@ $renderTutorCard = static function (array $tutor, bool $isVerified): void {
 
 <!-- Reject Tutor Modal -->
 <div class="modal fade" id="rejectTutorModal" tabindex="-1" aria-labelledby="rejectTutorModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="rejectTutorModalLabel">Reject Tutor Application</h2>

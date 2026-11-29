@@ -16,7 +16,7 @@ $navItems = [
                 <span class="fw-bold small text-uppercase">Admin Panel</span>
             </div>
         </div>
-        <nav class="list-group list-group-flush" id="adminSidebarNav">
+        <nav class="list-group list-group-flush tc-admin-sidebar-nav" id="adminSidebarNav">
             <?php foreach ($navItems as $item): ?>
                 <?php $isActive = $activeAdminNav === $item['key']; ?>
                 <a
