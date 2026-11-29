@@ -1,76 +1,217 @@
 # TutorConnect
 
-A university final project built with **PHP 8 OOP (MVC)**, **MySQL (PDO)**, **Bootstrap 5 (CDN)**, **Chart.js (CDN)**, and **vanilla JavaScript (Fetch API)** — designed to run cleanly on **XAMPP** without Composer dependencies.
+**TutorConnect** is a conflict-proof 1-on-1 tutoring marketplace and scheduling web application built with **PHP 8 OOP (MVC)**, **MySQL/InnoDB (PDO)**, **Bootstrap 5**, **Chart.js**, and **vanilla JavaScript (Fetch API)**. It runs directly on **XAMPP** with zero Composer or Node build dependencies.
 
-## Features
+Students can discover verified tutors, book open time slots without double-booking races, join auto-generated Jitsi video rooms, and review completed lessons. Tutors manage their profile, availability slots, and booking requests; administrators verify tutors, moderate users, manage subjects, and monitor platform analytics.
 
-- **Students:** Search verified tutors by subject, maximum hourly rate, minimum rating, teaching mode (`online`, `in_person`, `both`), and keyword; view real-time 1-hour available slots computed from weekly tutor schedules minus active bookings; book slots conflict-free; cancel upcoming bookings; rate completed sessions.
-- **Tutors:** Manage bio, hourly rate, teaching mode, location, subjects taught, and optional profile photo upload; configure weekly recurring availability windows (add/pause/delete); accept, reject, or complete incoming booking requests.
-- **Admins:** Verify or revoke tutor verification, activate/deactivate user accounts, manage subjects (add/enable/disable/delete), and inspect live booking statistics with Chart.js charts.
-- **Conflict-Proof Booking:** Uses a database transaction (`beginTransaction()`), row-level locking (`SELECT ... FOR UPDATE` on tutor profile and overlapping bookings), and a MySQL unique constraint (`UNIQUE KEY uniq_tutor_slot_active (tutor_id, booking_date, start_time, active_lock)`).
+---
 
-## Project Structure
+## Core Features
+
+- **Public Tutor Discovery (`/tutors`, `/tutors/{id}`):**
+  - Live Fetch-powered search and filtering by keyword (name/bio), subject, minimum rating, maximum hourly price, teaching mode (`online`, `offline`, `both`), and sort order (`rating`, `price_asc`, `price_desc`, `newest`).
+  - Debounced search (300 ms), `AbortController` request cancellation, URL query-string sync (`history.replaceState`), loading skeletons, empty/error states, and Bootstrap pagination (10 per page).
+  - Public tutor profiles displaying bio, education, experience, subjects, reviews, and open future time slots grouped by date with a confirmation modal.
+- **Conflict-Proof Atomic Booking Engine:**
+  - Strict booking state machine (`pending -> confirmed | rejected | cancelled`; `confirmed -> completed | cancelled`) with `InvalidTransitionException` and `SlotUnavailableException`.
+  - Runs inside an InnoDB transaction with row-level locking (`SELECT ... FOR UPDATE`) plus a `UNIQUE` index on `bookings.active_slot_id` (set to `NULL` on cancel/reject/complete, reopening the slot on cancel/reject).
+  - Auto-generates unique Jitsi Meet links (`https://meet.jit.si/TutorConnect-<12-hex-chars>`) on confirmation for `online`/`both` tutors and exposes the link only while the booking is `confirmed`.
+- **Student Dashboard (`/student/dashboard`) & Reviews:**
+  - Stat cards (Upcoming, Pending, Completed, Total Spent), Bootstrap tabs (`Upcoming`, `Pending`, `Past`), live booking cancellation (enforcing the >12-hour notice rule) with confirmation modal and in-place updates.
+  - Star-rating review modal (`POST /api/reviews`) for completed bookings with 1-review-per-booking enforcement and weighted tutor rating recalculation.
+  - Paginated **Booking History** section with status filter dropdown and loading skeletons.
+- **Tutor Dashboard (`/tutor/dashboard`, `/tutor/profile`, `/tutor/availability`):**
+  - Unverified-account warning banner, stat cards (Pending Requests, Upcoming Sessions, Completed Sessions, Total Earnings), Accept/Reject pending requests, and Mark Completed (enabled only after session start time) with live meeting links.
+  - Availability slot manager with overlap prevention (30 min – 4 hr slots, UTC) and in-place Block/Unblock/Delete Fetch actions.
+  - Paginated **Booking History** section.
+- **Light / Dark Theme & Mobile-First UI:**
+  - Persistent light/dark theme toggle (saved in DB for authenticated users and `localStorage` for guests) with responsive layouts across 360px, 768px, and 1200px viewports and 44px mobile touch targets.
+
+---
+
+## Advanced Features Built
+
+1. **Structured JSON REST-Style API (`/api/*`):**
+   - Standardized `{ "success": bool, "message": string, "data": ... }` responses with explicit HTTP status codes (`200`, `201`, `401`, `403`, `404`, `409`, `419`, `422`, `500`), input clamping/whitelisting, and friendly error mapping.
+   - Key endpoints: `GET /api/tutors`, `GET /api/bookings/history`, `POST /api/bookings`, `POST /api/bookings/{id}/{confirm,reject,complete,cancel}`, `POST /api/reviews`, `GET /api/notifications`, `POST /api/notifications/read`, `POST /api/slots/{id}/{block,unblock,delete}`, `POST /api/profile/dark-mode`, and `/api/admin/*`.
+2. **CSRF Protection & Login Attempt Rate Limiting:**
+   - Automatic router-level + controller-level CSRF verification (`_csrf` form field or `X-CSRF-Token` header) using `hash_equals()`.
+   - `LoginThrottle` tracks failed logins per `email + IP` in `login_attempts` and temporarily locks out after 5 failed attempts within 15 minutes with a countdown message.
+3. **Hardened Avatar File Upload (`FileUploader`):**
+   - Validates upload error codes, 2 MB max file size, genuine MIME type via `finfo` (`image/jpeg`, `image/png`, `image/webp`), and real image geometry via `getimagesize()`.
+   - Generates random 32-char hex filenames, deletes replaced avatars safely via `basename()`, and blocks PHP execution in `public/uploads/` and `public/uploads/avatars/`.
+4. **Admin Area (`/admin`, `/admin/tutors`, `/admin/users`, `/admin/subjects`):**
+   - Admin-only sidebar navigation with live platform stat cards (Total Students, Total Tutors, Pending Verifications, Active Bookings, Completed Bookings, Total Revenue from completed bookings) fetched via `GET /api/admin/stats` with `placeholder-glow` loading states.
+   - **Tutor Verification (`/admin/tutors`):** Pending & Verified tabs with Approve, Reject (with custom notification message), and Unverify flows.
+   - **User Management (`/admin/users`):** Search by name/email, Role & Status filters, 10/page pagination, and Suspend/Reactivate (server-side guard prevents suspending self or other admins; suspended users are logged out on their next request).
+   - **Subject Catalog (`/admin/subjects`):** Add, rename, enable/disable, and delete subjects (blocks deleting subjects referenced in `tutor_subjects` with `"Subject is in use, disable it instead"`).
+5. **Interactive Chart.js Analytics (`/admin`):**
+   - Responsive 14-day **Bookings per Day** line chart (including zero-booking days) and **Bookings by Status** doughnut chart via Chart.js 4 CDN.
+   - Live dark-mode reactivity via `MutationObserver` on `<html data-bs-theme>` for readable axis/legend/grid colors in both themes.
+6. **In-App Notifications (`Notification` + `Notifier` + `notifications.js`):**
+   - Navbar bell with unread count badge and dropdown fetching `GET /api/notifications` (latest 10 + `unread_count`) every 20 seconds, automatically pausing when `document.hidden` is true and resuming on `visibilitychange`.
+   - Emits notifications on booking requested, confirmed, rejected, cancelled (to the other party), completed, and tutor verification decisions; supports marking individual items or all notifications read via `POST /api/notifications/read`.
+
+---
+
+## Tech Stack
+
+- **Backend:** PHP 8+ (OOP MVC, custom PSR-4-style autoloader, zero external PHP packages)
+- **Database:** MySQL 8+ / MariaDB 10.4+ (InnoDB, `utf8mb4`, PDO with native prepared statements)
+- **Frontend:** HTML5, Bootstrap 5.3.3 (CDN), Bootstrap Icons 1.11.3 (CDN), Chart.js 4.4.3 (CDN), Vanilla JavaScript (ES6+, Fetch API)
+- **Video Rooms:** Jitsi Meet links (`https://meet.jit.si/TutorConnect-...`)
+- **Local Server:** XAMPP (Apache + MySQL + PHP)
+
+---
+
+## Folder Structure
 
 ```text
 tutorconnect/
-  public/
-    index.php            # Front controller & route definitions
-    .htaccess            # Apache mod_rewrite rules
-    assets/css/style.css
-    assets/js/app.js     # Fetch API wrapper (with loading spinner) & validation
-    uploads/             # Tutor profile photos
-  app/
-    Core/                # Router, Controller, Database, Session, Csrf, Validator, Helpers
-    Controllers/         # Home, Auth, Tutor, Booking, TutorDashboard, Admin
-    Models/              # User, TutorProfile, Subject, Availability, Booking, Review
-    Services/            # BookingService (slot generation & atomic booking)
-    Views/               # Bootstrap 5 mobile-first views & layouts
-  config/
-    config.php
-    database.example.php
-    database.php         # Local credentials (gitignored)
-  database/
-    schema.sql
-    seed.sql
-  tests/
-    run_tests.php
-  AI_LOG.md
-  README.md
+├── .htaccess                     # Root rewrite into public/
+├── README.md
+├── AI_LOG.md
+├── app/
+│   ├── routes.php                # All web & /api route definitions
+│   ├── Core/                     # Router, Controller, Model, Database, Session, Csrf, Validator, helpers
+│   ├── Controllers/
+│   │   ├── Api/                  # BookingApiController, NotificationApiController, ReviewApiController, SlotController, TutorApiController
+│   │   ├── AdminController.php
+│   │   ├── AuthController.php
+│   │   ├── BookingController.php
+│   │   ├── HomeController.php
+│   │   ├── ProfileController.php
+│   │   ├── StudentDashboardController.php
+│   │   ├── TutorController.php
+│   │   └── TutorDashboardController.php
+│   ├── Exceptions/               # InvalidTransitionException, SlotUnavailableException
+│   ├── Models/                   # User, TutorProfile, Subject, Availability, Slot, Booking, Review, Notification
+│   ├── Services/                 # BookingService, FileUploader, LoginThrottle, Notifier
+│   └── Views/
+│       ├── admin/                # _sidebar, dashboard, tutors, users, subjects
+│       ├── auth/                 # login, signup
+│       ├── bookings/             # student
+│       ├── errors/               # 403, 404, 500
+│       ├── home/                 # index
+│       ├── layouts/              # main
+│       ├── partials/             # booking_history
+│       ├── profile/              # index
+│       ├── student/              # dashboard
+│       ├── tutor/                # dashboard, profile, availability
+│       └── tutors/               # index, show
+├── config/
+│   ├── config.php                # App constants & defaults
+│   ├── database.example.php      # Template DB config
+│   └── database.php              # Local DB credentials (gitignored)
+├── database/
+│   ├── schema.sql                # MySQL schema (9 InnoDB tables & constraints)
+│   ├── seed.sql                  # Demo users, subjects, profiles, slots, reviews
+│   └── make_hash.php             # Helper to generate bcrypt password hashes
+├── docs/
+│   └── schema.dbml               # Database ER schema in DBML
+├── public/
+│   ├── index.php                 # Front controller, security headers, error handling
+│   ├── .htaccess                 # Apache mod_rewrite front-controller routing
+│   ├── assets/
+│   │   ├── css/style.css         # Custom responsive & dark-mode styles
+│   │   └── js/                   # app, theme-init, auth, profile, tutors, booking, tutor, student-dashboard, tutor-dashboard, history, notifications, admin-dashboard, admin-tutors, admin-users, admin-subjects
+│   └── uploads/
+│       ├── .htaccess             # Blocks PHP/script execution in uploads
+│       └── avatars/              # Uploaded profile photos + nested .htaccess
+├── storage/
+│   └── logs/app.log              # Application error log
+└── tests/
+    ├── run_tests.php             # Automated unit & security test suite (CLI)
+    └── concurrency_test.php      # 20-student simultaneous booking stress test (CLI)
 ```
 
-## Setup on XAMPP
+---
 
-1. **Copy or clone** the project inside `C:\xampp\htdocs\Tutor-Booking-System` (or point an Apache VirtualHost to `tutorconnect/public`).
-2. **Start Apache and MySQL** in the XAMPP Control Panel.
-3. **Create and seed the database** (using phpMyAdmin or MySQL CLI):
+## Setup on XAMPP (Copy-Paste Steps)
+
+1. **Place the project inside XAMPP's `htdocs` directory:**
    ```powershell
-   C:\xampp\mysql\bin\mysql.exe -u root < tutorconnect/database/schema.sql
-   C:\xampp\mysql\bin\mysql.exe -u root < tutorconnect/database/seed.sql
+   git clone <your-repo-url> C:\xampp\htdocs\Tutor-Booking-System
    ```
-4. **Configure database credentials:** Copy `tutorconnect/config/database.example.php` to `tutorconnect/config/database.php` and verify host/user/password (default XAMPP is `root` with empty password).
-5. **Open the app in your browser:**
-   - `http://localhost/Tutor-Booking-System/tutorconnect/public/`
-   - Or run PHP's built-in server from the project root:
+   *(Or copy the existing `Tutor-Booking-System` folder into `C:\xampp\htdocs\Tutor-Booking-System`.)*
+
+2. **Start Apache and MySQL** in the **XAMPP Control Panel**.
+
+3. **Create the local database configuration file:**
+   ```powershell
+   Copy-Item C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\config\database.example.php C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\config\database.php
+   ```
+   Default XAMPP settings (`host: 127.0.0.1`, `dbname: tutorconnect`, `user: root`, `pass: ''`) work out of the box. Edit `config/database.php` if your MySQL password differs.
+
+4. **Import the database schema and seed data:**
+   ```powershell
+   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\schema.sql"
+   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\seed.sql"
+   ```
+   *(Alternatively, import `database/schema.sql` then `database/seed.sql` in phpMyAdmin at `http://localhost/phpmyadmin`.)*
+
+5. **Open TutorConnect in your browser:**
+   - Via XAMPP Apache: `http://localhost/Tutor-Booking-System/tutorconnect/public/`
+   - Or via PHP's built-in server (from the repository root):
      ```powershell
      C:\xampp\php\php.exe -S localhost:8000 -t tutorconnect/public tutorconnect/public/index.php
      ```
      Then open `http://localhost:8000/`.
 
+---
+
 ## Demo Accounts (Seeded)
 
-All seeded demo accounts use password: `Password123!`
+All accounts in `database/seed.sql` share the demo password: **`Password123`**
 
-| Role    | Email                         | Notes                                |
-|---------|-------------------------------|--------------------------------------|
-| Admin   | `admin@tutorconnect.local`    | Full admin dashboard & verification  |
-| Tutor   | `maya@tutorconnect.local`     | Verified tutor (Math & Physics)      |
-| Tutor   | `alex@tutorconnect.local`     | Verified tutor (CS & Math)           |
-| Tutor   | `jordan@tutorconnect.local`   | Unverified tutor (for admin testing) |
-| Student | `sara@tutorconnect.local`     | Student with past & upcoming bookings|
-| Student | `liam@tutorconnect.local`     | Student account                      |
+| Role    | Name            | Email                      | Notes                                             |
+|---------|-----------------|----------------------------|---------------------------------------------------|
+| Admin   | Admin User      | `admin@tutorconnect.local` | Full `/admin` dashboard, charts, users & subjects |
+| Tutor   | Dr. Maya Rahman | `maya@tutorconnect.local`  | Verified tutor (Math, Physics, Statistics — Both) |
+| Tutor   | Alex Carter     | `alex@tutorconnect.local`  | Verified tutor (CS, Math — Online)                |
+| Tutor   | Priya Nair      | `priya@tutorconnect.local` | Verified tutor (Physics, Chemistry — Offline)     |
+| Tutor   | Jordan Lee      | `jordan@tutorconnect.local`| Verified tutor (English, Economics — Both)        |
+| Tutor   | Elena Brooks    | `elena@tutorconnect.local` | Verified tutor (Biology, Statistics — Online)     |
+| Student | Sara Ahmed      | `sara@tutorconnect.local`  | Student with seeded completed bookings & reviews  |
+| Student | Liam OConnor    | `liam@tutorconnect.local`  | Student account                                   |
+| Student | Noah Patel      | `noah@tutorconnect.local`  | Student account                                   |
 
-## Running Automated Tests
+---
+
+## Running Tests & Concurrency Stress Test
+
+### 1. Unit & Security Test Suite
+Run all automated PHP unit and security tests from the repository root:
 
 ```powershell
 C:\xampp\php\php.exe tutorconnect/tests/run_tests.php
 ```
+
+### 2. Concurrent Double-Booking Test (20 Simultaneous Students)
+`tests/concurrency_test.php` creates one fresh open slot and 20 active test students, authenticates each via cURL to obtain a real session cookie + CSRF token, fires **20 simultaneous `POST /api/bookings` requests** using `curl_multi`, and inspects the final database state.
+
+Make sure **XAMPP Apache and MySQL** are running (Apache handles parallel worker threads for true MySQL `FOR UPDATE` lock contention), then run from `tutorconnect/`:
+
+```powershell
+cd C:\xampp\htdocs\Tutor-Booking-System\tutorconnect
+C:\xampp\php\php.exe tests/concurrency_test.php --base-url=http://localhost/Tutor-Booking-System/tutorconnect/public
+```
+
+Optional flags:
+- `--students=20` — adjust concurrency level (2–50, default `20`).
+- `--cleanup` — delete the test booking and slot after printing the final DB state.
+- `--help` — show CLI usage.
+
+**Expected output:** `Succeeded (HTTP 201): 1`, `Conflict (HTTP 409): 19`, `Other responses: 0`, final slot status `booked` with `1` booking row, and `VERDICT: PASS` (exit code `0`).
+
+---
+
+## Security
+
+- **SQL Injection Prevention:** 100% PDO prepared statements with parameter placeholders (`?`) and native prepared statements (`PDO::ATTR_EMULATE_PREPARES => false`); all sort, role, mode, and status filters are strictly whitelisted.
+- **XSS Prevention & Strict CSP:** All server-rendered HTML escapes untrusted output with `e()` (`htmlspecialchars(..., ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`), client-side rendering uses DOM APIs (`createElement`/`textContent`), and `public/index.php` emits a strict `Content-Security-Policy` (`script-src 'self' https://cdn.jsdelivr.net`, no inline `<script>` or `on*=` attributes).
+- **CSRF Protection:** Constant-time token verification (`hash_equals`) enforced globally in `Router` on all state-changing HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`) and explicitly in controllers.
+- **Authentication, Sessions & Access Control:** Passwords hashed with `password_hash(..., PASSWORD_DEFAULT)` (bcrypt), session IDs regenerated on login/password change, cookies configured with `HttpOnly`, `SameSite=Lax`, proxy-aware `Secure`, `use_strict_mode=1`, `use_only_cookies=1`, and 30-minute idle timeout. `Session::enforceActiveUser()` immediately logs out suspended accounts on their next request; server-side role & ownership checks guard every route (`401`/`403`).
+- **HTTP Security Headers:** `public/index.php` removes `X-Powered-By` and sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy`.
+- **Upload Hardening:** `FileUploader` enforces a 2 MB limit, `finfo` real MIME verification, `getimagesize()` image geometry validation, and random filenames; `public/uploads/.htaccess`, `public/uploads/avatars/.htaccess`, and the built-in server guard block PHP/script execution in uploaded directories.
+- **Safe Error Handling:** `display_errors=0` in `public/index.php`; exceptions and stack traces are written to `storage/logs/app.log` while users receive friendly HTTP/JSON error messages.
