@@ -8,7 +8,13 @@ declare(strict_types=1);
 // Allow PHP's built-in server to serve existing static files directly (never execute PHP in uploads/).
 if (PHP_SAPI === 'cli-server') {
     $requestedPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-    if (str_starts_with($requestedPath, '/uploads/') && preg_match('/\.ph(p[0-9]?|tml|ar)$/i', $requestedPath)) {
+    if (
+        str_starts_with($requestedPath, '/uploads/')
+        && (
+            preg_match('/\.ph(p[0-9]?|tml|ar)(\.|$)/i', $requestedPath)
+            || preg_match('#/\.#', $requestedPath)
+        )
+    ) {
         http_response_code(403);
         exit('Forbidden');
     }
@@ -18,10 +24,30 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
-// Never expose raw PHP errors or stack traces in browser responses.
+// Never expose raw PHP errors, stack traces, or PHP version headers in browser responses.
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 error_reporting(E_ALL);
+
+if (!headers_sent()) {
+    header_remove('X-Powered-By');
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header(
+        "Content-Security-Policy: default-src 'self'; "
+        . "script-src 'self' https://cdn.jsdelivr.net; "
+        . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        . "font-src 'self' https://cdn.jsdelivr.net data:; "
+        . "img-src 'self' data: blob:; "
+        . "connect-src 'self'; "
+        . "frame-ancestors 'none'; "
+        . "base-uri 'self'; "
+        . "form-action 'self'; "
+        . "object-src 'none'"
+    );
+}
 
 use App\Core\Router;
 use App\Core\Session;

@@ -15,7 +15,7 @@ $activeAdminNav = $activeAdminNav ?? 'users';
 
         <div class="card shadow-sm border-0">
             <div class="card-header bg-transparent py-3">
-                <form id="adminUsersFilterForm" class="row g-2 align-items-center" onsubmit="return false;">
+                <form id="adminUsersFilterForm" class="row g-2 align-items-center">
                     <div class="col-12 col-md-5">
                         <label for="adminUsersSearch" class="visually-hidden">Search by name or email</label>
                         <div class="input-group input-group-sm">

@@ -80,6 +80,12 @@ class FileUploader
             return ['ok' => false, 'ext' => null, 'message' => 'Only JPG, PNG, and WEBP image files are allowed.'];
         }
 
+        // Verify the file is a genuinely decodable image (blocks polyglot/corrupt payloads).
+        $imageInfo = @getimagesize($file['tmp_name']);
+        if ($imageInfo === false || empty($imageInfo[0]) || empty($imageInfo[1])) {
+            return ['ok' => false, 'ext' => null, 'message' => 'Uploaded file is not a valid image.'];
+        }
+
         return ['ok' => true, 'ext' => self::ALLOWED_MIME_MAP[$mime], 'message' => 'OK'];
     }
 

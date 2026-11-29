@@ -6,7 +6,7 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
-use App\Core\Database;
+use App\Models\Subject;
 
 class HomeController extends Controller
 {
@@ -14,9 +14,7 @@ class HomeController extends Controller
     {
         $subjects = [];
         try {
-            $pdo = Database::getConnection();
-            $stmt = $pdo->query('SELECT id, name FROM subjects WHERE is_active = 1 ORDER BY name ASC');
-            $subjects = $stmt->fetchAll();
+            $subjects = (new Subject())->allActive();
         } catch (\Throwable $e) {
             // Keep landing page usable even before DB is initialized.
             log_error('HomeController::index subject fetch skipped', $e);

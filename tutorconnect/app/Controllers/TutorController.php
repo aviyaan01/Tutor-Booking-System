@@ -92,8 +92,8 @@ class TutorController extends Controller
 
     public function apiSlots(string $id): void
     {
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid tutor ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid tutor ID.', null, 422);
         }
 
         $date = trim((string) ($_GET['date'] ?? ''));
@@ -108,13 +108,29 @@ class TutorController extends Controller
         try {
             $tutorId = (int) $id;
             $tutor = (new TutorProfile())->findByUserId($tutorId);
-            if (!$tutor || (int) $tutor['is_active'] !== 1 || (int) $tutor['is_verified'] !== 1) {
+            if (!$tutor || ($tutor['status'] ?? '') !== 'active' || (int) ($tutor['verified'] ?? 0) !== 1) {
                 $this->json(false, 'Tutor not found.', null, 404);
             }
 
-            $slotMinutes = (int) app_config('slot_minutes', 60);
-            $service = new BookingService(null, $slotMinutes);
-            $slots = $service->getAvailableSlots($tutorId, $date);
+            $allOpen = (new Slot())->getOpenSlotsForTutor($tutorId);
+            $slots = [];
+            foreach ($allOpen as $slot) {
+                $startTs = strtotime((string) $slot['start_time']);
+                $endTs = strtotime((string) $slot['end_time']);
+                if ($startTs === false || $endTs === false) {
+                    continue;
+                }
+                if (date('Y-m-d', $startTs) !== $date) {
+                    continue;
+                }
+                $slots[] = [
+                    'id' => (int) $slot['id'],
+                    'start_time' => date('H:i', $startTs),
+                    'end_time' => date('H:i', $endTs),
+                    'label' => date('H:i', $startTs) . ' - ' . date('H:i', $endTs) . ' UTC',
+                    'available' => true,
+                ];
+            }
 
             $this->json(true, 'Availability slots loaded.', [
                 'date' => $date,

@@ -20,13 +20,18 @@ class Session
 
         if (PHP_SAPI !== 'cli') {
             if (!headers_sent()) {
+                $isHttps = self::isHttpsRequest();
                 ini_set('session.use_strict_mode', '1');
                 ini_set('session.use_only_cookies', '1');
+                ini_set('session.use_trans_sid', '0');
+                ini_set('session.cookie_httponly', '1');
+                ini_set('session.cookie_samesite', 'Lax');
+                ini_set('session.cookie_secure', $isHttps ? '1' : '0');
 
-                $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
                 session_set_cookie_params([
                     'lifetime' => 0,
                     'path' => '/',
+                    'domain' => '',
                     'secure' => $isHttps,
                     'httponly' => true,
                     'samesite' => 'Lax',
@@ -39,6 +44,17 @@ class Session
             $_SESSION = [];
             self::enforceIdleTimeout();
         }
+    }
+
+    public static function isHttpsRequest(): bool
+    {
+        if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+            return true;
+        }
+        if ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
+            return true;
+        }
+        return strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     }
 
     /**
@@ -167,11 +183,14 @@ class Session
                 setcookie(
                     session_name(),
                     '',
-                    time() - 42000,
-                    $params['path'],
-                    $params['domain'],
-                    $params['secure'],
-                    $params['httponly']
+                    [
+                        'expires' => time() - 42000,
+                        'path' => $params['path'] ?: '/',
+                        'domain' => $params['domain'] ?: '',
+                        'secure' => (bool) ($params['secure'] ?? false),
+                        'httponly' => (bool) ($params['httponly'] ?? true),
+                        'samesite' => $params['samesite'] ?: 'Lax',
+                    ]
                 );
             }
             session_destroy();

@@ -1429,6 +1429,74 @@ assertTrue(
 
 assertTrue($subModel->delete($subId2) === true && $subModel->findById($subId2) === null, 'Subject::delete() removes unused subject');
 
+// 31. Security hardening checks: headers, CSP, cookies, uploads protection, prepared statements, and no inline JS
+$indexSrc = file_get_contents(__DIR__ . '/../public/index.php') ?: '';
+assertTrue(
+    str_contains($indexSrc, "header('X-Frame-Options: DENY')")
+    && str_contains($indexSrc, "header('X-Content-Type-Options: nosniff')")
+    && str_contains($indexSrc, "header('Referrer-Policy:")
+    && str_contains($indexSrc, 'Content-Security-Policy:')
+    && str_contains($indexSrc, "script-src 'self' https://cdn.jsdelivr.net;")
+    && str_contains($indexSrc, "header_remove('X-Powered-By')"),
+    'public/index.php sets X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy, and strict CDN-compatible CSP'
+);
+
+$uploadsHtaccess = file_get_contents(__DIR__ . '/../public/uploads/.htaccess') ?: '';
+$avatarsHtaccess = file_get_contents(__DIR__ . '/../public/uploads/avatars/.htaccess') ?: '';
+assertTrue(
+    str_contains($uploadsHtaccess, 'php_flag engine off')
+    && str_contains($uploadsHtaccess, 'RemoveHandler .php')
+    && str_contains($uploadsHtaccess, 'Require all denied')
+    && str_contains($avatarsHtaccess, 'php_flag engine off')
+    && str_contains($avatarsHtaccess, 'RemoveHandler .php'),
+    'public/uploads and public/uploads/avatars .htaccess disable PHP execution across mod_php, php-fpm, and CGI'
+);
+
+// FileUploader rejects polyglot/corrupt fake PNG header
+$fakePng = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tc_polyglot_' . bin2hex(random_bytes(4)) . '.png';
+file_put_contents($fakePng, "\x89PNG\r\n\x1a\n<?php echo 'pwn'; ?>");
+$polyResult = (new FileUploader(sys_get_temp_dir()))->validateImageFile([
+    'error' => UPLOAD_ERR_OK,
+    'tmp_name' => $fakePng,
+    'size' => filesize($fakePng),
+]);
+@unlink($fakePng);
+assertTrue($polyResult['ok'] === false, 'FileUploader rejects corrupt/polyglot file with PNG magic bytes + PHP payload');
+
+// Verify Session::isHttpsRequest() detects HTTPS and reverse proxy header
+$prevHttps = $_SERVER['HTTPS'] ?? null;
+$prevProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
+$_SERVER['HTTPS'] = 'off';
+$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+$proxyHttps = Session::isHttpsRequest();
+$_SERVER['HTTPS'] = $prevHttps;
+$_SERVER['HTTP_X_FORWARDED_PROTO'] = $prevProto;
+assertTrue($proxyHttps === true, 'Session::isHttpsRequest() detects HTTPS behind reverse proxy');
+
+// Verify zero raw ->query() calls across app/
+$rawQueryHits = 0;
+$appIter = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../app'));
+foreach ($appIter as $appFile) {
+    if ($appFile->getExtension() !== 'php') continue;
+    $src = file_get_contents($appFile->getPathname()) ?: '';
+    if (preg_match('/->(query|exec)\(/', $src)) {
+        $rawQueryHits++;
+    }
+}
+assertTrue($rawQueryHits === 0, 'Zero raw PDO ->query() or ->exec() calls remain in app/ (100% prepared statements)');
+
+// Verify zero inline <script> blocks or inline on*= event attributes across app/Views/
+$inlineJsHits = 0;
+$viewIter = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../app/Views'));
+foreach ($viewIter as $viewFile) {
+    if ($viewFile->getExtension() !== 'php') continue;
+    $src = file_get_contents($viewFile->getPathname()) ?: '';
+    if (preg_match('/<script\s*>|\son(click|submit|change|input|load)=/i', $src)) {
+        $inlineJsHits++;
+    }
+}
+assertTrue($inlineJsHits === 0, 'Zero inline <script> blocks or inline event handlers remain in app/Views/ (strict CSP compliant)');
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

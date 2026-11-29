@@ -68,8 +68,9 @@ class Review
         $R = (float) $tutorData['avg_rating'];
 
         // Step 3: platform overall average (C)
-        $stmt = $this->db->query('SELECT COALESCE(AVG(rating), 0) FROM reviews');
-        $C = (float) $stmt->fetchColumn();
+        $avgStmt = $this->db->prepare('SELECT COALESCE(AVG(rating), 0) FROM reviews');
+        $avgStmt->execute();
+        $C = (float) $avgStmt->fetchColumn();
 
         // Step 4: weighted rating
         $m = 5;

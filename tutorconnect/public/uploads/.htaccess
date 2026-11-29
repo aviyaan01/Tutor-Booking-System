@@ -1,13 +1,23 @@
-Options -Indexes
+Options -Indexes -ExecCGI
 
-# Prevent PHP or script execution inside uploaded files directory
-<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phar|pl|py|jsp|asp|sh|cgi)$">
+# Prevent PHP or script execution inside uploaded files directory (mod_php, php-fpm, CGI)
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .pl .py .cgi
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phar|pl|py|jsp|asp|aspx|sh|cgi|htaccess)(\.|$)">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
     <IfModule !mod_authz_core.c>
         Order allow,deny
         Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "\.(jpg|jpeg|png|webp)$">
+    SetHandler default-handler
+    <IfModule mod_headers.c>
+        Header set X-Content-Type-Options "nosniff"
     </IfModule>
 </FilesMatch>
 

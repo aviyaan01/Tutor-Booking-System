@@ -12,10 +12,11 @@ class SlotController extends Controller
 {
     public function delete(string $id): void
     {
+        $this->requireCsrf(true, $this->jsonBody());
         $tutor = $this->requireRole(['tutor'], true);
 
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid slot ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid slot ID.', null, 422);
         }
 
         try {
@@ -39,10 +40,11 @@ class SlotController extends Controller
 
     private function toggleBlock(string $id, bool $block): void
     {
+        $this->requireCsrf(true, $this->jsonBody());
         $tutor = $this->requireRole(['tutor'], true);
 
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid slot ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid slot ID.', null, 422);
         }
 
         try {

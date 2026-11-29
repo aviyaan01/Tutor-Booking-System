@@ -16,16 +16,7 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
     <meta name="base-url" content="<?= e(rtrim(url(), '/')) ?>">
     <title><?= e($title) ?></title>
     <?php if (!$currentUser): ?>
-    <script>
-        (function () {
-            try {
-                var saved = localStorage.getItem('tc_theme');
-                if (saved === 'dark' || saved === 'light') {
-                    document.documentElement.setAttribute('data-bs-theme', saved);
-                }
-            } catch (_) {}
-        })();
-    </script>
+    <script src="<?= e(asset('js/theme-init.js')) ?>"></script>
     <?php endif; ?>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">

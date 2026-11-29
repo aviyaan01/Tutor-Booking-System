@@ -440,6 +440,14 @@
         });
     }
 
+    const filterForm = document.getElementById('adminUsersFilterForm');
+    if (filterForm) {
+        filterForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            loadUsers(1);
+        });
+    }
+
     if (searchInput) {
         searchInput.addEventListener('input', () => {
             if (searchTimer) clearTimeout(searchTimer);

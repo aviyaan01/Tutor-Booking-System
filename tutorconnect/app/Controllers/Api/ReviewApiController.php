@@ -59,8 +59,8 @@ class ReviewApiController extends Controller
             }
 
             $tutorId = (int) $booking['tutor_id'];
-            $reviewId = $this->reviewModel->create($bookingId, $studentId, $tutorId, $rating, $comment);
-            $this->reviewModel->recalculateTutorRating($tutorId);
+            $reviewId = $reviewModel->create($bookingId, (int) $student['id'], $tutorId, $rating, $commentToSave);
+            $reviewModel->recalculateTutorRating($tutorId);
 
             $this->json(true, 'Thank you for your review!', [
                 'review' => [

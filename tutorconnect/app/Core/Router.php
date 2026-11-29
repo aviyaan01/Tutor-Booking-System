@@ -98,8 +98,8 @@ class Router
             $path = '/';
         }
 
-        // Automatic CSRF validation for every POST request (form field _csrf or header X-CSRF-Token).
-        if ($method === 'POST') {
+        // Automatic CSRF validation for every state-changing request (form field _csrf or header X-CSRF-Token).
+        if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
             $submittedToken = Csrf::extractFromRequest();
             if (!Csrf::verify($submittedToken)) {
                 $this->handleCsrfFailure($path);

@@ -124,12 +124,12 @@ class BookingController extends Controller
 
     public function apiReview(string $id): void
     {
-        $student = $this->requireRole('student', true);
+        $student = $this->requireRole(['student'], true);
         $body = $this->jsonBody();
         $this->requireCsrf(true, $body);
 
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid booking ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid booking ID.', null, 422);
         }
 
         $validator = new Validator();
@@ -144,12 +144,15 @@ class BookingController extends Controller
         try {
             $bookingId = (int) $id;
             $booking = (new Booking())->findById($bookingId);
-            if (!$booking || (int) $booking['student_id'] !== (int) $student['id']) {
+            if (!$booking) {
                 $this->json(false, 'Booking not found.', null, 404);
+            }
+            if ((int) $booking['student_id'] !== (int) $student['id']) {
+                $this->json(false, 'You are not authorized to review this booking.', null, 403);
             }
 
             if ($booking['status'] !== 'completed') {
-                $this->json(false, 'You can only review completed sessions.', null, 422);
+                $this->json(false, 'You can only review completed sessions.', null, 409);
             }
 
             $reviewModel = new Review();
@@ -157,15 +160,24 @@ class BookingController extends Controller
                 $this->json(false, 'You have already reviewed this session.', null, 409);
             }
 
+            $tutorId = (int) $booking['tutor_id'];
+            $comment = isset($body['comment']) ? trim((string) $body['comment']) : '';
             $reviewId = $reviewModel->create(
                 $bookingId,
                 (int) $student['id'],
-                (int) $booking['tutor_id'],
+                $tutorId,
                 (int) $body['rating'],
-                isset($body['comment']) ? trim((string) $body['comment']) : null
+                $comment !== '' ? $comment : null
             );
+            $reviewModel->recalculateTutorRating($tutorId);
 
             $this->json(true, 'Review submitted. Thank you!', ['review_id' => $reviewId], 201);
+        } catch (\PDOException $e) {
+            if ((string) ($e->errorInfo[0] ?? $e->getCode()) === '23000') {
+                $this->json(false, 'You have already reviewed this session.', null, 409);
+            }
+            log_error('BookingController::apiReview PDOException', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
         } catch (\Throwable $e) {
             log_error('BookingController::apiReview failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
