@@ -1215,6 +1215,182 @@ assertTrue(
     'BookingService::cancel() by tutor sends notification to student'
 );
 
+// 27. Admin dashboard statistics via prepared statements (Booking::getAdminStats)
+$admPdo = new PDO('sqlite::memory:');
+$admPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$admPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$admPdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, role TEXT, status TEXT)');
+$admPdo->exec('CREATE TABLE tutor_profiles (user_id INTEGER PRIMARY KEY, verified INTEGER)');
+$admPdo->exec('CREATE TABLE bookings (id INTEGER PRIMARY KEY, student_id INTEGER, tutor_id INTEGER, status TEXT, price REAL, created_at TEXT)');
+
+$admPdo->exec("INSERT INTO users VALUES
+  (1, 'Admin', 'admin', 'active'),
+  (2, 'Stu 1', 'student', 'active'),
+  (3, 'Stu 2', 'student', 'active'),
+  (4, 'Stu 3', 'student', 'suspended'),
+  (5, 'Tut Verified', 'tutor', 'active'),
+  (6, 'Tut Pending 1', 'tutor', 'active'),
+  (7, 'Tut Pending 2', 'tutor', 'active')");
+$admPdo->exec("INSERT INTO tutor_profiles VALUES (5, 1), (6, 0), (7, 0)");
+$admPdo->exec("INSERT INTO bookings VALUES
+  (1, 2, 5, 'pending', 400.00, '2026-11-29 10:00:00'),
+  (2, 3, 5, 'confirmed', 600.00, '2026-11-29 15:00:00'),
+  (3, 2, 5, 'completed', 550.50, '2026-11-25 09:00:00'),
+  (4, 3, 5, 'completed', 449.50, '2026-11-16 00:00:00'),
+  (5, 2, 5, 'rejected', 300.00, '2026-11-15 23:59:59'),
+  (6, 3, 5, 'cancelled', 350.00, '2026-11-20 12:00:00')");
+
+$admStats = (new Booking($admPdo))->getAdminStats('2026-11-29');
+assertTrue(
+    $admStats['total_students'] === 3
+    && $admStats['total_tutors'] === 3
+    && $admStats['pending_verifications'] === 2
+    && $admStats['verified_tutors'] === 1
+    && $admStats['active_bookings'] === 2
+    && $admStats['completed_bookings'] === 2
+    && abs((float) $admStats['total_revenue'] - 1000.00) < 0.001,
+    'Booking::getAdminStats() returns exact counts and revenue strictly from completed bookings'
+);
+
+$perDay = $admStats['bookings_per_day'];
+$dayByDate = [];
+foreach ($perDay as $entry) {
+    $dayByDate[$entry['date']] = $entry['count'];
+}
+assertTrue(
+    count($perDay) === 14
+    && $perDay[0]['date'] === '2026-11-16'
+    && $perDay[13]['date'] === '2026-11-29'
+    && ($dayByDate['2026-11-29'] ?? -1) === 2
+    && ($dayByDate['2026-11-25'] ?? -1) === 1
+    && ($dayByDate['2026-11-16'] ?? -1) === 1
+    && ($dayByDate['2026-11-28'] ?? -1) === 0
+    && !array_key_exists('2026-11-15', $dayByDate),
+    'Booking::getAdminStats() returns 14-day bookings_per_day series including zero days and excluding older bookings'
+);
+
+$byStatus = [];
+foreach ($admStats['bookings_by_status'] as $stRow) {
+    $byStatus[$stRow['status']] = $stRow['count'];
+}
+assertTrue(
+    count($byStatus) === 5
+    && ($byStatus['pending'] ?? -1) === 1
+    && ($byStatus['confirmed'] ?? -1) === 1
+    && ($byStatus['completed'] ?? -1) === 2
+    && ($byStatus['rejected'] ?? -1) === 1
+    && ($byStatus['cancelled'] ?? -1) === 1,
+    'Booking::getAdminStats() returns complete bookings_by_status counts for all 5 statuses'
+);
+
+// 28. Admin tutor verification listing, verify/unverify, and tutor notifications
+$atvPdo = new PDO('sqlite::memory:');
+$atvPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$atvPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$atvPdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, role TEXT, status TEXT, avatar TEXT, created_at TEXT)');
+$atvPdo->exec('CREATE TABLE tutor_profiles (user_id INTEGER PRIMARY KEY, bio TEXT, hourly_rate REAL, mode TEXT, education TEXT, experience_years INTEGER, verified INTEGER, avg_rating REAL, review_count INTEGER)');
+$atvPdo->exec('CREATE TABLE subjects (id INTEGER PRIMARY KEY, name TEXT, is_active INTEGER)');
+$atvPdo->exec('CREATE TABLE tutor_subjects (tutor_id INTEGER, subject_id INTEGER)');
+$atvPdo->exec('CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, message VARCHAR(255) NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+
+$atvPdo->exec("INSERT INTO users VALUES
+  (10, 'Pending Tutor', 'pt@t.local', 'tutor', 'active', NULL, '2026-11-28 10:00:00'),
+  (11, 'Verified Tutor', 'vt@t.local', 'tutor', 'active', NULL, '2026-11-27 10:00:00')");
+$atvPdo->exec("INSERT INTO tutor_profiles VALUES
+  (10, 'Physics specialist bio', 550.00, 'online', 'MSc Physics', 4, 0, 0, 0),
+  (11, 'Math veteran bio', 700.00, 'both', 'PhD Math', 8, 1, 4.9, 12)");
+$atvPdo->exec("INSERT INTO subjects VALUES (1, 'Physics', 1), (2, 'Calculus', 1)");
+$atvPdo->exec("INSERT INTO tutor_subjects VALUES (10, 1), (11, 2)");
+
+$atvProfile = new TutorProfile($atvPdo);
+$adminTutors = $atvProfile->listForAdmin();
+assertTrue(
+    count($adminTutors) === 2
+    && $adminTutors[0]['user_id'] === 10
+    && $adminTutors[0]['verified'] === 0
+    && $adminTutors[0]['bio'] === 'Physics specialist bio'
+    && $adminTutors[0]['education'] === 'MSc Physics'
+    && $adminTutors[0]['experience_years'] === 4
+    && $adminTutors[0]['subject_names'] === 'Physics'
+    && $adminTutors[1]['user_id'] === 11
+    && $adminTutors[1]['verified'] === 1,
+    'TutorProfile::listForAdmin() lists unverified tutors first with bio, education, experience, rate, and subjects'
+);
+
+$atvProfile->setVerified(10, true);
+assertTrue((int) $atvProfile->findByUserId(10)['verified'] === 1, 'TutorProfile::setVerified(true) approves pending tutor');
+$atvProfile->setVerified(10, false);
+assertTrue((int) $atvProfile->findByUserId(10)['verified'] === 0, 'TutorProfile::setVerified(false) unverifies tutor');
+
+$atvNotifier = new \App\Services\Notifier($atvPdo);
+$atvNotifModel = new \App\Models\Notification($atvPdo);
+$atvNotifier->tutorVerificationApproved(10);
+$atvNotifier->tutorVerificationRejected(10, 'Add teaching credentials');
+$atvNotifier->tutorVerificationRevoked(11);
+$notifs10 = $atvNotifModel->getLatestForUser(10, 5);
+$notifs11 = $atvNotifModel->getLatestForUser(11, 5);
+assertTrue(
+    count($notifs10) === 2
+    && str_contains($notifs10[0]['message'], 'Add teaching credentials')
+    && str_contains($notifs10[1]['message'], 'verified')
+    && count($notifs11) === 1
+    && str_contains($notifs11[0]['message'], 'removed'),
+    'Notifier sends approval, rejection (with reason), and unverify notifications to tutors'
+);
+
+// 29. Admin users search/filter/pagination, suspend/reactivate server rules, and suspended session logout
+$auPdo = new PDO('sqlite::memory:');
+$auPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$auPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$auPdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, password_hash TEXT, role TEXT, status TEXT, avatar TEXT, dark_mode INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+$auPdo->exec('CREATE TABLE tutor_profiles (user_id INTEGER PRIMARY KEY, verified INTEGER DEFAULT 0)');
+
+$auPdo->exec("INSERT INTO users (id, name, email, password_hash, role, status, created_at) VALUES
+  (1, 'Main Admin', 'admin1@t.local', 'h', 'admin', 'active', '2026-11-29 10:00:00'),
+  (2, 'Second Admin', 'admin2@t.local', 'h', 'admin', 'active', '2026-11-28 10:00:00'),
+  (3, 'Alice Student', 'alice@t.local', 'h', 'student', 'active', '2026-11-27 10:00:00'),
+  (4, 'Bob Tutor', 'bob@t.local', 'h', 'tutor', 'suspended', '2026-11-26 10:00:00')");
+for ($uIdx = 5; $uIdx <= 14; $uIdx++) {
+    $auPdo->exec("INSERT INTO users (id, name, email, password_hash, role, status, created_at) VALUES ({$uIdx}, 'Student {$uIdx}', 's{$uIdx}@t.local', 'h', 'student', 'active', '2026-11-10 00:00:00')");
+}
+$auPdo->exec('INSERT INTO tutor_profiles (user_id, verified) VALUES (4, 1)');
+
+$auUserModel = new User($auPdo);
+$auPage1 = $auUserModel->searchForAdmin('', '', '', 1, 10);
+$auPage2 = $auUserModel->searchForAdmin('', '', '', 2, 10);
+assertTrue(
+    count($auPage1['items']) === 10 && $auPage1['total'] === 14 && $auPage1['total_pages'] === 2 && count($auPage2['items']) === 4,
+    'User::searchForAdmin() paginates 10 per page accurately'
+);
+
+$auByEmail = $auUserModel->searchForAdmin('bob@t.local', 'tutor', 'suspended', 1, 10);
+assertTrue(
+    $auByEmail['total'] === 1 && $auByEmail['items'][0]['id'] === 4 && $auByEmail['items'][0]['verified'] === 1,
+    'User::searchForAdmin() filters by email, role, and status'
+);
+
+$admin1 = $auUserModel->findById(1);
+$admin2 = $auUserModel->findById(2);
+$student3 = $auUserModel->findById(3);
+assertTrue(
+    User::validateAdminStatusChange(1, $admin1, 'suspended') !== null
+    && User::validateAdminStatusChange(1, $admin2, 'suspended') !== null
+    && User::validateAdminStatusChange(1, $student3, 'suspended') === null
+    && User::validateAdminStatusChange(1, $student3, 'active') === null,
+    'User::validateAdminStatusChange() blocks self-suspend and suspending another admin, allows student/tutor'
+);
+
+// Suspended user must be logged out on next request via Session::enforceActiveUser()
+Session::setUser($student3);
+assertTrue(Session::enforceActiveUser($auPdo) === true && Session::user() !== null, 'Session::enforceActiveUser() keeps active user logged in');
+$auUserModel->setStatus(3, 'suspended');
+$stillActive = Session::enforceActiveUser($auPdo);
+$suspendedFlash = Session::flash('error');
+assertTrue(
+    $stillActive === false && Session::user() === null && is_string($suspendedFlash) && str_contains(strtolower($suspendedFlash), 'suspended'),
+    'Session::enforceActiveUser() immediately logs out suspended user on next request and flashes suspension notice'
+);
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

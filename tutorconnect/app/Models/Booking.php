@@ -352,36 +352,118 @@ class Booking extends Model
         ];
     }
 
-    public function getAdminStats(): array
+    /**
+     * Platform-wide admin statistics computed strictly via PDO prepared statements.
+     *
+     * @return array{
+     *   total_students: int,
+     *   total_tutors: int,
+     *   pending_verifications: int,
+     *   verified_tutors: int,
+     *   active_bookings: int,
+     *   completed_bookings: int,
+     *   total_revenue: float,
+     *   bookings_per_day: array<int, array{date: string, count: int}>,
+     *   bookings_by_status: array<int, array{status: string, count: int}>
+     * }
+     */
+    public function getAdminStats(?string $todayDate = null): array
     {
-        $usersCount = $this->db()->query(
-            'SELECT role, COUNT(*) AS total FROM users GROUP BY role'
-        )->fetchAll();
+        $roleStmt = $this->db()->prepare('SELECT COUNT(*) FROM users WHERE role = ?');
 
-        $tutorCounts = $this->db()->query(
-            'SELECT
-                SUM(CASE WHEN verified = 1 THEN 1 ELSE 0 END) AS verified_tutors,
-                SUM(CASE WHEN verified = 0 THEN 1 ELSE 0 END) AS pending_tutors
-             FROM tutor_profiles'
-        )->fetch() ?: ['verified_tutors' => 0, 'pending_tutors' => 0];
+        $roleStmt->execute(['student']);
+        $totalStudents = (int) $roleStmt->fetchColumn();
 
-        $statusCounts = $this->db()->query(
-            'SELECT status, COUNT(*) AS total FROM bookings GROUP BY status'
-        )->fetchAll();
+        $roleStmt->execute(['tutor']);
+        $totalTutors = (int) $roleStmt->fetchColumn();
 
-        $revenueRow = $this->db()->query(
-            'SELECT COALESCE(SUM(price), 0) AS completed_value
+        $verStmt = $this->db()->prepare(
+            'SELECT COUNT(*)
+             FROM tutor_profiles tp
+             INNER JOIN users u ON u.id = tp.user_id
+             WHERE u.role = ? AND tp.verified = ?'
+        );
+        $verStmt->execute(['tutor', 0]);
+        $pendingVerifications = (int) $verStmt->fetchColumn();
+
+        $verStmt->execute(['tutor', 1]);
+        $verifiedTutors = (int) $verStmt->fetchColumn();
+
+        $activeStmt = $this->db()->prepare(
+            'SELECT COUNT(*) FROM bookings WHERE status IN (?, ?)'
+        );
+        $activeStmt->execute(['pending', 'confirmed']);
+        $activeBookings = (int) $activeStmt->fetchColumn();
+
+        $completedStmt = $this->db()->prepare(
+            'SELECT COUNT(*) AS total, COALESCE(SUM(price), 0) AS revenue
              FROM bookings
-             WHERE status IN ("confirmed", "completed")'
-        )->fetch();
+             WHERE status = ?'
+        );
+        $completedStmt->execute(['completed']);
+        $completedRow = $completedStmt->fetch() ?: ['total' => 0, 'revenue' => 0];
+        $completedBookings = (int) ($completedRow['total'] ?? 0);
+        $totalRevenue = round((float) ($completedRow['revenue'] ?? 0), 2);
+
+        $statusStmt = $this->db()->prepare(
+            'SELECT status, COUNT(*) AS total FROM bookings GROUP BY status'
+        );
+        $statusStmt->execute();
+        $rawStatusRows = $statusStmt->fetchAll();
+        $statusMap = [];
+        foreach ($rawStatusRows as $row) {
+            $statusMap[(string) ($row['status'] ?? '')] = (int) ($row['total'] ?? 0);
+        }
+        $bookingsByStatus = [];
+        foreach (self::VALID_STATUSES as $st) {
+            $bookingsByStatus[] = [
+                'status' => $st,
+                'count' => $statusMap[$st] ?? 0,
+            ];
+        }
+
+        // Last 14 days (inclusive of today) with zero-filled days
+        $endDate = new \DateTimeImmutable($todayDate ?? date('Y-m-d'));
+        $startDate = $endDate->modify('-13 days');
+        $startBoundary = $startDate->format('Y-m-d') . ' 00:00:00';
+        $endBoundary = $endDate->format('Y-m-d') . ' 23:59:59';
+
+        $dailyStmt = $this->db()->prepare(
+            'SELECT DATE(created_at) AS booking_day, COUNT(*) AS total
+             FROM bookings
+             WHERE created_at >= ? AND created_at <= ?
+             GROUP BY DATE(created_at)
+             ORDER BY booking_day ASC'
+        );
+        $dailyStmt->execute([$startBoundary, $endBoundary]);
+        $rawDailyRows = $dailyStmt->fetchAll();
+        $dayMap = [];
+        foreach ($rawDailyRows as $row) {
+            $dayKey = (string) ($row['booking_day'] ?? '');
+            if ($dayKey !== '') {
+                $dayMap[$dayKey] = (int) ($row['total'] ?? 0);
+            }
+        }
+
+        $bookingsPerDay = [];
+        for ($i = 0; $i < 14; $i++) {
+            $dayStr = $startDate->modify("+{$i} days")->format('Y-m-d');
+            $bookingsPerDay[] = [
+                'date' => $dayStr,
+                'count' => $dayMap[$dayStr] ?? 0,
+            ];
+        }
 
         return [
-            'roles' => $usersCount,
-            'verified_tutors' => (int) ($tutorCounts['verified_tutors'] ?? 0),
-            'pending_tutors' => (int) ($tutorCounts['pending_tutors'] ?? 0),
-            'bookings_by_status' => $statusCounts,
-            'bookings_by_subject' => [],
-            'estimated_revenue' => (float) ($revenueRow['completed_value'] ?? 0),
+            'total_students' => $totalStudents,
+            'total_tutors' => $totalTutors,
+            'pending_verifications' => $pendingVerifications,
+            'verified_tutors' => $verifiedTutors,
+            'active_bookings' => $activeBookings,
+            'completed_bookings' => $completedBookings,
+            'total_revenue' => $totalRevenue,
+            'bookings_per_day' => $bookingsPerDay,
+            'bookings_by_status' => $bookingsByStatus,
         ];
     }
 }

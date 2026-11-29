@@ -11,6 +11,7 @@ use App\Models\Booking;
 use App\Models\Subject;
 use App\Models\TutorProfile;
 use App\Models\User;
+use App\Services\Notifier;
 
 class AdminController extends Controller
 {
@@ -21,12 +22,65 @@ class AdminController extends Controller
         $this->render('admin/dashboard', [
             'pageTitle' => 'Admin Dashboard',
             'user' => $admin,
+            'activeAdminNav' => 'dashboard',
+        ]);
+    }
+
+    public function tutors(): void
+    {
+        $admin = $this->requireRole(['admin'], false);
+
+        $pendingTutors = [];
+        $verifiedTutors = [];
+        try {
+            $allTutors = (new TutorProfile())->listForAdmin();
+            foreach ($allTutors as $tutor) {
+                if ((int) ($tutor['verified'] ?? 0) === 1) {
+                    $verifiedTutors[] = $tutor;
+                } else {
+                    $pendingTutors[] = $tutor;
+                }
+            }
+        } catch (\Throwable $e) {
+            log_error('AdminController::tutors failed to load tutors', $e);
+        }
+
+        $this->render('admin/tutors', [
+            'pageTitle' => 'Manage Tutors',
+            'user' => $admin,
+            'activeAdminNav' => 'tutors',
+            'pendingTutors' => $pendingTutors,
+            'verifiedTutors' => $verifiedTutors,
+        ]);
+    }
+
+    public function users(): void
+    {
+        $admin = $this->requireRole(['admin'], false);
+
+        $this->render('admin/users', [
+            'pageTitle' => 'Manage Users',
+            'user' => $admin,
+            'activeAdminNav' => 'users',
+        ]);
+    }
+
+    public function subjects(): void
+    {
+        $admin = $this->requireRole(['admin'], false);
+
+        $this->render('admin/section_placeholder', [
+            'pageTitle' => 'Manage Subjects',
+            'user' => $admin,
+            'activeAdminNav' => 'subjects',
+            'sectionTitle' => 'Subject Catalog',
+            'sectionSubtitle' => 'Create, update, or deactivate tutoring subjects.',
         ]);
     }
 
     public function apiStats(): void
     {
-        $this->requireRole('admin', true);
+        $this->requireRole(['admin'], true);
 
         try {
             $stats = (new Booking())->getAdminStats();
@@ -39,60 +93,191 @@ class AdminController extends Controller
 
     public function apiToggleVerifyTutor(string $id): void
     {
-        $this->requireRole('admin', true);
+        $this->requireRole(['admin'], true);
         $body = $this->jsonBody();
         $this->requireCsrf(true, $body);
 
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid tutor ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid tutor ID.', null, 422);
         }
 
-        $verified = !empty($body['is_verified']);
+        $tutorId = (int) $id;
+        if (array_key_exists('verified', $body)) {
+            $verified = (bool) $body['verified'];
+        } elseif (array_key_exists('is_verified', $body)) {
+            $verified = (bool) $body['is_verified'];
+        } else {
+            $verified = true;
+        }
 
         try {
-            $ok = (new TutorProfile())->setVerified((int) $id, $verified);
-            if (!$ok) {
+            $profileModel = new TutorProfile();
+            if (!$profileModel->findByUserId($tutorId)) {
                 $this->json(false, 'Tutor profile not found.', null, 404);
             }
 
-            $msg = $verified ? 'Tutor verified successfully.' : 'Tutor verification removed.';
-            $this->json(true, $msg, ['is_verified' => $verified], 200);
+            $profileModel->setVerified($tutorId, $verified);
+
+            $notifier = new Notifier();
+            if ($verified) {
+                $notifier->tutorVerificationApproved($tutorId);
+            } else {
+                $notifier->tutorVerificationRevoked($tutorId);
+            }
+
+            $msg = $verified
+                ? 'Tutor approved and notified.'
+                : 'Tutor unverified and notified.';
+            $this->json(true, $msg, [
+                'tutor_id' => $tutorId,
+                'verified' => $verified,
+                'is_verified' => $verified,
+            ], 200);
         } catch (\Throwable $e) {
             log_error('AdminController::apiToggleVerifyTutor failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
         }
     }
 
-    public function apiToggleUserActive(string $id): void
+    public function apiRejectTutor(string $id): void
     {
-        $admin = $this->requireRole('admin', true);
+        $this->requireRole(['admin'], true);
         $body = $this->jsonBody();
         $this->requireCsrf(true, $body);
 
-        if (!ctype_digit($id)) {
-            $this->json(false, 'Invalid user ID.', null, 400);
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid tutor ID.', null, 422);
+        }
+
+        $rawReason = $body['reason'] ?? ($body['message'] ?? '');
+        if (!is_string($rawReason) && $rawReason !== null) {
+            $this->json(false, 'Rejection reason must be a string.', null, 422);
+        }
+        $reason = trim((string) ($rawReason ?? ''));
+        if (mb_strlen($reason) > 200) {
+            $this->json(false, 'Rejection reason must be 200 characters or fewer.', null, 422);
+        }
+
+        $tutorId = (int) $id;
+
+        try {
+            $profileModel = new TutorProfile();
+            if (!$profileModel->findByUserId($tutorId)) {
+                $this->json(false, 'Tutor profile not found.', null, 404);
+            }
+
+            // Keep tutor unverified and notify them with the decision/reason.
+            $profileModel->setVerified($tutorId, false);
+            (new Notifier())->tutorVerificationRejected($tutorId, $reason);
+
+            $this->json(true, 'Tutor rejected and notified.', [
+                'tutor_id' => $tutorId,
+                'verified' => false,
+                'reason' => $reason,
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('AdminController::apiRejectTutor failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    public function apiUsers(): void
+    {
+        $admin = $this->requireRole(['admin'], true);
+
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $role = strtolower(trim((string) ($_GET['role'] ?? '')));
+        $status = strtolower(trim((string) ($_GET['status'] ?? '')));
+        $rawPage = $_GET['page'] ?? '1';
+        $page = is_numeric($rawPage) ? max(1, (int) $rawPage) : 1;
+
+        $allowedRoles = ['student', 'tutor', 'admin'];
+        if ($role !== '' && !in_array($role, $allowedRoles, true)) {
+            $this->json(false, 'Invalid role filter.', null, 422);
+        }
+
+        $allowedStatuses = ['active', 'suspended'];
+        if ($status !== '' && !in_array($status, $allowedStatuses, true)) {
+            $this->json(false, 'Invalid status filter.', null, 422);
+        }
+
+        try {
+            $result = (new User())->searchForAdmin($q, $role, $status, $page, 10);
+            $this->json(true, 'Users loaded.', [
+                'items' => $result['items'],
+                'page' => $result['page'],
+                'per_page' => $result['per_page'],
+                'total' => $result['total'],
+                'total_pages' => $result['total_pages'],
+                'current_admin_id' => (int) $admin['id'],
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('AdminController::apiUsers failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    public function apiSuspendUser(string $id): void
+    {
+        $this->handleUserStatusChange($id, 'suspended', 'User account suspended.');
+    }
+
+    public function apiReactivateUser(string $id): void
+    {
+        $this->handleUserStatusChange($id, 'active', 'User account reactivated.');
+    }
+
+    private function handleUserStatusChange(string $id, string $newStatus, string $successMessage): void
+    {
+        $admin = $this->requireRole(['admin'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid user ID.', null, 422);
         }
 
         $targetId = (int) $id;
-        if ($targetId === (int) $admin['id']) {
-            $this->json(false, 'You cannot deactivate your own admin account.', null, 422);
-        }
-
-        $active = !empty($body['is_active']);
 
         try {
             $userModel = new User();
-            if (!$userModel->findById($targetId)) {
+            $targetUser = $userModel->findById($targetId);
+            if (!$targetUser) {
                 $this->json(false, 'User not found.', null, 404);
             }
 
-            $userModel->setActive($targetId, $active);
-            $msg = $active ? 'User account activated.' : 'User account deactivated.';
-            $this->json(true, $msg, ['is_active' => $active], 200);
+            $ruleError = User::validateAdminStatusChange((int) $admin['id'], $targetUser, $newStatus);
+            if ($ruleError !== null) {
+                $this->json(false, $ruleError, null, 403);
+            }
+
+            $userModel->setStatus($targetId, $newStatus);
+            $updated = $userModel->findById($targetId) ?? array_merge($targetUser, ['status' => $newStatus]);
+
+            $this->json(true, $successMessage, [
+                'user' => [
+                    'id' => (int) $updated['id'],
+                    'name' => (string) $updated['name'],
+                    'email' => (string) $updated['email'],
+                    'role' => (string) $updated['role'],
+                    'status' => (string) $updated['status'],
+                ],
+            ], 200);
         } catch (\Throwable $e) {
-            log_error('AdminController::apiToggleUserActive failed', $e);
+            log_error('AdminController::handleUserStatusChange failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
         }
+    }
+
+    public function apiToggleUserActive(string $id): void
+    {
+        $body = $this->jsonBody();
+        $active = !empty($body['is_active']);
+        $this->handleUserStatusChange(
+            $id,
+            $active ? 'active' : 'suspended',
+            $active ? 'User account reactivated.' : 'User account suspended.'
+        );
     }
 
     public function apiCreateSubject(): void

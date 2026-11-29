@@ -89,6 +89,32 @@ class Notifier
         return $this->notify($studentId, "Your session with {$tutorName} on {$when} is completed. You can now leave a review!");
     }
 
+    public function tutorVerificationApproved(int $tutorId): int
+    {
+        return $this->notify(
+            $tutorId,
+            'Congratulations! Your tutor profile has been verified. Students can now find and book you.'
+        );
+    }
+
+    public function tutorVerificationRevoked(int $tutorId): int
+    {
+        return $this->notify(
+            $tutorId,
+            'Your tutor verification status was removed by an administrator. Please review your profile.'
+        );
+    }
+
+    public function tutorVerificationRejected(int $tutorId, string $reason = ''): int
+    {
+        $cleanReason = trim($reason);
+        $msg = $cleanReason !== ''
+            ? "Your tutor verification request was declined: {$cleanReason}"
+            : 'Your tutor verification request was declined. Please update your profile details and try again.';
+
+        return $this->notify($tutorId, $msg);
+    }
+
     private function formatSlotTime(array $booking): string
     {
         $startStr = (string) ($booking['start_time'] ?? '');

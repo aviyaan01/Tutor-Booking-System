@@ -331,21 +331,57 @@ class TutorProfile extends Model
     public function listForAdmin(): array
     {
         $stmt = $this->db()->prepare(
-            'SELECT u.id AS user_id, u.name, u.email, u.status,
-                    tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
-                    tp.verified, tp.avg_rating, tp.review_count,
-                    GROUP_CONCAT(DISTINCT s.name ORDER BY s.name SEPARATOR ", ") AS subject_names
+            'SELECT u.id AS user_id, u.name, u.email, u.status, u.avatar, u.created_at,
+                    tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
+                    tp.verified, tp.avg_rating, tp.review_count
              FROM users u
              INNER JOIN tutor_profiles tp ON tp.user_id = u.id
-             LEFT JOIN tutor_subjects ts ON ts.tutor_id = u.id
-             LEFT JOIN subjects s ON s.id = ts.subject_id
              WHERE u.role = ?
-             GROUP BY u.id, u.name, u.email, u.status, tp.hourly_rate, tp.mode,
-                      tp.education, tp.experience_years, tp.verified, tp.avg_rating, tp.review_count
-             ORDER BY tp.verified ASC, u.created_at DESC'
+             ORDER BY tp.verified ASC, u.created_at DESC, u.id DESC'
         );
         $stmt->execute(['tutor']);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        if (!empty($rows)) {
+            $tutorIds = array_map(static fn(array $r): int => (int) $r['user_id'], $rows);
+            $placeholders = implode(', ', array_fill(0, count($tutorIds), '?'));
+            $subStmt = $this->db()->prepare(
+                "SELECT ts.tutor_id, s.id, s.name
+                 FROM tutor_subjects ts
+                 INNER JOIN subjects s ON s.id = ts.subject_id
+                 WHERE ts.tutor_id IN ({$placeholders})
+                 ORDER BY s.name ASC"
+            );
+            foreach ($tutorIds as $idx => $tid) {
+                $subStmt->bindValue($idx + 1, $tid, \PDO::PARAM_INT);
+            }
+            $subStmt->execute();
+
+            $subjectsByTutor = [];
+            foreach ($subStmt->fetchAll() as $subRow) {
+                $tid = (int) $subRow['tutor_id'];
+                $subjectsByTutor[$tid][] = [
+                    'id' => (int) $subRow['id'],
+                    'name' => (string) $subRow['name'],
+                ];
+            }
+
+            foreach ($rows as &$row) {
+                $tid = (int) $row['user_id'];
+                $subs = $subjectsByTutor[$tid] ?? [];
+                $row['user_id'] = $tid;
+                $row['hourly_rate'] = (float) ($row['hourly_rate'] ?? 0);
+                $row['experience_years'] = (int) ($row['experience_years'] ?? 0);
+                $row['verified'] = (int) ($row['verified'] ?? 0);
+                $row['avg_rating'] = (float) ($row['avg_rating'] ?? 0);
+                $row['review_count'] = (int) ($row['review_count'] ?? 0);
+                $row['subjects'] = $subs;
+                $row['subject_names'] = implode(', ', array_column($subs, 'name'));
+            }
+            unset($row);
+        }
+
+        return $rows;
     }
 
     public function setVerified(int $tutorId, bool $verified): bool

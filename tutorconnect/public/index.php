@@ -105,6 +105,11 @@ register_shutdown_function(static function () use ($renderFriendly500): void {
 });
 
 Session::start();
+try {
+    Session::enforceActiveUser();
+} catch (Throwable $e) {
+    log_error('Session::enforceActiveUser failed', $e);
+}
 
 $router = new Router();
 require dirname(__DIR__) . '/app/routes.php';

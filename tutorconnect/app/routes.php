@@ -37,6 +37,9 @@ $router->post('/tutor/profile', 'TutorDashboardController@updateProfile');
 $router->get('/tutor/availability', 'TutorDashboardController@showAvailability');
 $router->post('/tutor/availability', 'TutorDashboardController@createAvailability');
 $router->get('/admin', 'AdminController@index');
+$router->get('/admin/tutors', 'AdminController@tutors');
+$router->get('/admin/users', 'AdminController@users');
+$router->get('/admin/subjects', 'AdminController@subjects');
 
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {
@@ -67,6 +70,10 @@ $router->group('/api', function (Router $router): void {
 
     $router->get('/admin/stats', 'AdminController@apiStats');
     $router->post('/admin/tutors/{id}/verify', 'AdminController@apiToggleVerifyTutor');
+    $router->post('/admin/tutors/{id}/reject', 'AdminController@apiRejectTutor');
+    $router->get('/admin/users', 'AdminController@apiUsers');
+    $router->post('/admin/users/{id}/suspend', 'AdminController@apiSuspendUser');
+    $router->post('/admin/users/{id}/reactivate', 'AdminController@apiReactivateUser');
     $router->post('/admin/users/{id}/toggle-active', 'AdminController@apiToggleUserActive');
     $router->post('/admin/subjects', 'AdminController@apiCreateSubject');
     $router->post('/admin/subjects/{id}/update', 'AdminController@apiUpdateSubject');

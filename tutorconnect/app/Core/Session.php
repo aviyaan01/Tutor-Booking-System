@@ -115,6 +115,31 @@ class Session
         return self::get('user');
     }
 
+    /**
+     * Verify that the currently logged-in session user is still active in the database.
+     * Immediately logs out suspended or deleted users on their next request.
+     */
+    public static function enforceActiveUser(?\PDO $db = null): bool
+    {
+        $sessionUser = self::user();
+        if (!$sessionUser || empty($sessionUser['id'])) {
+            return true;
+        }
+
+        $dbUser = (new \App\Models\User($db))->findById((int) $sessionUser['id']);
+        if (!$dbUser || ($dbUser['status'] ?? '') !== 'active') {
+            self::logout();
+            self::start();
+            $message = $dbUser
+                ? 'Your account has been suspended. Please contact an administrator.'
+                : 'Your session is no longer valid. Please log in again.';
+            self::flash('error', $message);
+            return false;
+        }
+
+        return true;
+    }
+
     public static function userId(): ?int
     {
         $user = self::user();
