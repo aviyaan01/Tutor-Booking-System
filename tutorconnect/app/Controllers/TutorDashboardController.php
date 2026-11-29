@@ -21,17 +21,30 @@ class TutorDashboardController extends Controller
     {
         $tutor = $this->requireRole(['tutor'], false);
 
-        $bookings = [];
+        $isVerified = false;
+        $dashboard = [
+            'stats' => ['pending' => 0, 'upcoming' => 0, 'completed' => 0, 'total_earnings' => 0.0],
+            'pending' => [],
+            'upcoming' => [],
+            'past' => [],
+        ];
+
         try {
-            $bookings = (new Booking())->forTutor((int) $tutor['id'], null, 1, 20)['items'];
+            $profile = (new TutorProfile())->findByUserId((int) $tutor['id']);
+            $isVerified = $profile !== null && (int) ($profile['verified'] ?? 0) === 1;
+            $dashboard = (new Booking())->getDashboardForTutor((int) $tutor['id']);
         } catch (\Throwable $e) {
-            log_error('TutorDashboardController::index failed to load bookings', $e);
+            log_error('TutorDashboardController::index failed to load dashboard', $e);
         }
 
         $this->render('tutor/dashboard', [
             'pageTitle' => 'Tutor Dashboard',
             'user' => $tutor,
-            'bookings' => $bookings,
+            'isVerified' => $isVerified,
+            'stats' => $dashboard['stats'],
+            'pending' => $dashboard['pending'],
+            'upcoming' => $dashboard['upcoming'],
+            'past' => $dashboard['past'],
         ]);
     }
 

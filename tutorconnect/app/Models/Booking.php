@@ -132,6 +132,133 @@ class Booking extends Model
     }
 
     /**
+     * Return categorized bookings and summary stats for the student dashboard.
+     *
+     * @return array{
+     *   stats: array{upcoming: int, pending: int, completed: int, total_spent: float},
+     *   upcoming: array<int, array<string, mixed>>,
+     *   pending: array<int, array<string, mixed>>,
+     *   past: array<int, array<string, mixed>>
+     * }
+     */
+    public function getDashboardForStudent(int $studentId): array
+    {
+        $data = $this->getDashboardByParty('b.student_id', $studentId);
+        return [
+            'stats' => [
+                'upcoming' => $data['stats']['upcoming'],
+                'pending' => $data['stats']['pending'],
+                'completed' => $data['stats']['completed'],
+                'total_spent' => $data['stats']['total_amount'],
+            ],
+            'upcoming' => $data['upcoming'],
+            'pending' => $data['pending'],
+            'past' => $data['past'],
+        ];
+    }
+
+    /**
+     * Return categorized bookings and summary stats for the tutor dashboard.
+     *
+     * @return array{
+     *   stats: array{pending: int, upcoming: int, completed: int, total_earnings: float},
+     *   pending: array<int, array<string, mixed>>,
+     *   upcoming: array<int, array<string, mixed>>,
+     *   past: array<int, array<string, mixed>>
+     * }
+     */
+    public function getDashboardForTutor(int $tutorId): array
+    {
+        $data = $this->getDashboardByParty('b.tutor_id', $tutorId);
+        return [
+            'stats' => [
+                'pending' => $data['stats']['pending'],
+                'upcoming' => $data['stats']['upcoming'],
+                'completed' => $data['stats']['completed'],
+                'total_earnings' => $data['stats']['total_amount'],
+            ],
+            'pending' => $data['pending'],
+            'upcoming' => $data['upcoming'],
+            'past' => $data['past'],
+        ];
+    }
+
+    /**
+     * @return array{
+     *   stats: array{upcoming: int, pending: int, completed: int, total_amount: float},
+     *   upcoming: array<int, array<string, mixed>>,
+     *   pending: array<int, array<string, mixed>>,
+     *   past: array<int, array<string, mixed>>
+     * }
+     */
+    private function getDashboardByParty(string $partyColumn, int $userId): array
+    {
+        $allowedColumns = ['b.student_id', 'b.tutor_id'];
+        if (!in_array($partyColumn, $allowedColumns, true)) {
+            throw new RuntimeException('Invalid booking party column.');
+        }
+
+        $stmt = $this->db()->prepare(
+            "SELECT b.id, b.student_id, b.tutor_id, b.slot_id, b.status,
+                    b.price,
+                    CASE WHEN b.status = 'confirmed' THEN b.meeting_link ELSE NULL END AS meeting_link,
+                    b.active_slot_id, b.created_at,
+                    s.start_time, s.end_time, s.status AS slot_status,
+                    stu.name AS student_name, stu.email AS student_email, stu.avatar AS student_avatar,
+                    tut.name AS tutor_name, tut.email AS tutor_email, tut.avatar AS tutor_avatar,
+                    r.id AS review_id, r.rating AS review_rating
+             FROM bookings b
+             INNER JOIN availability_slots s ON s.id = b.slot_id
+             INNER JOIN users stu ON stu.id = b.student_id
+             INNER JOIN users tut ON tut.id = b.tutor_id
+             LEFT JOIN reviews r ON r.booking_id = b.id
+             WHERE {$partyColumn} = ?
+             ORDER BY s.start_time ASC, b.id ASC"
+        );
+        $stmt->execute([$userId]);
+        $rows = $stmt->fetchAll();
+
+        $stats = [
+            'upcoming' => 0,
+            'pending' => 0,
+            'completed' => 0,
+            'total_amount' => 0.0,
+        ];
+        $upcoming = [];
+        $pending = [];
+        $past = [];
+
+        foreach ($rows as $row) {
+            $status = (string) ($row['status'] ?? '');
+            if ($status === 'confirmed') {
+                $stats['upcoming']++;
+                $upcoming[] = $row;
+            } elseif ($status === 'pending') {
+                $stats['pending']++;
+                $pending[] = $row;
+            } elseif ($status === 'completed') {
+                $stats['completed']++;
+                $stats['total_amount'] += (float) ($row['price'] ?? 0);
+                $past[] = $row;
+            } else {
+                $past[] = $row;
+            }
+        }
+
+        // Order past bookings newest first
+        usort($past, static function (array $a, array $b): int {
+            return strcmp((string) ($b['start_time'] ?? ''), (string) ($a['start_time'] ?? ''));
+        });
+
+        return [
+            'stats' => $stats,
+            'upcoming' => $upcoming,
+            'pending' => $pending,
+            'past' => $past,
+        ];
+    }
+
+    /**
      * Paginated bookings for a tutor, optionally filtered by status.
      *
      * @return array{items: array<int, array<string, mixed>>, page: int, per_page: int, total: int, total_pages: int}

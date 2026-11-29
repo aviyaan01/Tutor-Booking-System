@@ -997,6 +997,88 @@ assertTrue(
     'Booking finders expose meeting_link only when confirmed and hide it when cancelled'
 );
 
+// 22. Student dashboard data, stats calculation, and tab categorization
+$bsPdo->exec("INSERT INTO users VALUES (100, 'Dashboard Student', 'ds@t.local', 'student', 'active', NULL)");
+$bsPdo->exec("INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALUES
+  (50, 2, '2026-12-20 10:00:00', '2026-12-20 11:00:00', 'booked'),
+  (51, 2, '2026-12-21 10:00:00', '2026-12-21 11:00:00', 'booked'),
+  (52, 2, '2026-11-10 10:00:00', '2026-11-10 11:00:00', 'booked'),
+  (53, 2, '2026-11-11 10:00:00', '2026-11-11 11:00:00', 'open')");
+
+$bsPdo->exec("INSERT INTO bookings (id, student_id, tutor_id, slot_id, status, price, meeting_link, active_slot_id, created_at) VALUES
+  (501, 100, 2, 50, 'confirmed', 500.00, 'https://meet.jit.si/TutorConnect-dash12345678', 50, '2026-11-20 00:00:00'),
+  (502, 100, 2, 51, 'pending', 400.00, NULL, 51, '2026-11-20 00:00:00'),
+  (503, 100, 2, 52, 'completed', 650.00, 'https://meet.jit.si/TutorConnect-oldoldold123', NULL, '2026-11-10 00:00:00'),
+  (504, 100, 2, 53, 'cancelled', 350.00, NULL, NULL, '2026-11-11 00:00:00')");
+
+$dashData = $bkFinder->getDashboardForStudent(100);
+$stats = $dashData['stats'];
+
+assertTrue(
+    $stats['upcoming'] === 1 && $stats['pending'] === 1 && $stats['completed'] === 1 && (float) $stats['total_spent'] === 650.00,
+    'Booking::getDashboardForStudent() accurately calculates upcoming, pending, completed, and total_spent'
+);
+assertTrue(
+    count($dashData['upcoming']) === 1
+    && (int) $dashData['upcoming'][0]['id'] === 501
+    && $dashData['upcoming'][0]['meeting_link'] === 'https://meet.jit.si/TutorConnect-dash12345678',
+    'Student dashboard upcoming tab holds confirmed bookings with meeting links'
+);
+assertTrue(
+    count($dashData['pending']) === 1 && (int) $dashData['pending'][0]['id'] === 502,
+    'Student dashboard pending tab holds pending bookings'
+);
+assertTrue(
+    count($dashData['past']) === 2
+    && $dashData['past'][0]['meeting_link'] === null
+    && $dashData['past'][1]['meeting_link'] === null,
+    'Student dashboard past tab holds completed and cancelled bookings without meeting links'
+);
+
+// 23. Tutor dashboard data, stats calculation, and categorization
+$bsPdo->exec("INSERT INTO users VALUES (101, 'Dashboard Tutor', 'dt@t.local', 'tutor', 'active', NULL)");
+$bsPdo->exec("INSERT INTO tutor_profiles VALUES (101, 'Bio', 500.00, 'online', 'PhD', 5, 1, 0, 0)");
+$bsPdo->exec("INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALUES
+  (60, 101, '2026-12-22 10:00:00', '2026-12-22 11:00:00', 'booked'),
+  (61, 101, '2026-12-23 10:00:00', '2026-12-23 11:00:00', 'booked'),
+  (62, 101, '2026-11-12 10:00:00', '2026-11-12 11:00:00', 'booked'),
+  (63, 101, '2026-11-13 10:00:00', '2026-11-13 11:00:00', 'open')");
+
+$bsPdo->exec("INSERT INTO bookings (id, student_id, tutor_id, slot_id, status, price, meeting_link, active_slot_id, created_at) VALUES
+  (601, 100, 101, 60, 'pending', 500.00, NULL, 60, '2026-11-20 00:00:00'),
+  (602, 100, 101, 61, 'confirmed', 600.00, 'https://meet.jit.si/TutorConnect-tutordash123', 61, '2026-11-20 00:00:00'),
+  (603, 100, 101, 62, 'completed', 750.00, 'https://meet.jit.si/TutorConnect-oldtutor1234', NULL, '2026-11-12 00:00:00'),
+  (604, 100, 101, 63, 'rejected', 400.00, NULL, NULL, '2026-11-13 00:00:00')");
+
+$tutorDash = $bkFinder->getDashboardForTutor(101);
+$tutorStats = $tutorDash['stats'];
+
+assertTrue(
+    $tutorStats['pending'] === 1
+    && $tutorStats['upcoming'] === 1
+    && $tutorStats['completed'] === 1
+    && (float) $tutorStats['total_earnings'] === 750.00,
+    'Booking::getDashboardForTutor() accurately calculates pending, upcoming, completed, and total_earnings'
+);
+assertTrue(
+    count($tutorDash['pending']) === 1
+    && (int) $tutorDash['pending'][0]['id'] === 601
+    && $tutorDash['pending'][0]['student_name'] === 'Dashboard Student',
+    'Tutor dashboard pending list holds pending requests with student_name'
+);
+assertTrue(
+    count($tutorDash['upcoming']) === 1
+    && (int) $tutorDash['upcoming'][0]['id'] === 602
+    && $tutorDash['upcoming'][0]['meeting_link'] === 'https://meet.jit.si/TutorConnect-tutordash123',
+    'Tutor dashboard upcoming list holds confirmed bookings with meeting links'
+);
+assertTrue(
+    count($tutorDash['past']) === 2
+    && $tutorDash['past'][0]['meeting_link'] === null
+    && $tutorDash['past'][1]['meeting_link'] === null,
+    'Tutor dashboard past list holds completed and rejected bookings without meeting links'
+);
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {
