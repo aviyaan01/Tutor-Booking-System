@@ -53,6 +53,9 @@ $router->group('/api', function (Router $router): void {
     $router->post('/bookings/{id}/review', 'BookingController@apiReview');
     $router->post('/reviews', 'Api\ReviewApiController@create');
 
+    $router->get('/notifications', 'Api\NotificationApiController@index');
+    $router->post('/notifications/read', 'Api\NotificationApiController@markRead');
+
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
     $router->post('/tutor/availability', 'TutorDashboardController@apiAddAvailability');
     $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');

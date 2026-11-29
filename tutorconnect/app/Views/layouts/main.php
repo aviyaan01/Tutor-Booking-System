@@ -101,6 +101,36 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
                 </button>
 
                 <?php if ($currentUser): ?>
+                    <div class="dropdown" id="notificationsDropdown">
+                        <button
+                            type="button"
+                            id="notificationsBellBtn"
+                            class="btn btn-outline-light btn-sm position-relative"
+                            data-bs-toggle="dropdown"
+                            data-bs-auto-close="outside"
+                            aria-expanded="false"
+                            aria-label="Notifications"
+                            title="Notifications"
+                        >
+                            <i class="bi bi-bell-fill"></i>
+                            <span
+                                id="notificationsUnreadBadge"
+                                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none"
+                            >0</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end shadow p-0" aria-labelledby="notificationsBellBtn" style="width: 320px; max-width: 90vw;">
+                            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                                <span class="fw-semibold small">Notifications</span>
+                                <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
+                                    Mark all read
+                                </button>
+                            </div>
+                            <div id="notificationsList" class="list-group list-group-flush" style="max-height: 360px; overflow-y: auto;">
+                                <div class="px-3 py-3 text-center text-body-secondary small">Loading notifications...</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <a href="<?= e(url('profile')) ?>" class="d-flex align-items-center gap-2 text-decoration-none text-white">
                         <?php if (!empty($currentUser['avatar'])): ?>
                             <img src="<?= e(upload_url($currentUser['avatar'])) ?>" alt="<?= e($currentUser['name']) ?>" class="tc-nav-avatar rounded-circle object-fit-cover border border-light">
@@ -167,5 +197,8 @@ $initialTheme = ($currentUser && !empty($currentUser['dark_mode'])) ? 'dark' : '
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
+<?php if ($currentUser): ?>
+<script src="<?= e(asset('js/notifications.js')) ?>"></script>
+<?php endif; ?>
 </body>
 </html>

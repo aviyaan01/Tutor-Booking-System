@@ -17,10 +17,12 @@ use RuntimeException;
 class BookingService
 {
     private PDO $db;
+    private Notifier $notifier;
 
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::getConnection();
+        $this->notifier = new Notifier($this->db);
     }
 
     /**
@@ -118,7 +120,7 @@ class BookingService
 
             $this->db->commit();
 
-            return (new Booking($this->db))->findById($bookingId) ?? [
+            $created = (new Booking($this->db))->findById($bookingId) ?? [
                 'id' => $bookingId,
                 'student_id' => $studentId,
                 'tutor_id' => $tutorId,
@@ -127,6 +129,10 @@ class BookingService
                 'price' => $price,
                 'active_slot_id' => $slotId,
             ];
+
+            $this->safeNotify(fn() => $this->notifier->bookingRequested($created));
+
+            return $created;
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -146,7 +152,7 @@ class BookingService
     {
         $nowTs = strtotime($nowStr ?? date('Y-m-d H:i:s'));
 
-        return $this->applyTransition(
+        $cancelled = $this->applyTransition(
             $bookingId,
             'cancelled',
             static function (array $booking) use ($actorUserId, $nowTs): void {
@@ -168,6 +174,10 @@ class BookingService
             },
             true
         );
+
+        $this->safeNotify(fn() => $this->notifier->bookingCancelled($cancelled, $actorUserId));
+
+        return $cancelled;
     }
 
     /**
@@ -208,7 +218,10 @@ class BookingService
 
             $this->db->commit();
 
-            return $bookingModel->findById($bookingId) ?? $updated;
+            $confirmed = $bookingModel->findById($bookingId) ?? $updated;
+            $this->safeNotify(fn() => $this->notifier->bookingConfirmed($confirmed));
+
+            return $confirmed;
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -225,7 +238,7 @@ class BookingService
      */
     public function reject(int $bookingId, int $tutorId): array
     {
-        return $this->applyTransition(
+        $rejected = $this->applyTransition(
             $bookingId,
             'rejected',
             static function (array $booking) use ($tutorId): void {
@@ -235,6 +248,10 @@ class BookingService
             },
             true
         );
+
+        $this->safeNotify(fn() => $this->notifier->bookingRejected($rejected));
+
+        return $rejected;
     }
 
     /**
@@ -248,7 +265,7 @@ class BookingService
     {
         $nowTs = strtotime($nowStr ?? date('Y-m-d H:i:s'));
 
-        return $this->applyTransition(
+        $completed = $this->applyTransition(
             $bookingId,
             'completed',
             static function (array $booking) use ($tutorId, $nowTs): void {
@@ -268,6 +285,10 @@ class BookingService
             },
             false
         );
+
+        $this->safeNotify(fn() => $this->notifier->bookingCompleted($completed));
+
+        return $completed;
     }
 
     private function applyTransition(
@@ -307,6 +328,17 @@ class BookingService
                 $this->db->rollBack();
             }
             throw $e;
+        }
+    }
+
+    private function safeNotify(callable $callback): void
+    {
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            if (function_exists('log_error')) {
+                log_error('BookingService notification dispatch failed', $e);
+            }
         }
     }
 

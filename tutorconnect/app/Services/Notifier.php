@@ -1,0 +1,101 @@
+<?php
+/**
+ * Notifier service for emitting in-app notifications on booking lifecycle events.
+ */
+
+namespace App\Services;
+
+use App\Models\Notification;
+use PDO;
+
+class Notifier
+{
+    private Notification $notificationModel;
+
+    public function __construct(?PDO $db = null)
+    {
+        $this->notificationModel = new Notification($db);
+    }
+
+    public function notify(int $userId, string $message): int
+    {
+        return $this->notificationModel->create($userId, $message);
+    }
+
+    public function bookingRequested(array $booking): ?int
+    {
+        $tutorId = (int) ($booking['tutor_id'] ?? 0);
+        if ($tutorId <= 0) {
+            return null;
+        }
+        $studentName = trim((string) ($booking['student_name'] ?? 'A student'));
+        $when = $this->formatSlotTime($booking);
+
+        return $this->notify($tutorId, "New booking request from {$studentName} for {$when}.");
+    }
+
+    public function bookingConfirmed(array $booking): ?int
+    {
+        $studentId = (int) ($booking['student_id'] ?? 0);
+        if ($studentId <= 0) {
+            return null;
+        }
+        $tutorName = trim((string) ($booking['tutor_name'] ?? 'Your tutor'));
+        $when = $this->formatSlotTime($booking);
+
+        return $this->notify($studentId, "{$tutorName} confirmed your booking for {$when}.");
+    }
+
+    public function bookingRejected(array $booking): ?int
+    {
+        $studentId = (int) ($booking['student_id'] ?? 0);
+        if ($studentId <= 0) {
+            return null;
+        }
+        $tutorName = trim((string) ($booking['tutor_name'] ?? 'Your tutor'));
+        $when = $this->formatSlotTime($booking);
+
+        return $this->notify($studentId, "{$tutorName} declined your booking request for {$when}.");
+    }
+
+    public function bookingCancelled(array $booking, int $actorUserId): ?int
+    {
+        $studentId = (int) ($booking['student_id'] ?? 0);
+        $tutorId = (int) ($booking['tutor_id'] ?? 0);
+        $when = $this->formatSlotTime($booking);
+
+        if ($actorUserId === $studentId && $tutorId > 0) {
+            $studentName = trim((string) ($booking['student_name'] ?? 'The student'));
+            return $this->notify($tutorId, "{$studentName} cancelled the booking for {$when}.");
+        }
+
+        if ($actorUserId === $tutorId && $studentId > 0) {
+            $tutorName = trim((string) ($booking['tutor_name'] ?? 'Your tutor'));
+            return $this->notify($studentId, "{$tutorName} cancelled your booking for {$when}.");
+        }
+
+        return null;
+    }
+
+    public function bookingCompleted(array $booking): ?int
+    {
+        $studentId = (int) ($booking['student_id'] ?? 0);
+        if ($studentId <= 0) {
+            return null;
+        }
+        $tutorName = trim((string) ($booking['tutor_name'] ?? 'Your tutor'));
+        $when = $this->formatSlotTime($booking);
+
+        return $this->notify($studentId, "Your session with {$tutorName} on {$when} is completed. You can now leave a review!");
+    }
+
+    private function formatSlotTime(array $booking): string
+    {
+        $startStr = (string) ($booking['start_time'] ?? '');
+        $ts = $startStr !== '' ? strtotime($startStr) : false;
+        if ($ts === false) {
+            return 'your scheduled session';
+        }
+        return date('M j, Y H:i', $ts) . ' UTC';
+    }
+}

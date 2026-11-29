@@ -797,6 +797,7 @@ $bsPdo->exec('CREATE TABLE tutor_profiles (user_id INTEGER PRIMARY KEY, bio TEXT
 $bsPdo->exec('CREATE TABLE availability_slots (id INTEGER PRIMARY KEY AUTOINCREMENT, tutor_id INTEGER, start_time TEXT, end_time TEXT, status TEXT)');
 $bsPdo->exec('CREATE TABLE bookings (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, tutor_id INTEGER, slot_id INTEGER, status TEXT, price REAL, meeting_link TEXT, active_slot_id INTEGER UNIQUE, created_at TEXT)');
 $bsPdo->exec('CREATE TABLE reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER, student_id INTEGER, tutor_id INTEGER, rating INTEGER, comment TEXT, created_at TEXT)');
+$bsPdo->exec('CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, message VARCHAR(255) NOT NULL, is_read INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
 
 $bsPdo->exec("INSERT INTO users VALUES (1, 'Student A', 'sa@t.local', 'student', 'active', NULL), (2, 'Tutor Verified', 'tv@t.local', 'tutor', 'active', NULL), (3, 'Tutor Unverified', 'tu@t.local', 'tutor', 'active', NULL), (4, 'Tutor Suspended', 'ts@t.local', 'tutor', 'suspended', NULL)");
 $bsPdo->exec("INSERT INTO tutor_profiles VALUES (2, 'Bio', 600.00, 'online', 'MIT', 5, 1, 0, 0), (3, 'Bio', 500.00, 'online', 'DU', 2, 0, 0, 0), (4, 'Bio', 500.00, 'online', 'BUET', 3, 1, 0, 0)");
@@ -1129,6 +1130,90 @@ try {
 }
 assertTrue($dupReviewThrew, 'UNIQUE constraint on reviews.booking_id prevents duplicate reviews');
 assertTrue(method_exists(\App\Models\Review::class, 'recalculateTutorRating'), 'Review::recalculateTutorRating() stub exists');
+
+// 26. In-app Notifications model, Notifier service, and BookingService event hooks
+$bsPdo->exec("CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    message VARCHAR(255) NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+)");
+
+$notifModel = new \App\Models\Notification($bsPdo);
+$bsNotif = new BookingService($bsPdo);
+
+// Create 12 notifications for user 99 to test limit 10, unread count, and markRead
+for ($nIdx = 1; $nIdx <= 12; $nIdx++) {
+    $notifModel->create(99, "Notification #{$nIdx}");
+}
+$latest10 = $notifModel->getLatestForUser(99, 10);
+assertTrue(
+    count($latest10) === 10 && $latest10[0]['message'] === 'Notification #12' && $notifModel->countUnread(99) === 12,
+    'Notification::getLatestForUser() returns latest 10 items and accurate unread count'
+);
+$notifModel->markReadById(99, $latest10[0]['id']);
+assertTrue($notifModel->countUnread(99) === 11, 'Notification::markReadById() decrements unread count by 1');
+$notifModel->markAllRead(99);
+assertTrue($notifModel->countUnread(99) === 0, 'Notification::markAllRead() clears all unread notifications for user');
+
+// Test BookingService notifications for all 5 lifecycle events
+$bsPdo->exec("INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALUES
+  (901, 2, '2026-12-26 10:00:00', '2026-12-26 11:00:00', 'open'),
+  (902, 2, '2026-12-26 12:00:00', '2026-12-26 13:00:00', 'open'),
+  (903, 2, '2026-12-26 14:00:00', '2026-12-26 15:00:00', 'open'),
+  (904, 2, '2026-12-26 16:00:00', '2026-12-26 17:00:00', 'open')");
+
+$bsPdo->exec('DELETE FROM notifications WHERE user_id IN (1, 2)');
+
+// 1) book -> notifies tutor (user 2)
+$nb1 = $bsNotif->book(1, 901, '2026-12-20 00:00:00');
+assertTrue(
+    $notifModel->countUnread(2) === 1 && $notifModel->countUnread(1) === 0,
+    'BookingService::book() sends notification to tutor'
+);
+
+// 2) confirm -> notifies student (user 1)
+$bsNotif->confirm((int) $nb1['id'], 2);
+assertTrue(
+    $notifModel->countUnread(1) === 1 && str_contains($notifModel->getLatestForUser(1, 1)[0]['message'], 'confirmed'),
+    'BookingService::confirm() sends notification to student'
+);
+
+// 3) complete -> notifies student (user 1)
+$bsNotif->complete((int) $nb1['id'], 2, '2026-12-26 11:05:00');
+assertTrue(
+    $notifModel->countUnread(1) === 2 && str_contains($notifModel->getLatestForUser(1, 1)[0]['message'], 'completed'),
+    'BookingService::complete() sends notification to student'
+);
+
+// 4) reject -> notifies student (user 1)
+$nb2 = $bsNotif->book(1, 902, '2026-12-20 00:00:00');
+$bsNotif->reject((int) $nb2['id'], 2);
+assertTrue(
+    $notifModel->countUnread(1) === 3 && str_contains($notifModel->getLatestForUser(1, 1)[0]['message'], 'declined'),
+    'BookingService::reject() sends notification to student'
+);
+
+// 5a) cancel by student -> notifies tutor (user 2)
+$tutorUnreadBefore = $notifModel->countUnread(2);
+$nb3 = $bsNotif->book(1, 903, '2026-12-20 00:00:00'); // tutor +1
+$bsNotif->cancel((int) $nb3['id'], 1, '2026-12-20 01:00:00'); // tutor +1
+assertTrue(
+    $notifModel->countUnread(2) === $tutorUnreadBefore + 2
+    && str_contains($notifModel->getLatestForUser(2, 1)[0]['message'], 'cancelled'),
+    'BookingService::cancel() by student sends notification to tutor'
+);
+
+// 5b) cancel by tutor -> notifies student (user 1)
+$studentUnreadBefore = $notifModel->countUnread(1);
+$nb4 = $bsNotif->book(1, 904, '2026-12-20 00:00:00');
+$bsNotif->cancel((int) $nb4['id'], 2, '2026-12-20 01:00:00');
+assertTrue(
+    $notifModel->countUnread(1) === $studentUnreadBefore + 1
+    && str_contains($notifModel->getLatestForUser(1, 1)[0]['message'], 'cancelled'),
+    'BookingService::cancel() by tutor sends notification to student'
+);
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
