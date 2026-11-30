@@ -9,319 +9,328 @@ $stats = $stats ?? ['upcoming' => 0, 'pending' => 0, 'completed' => 0, 'total_sp
 $upcoming = $upcoming ?? [];
 $pending = $pending ?? [];
 $past = $past ?? [];
+
+$hour = (int) date('G');
+$greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+$displayName = (string) ($user['name'] ?? 'Student');
+$totalSpent = (float) ($stats['total_spent'] ?? 0.0);
+$totalSpentFormatted = fmod($totalSpent, 1.0) === 0.0
+    ? number_format($totalSpent, 0)
+    : number_format($totalSpent, 2);
+
+$formatMoney = static function (float $amount): string {
+    return '$' . (fmod($amount, 1.0) === 0.0 ? number_format($amount, 0) : number_format($amount, 2));
+};
+
+$headerEyebrow = 'Student dashboard';
+$headerTitle = $greeting . ', ' . $displayName;
+$headerSubtitle = 'Track upcoming sessions, monitor pending requests, and review completed lessons.';
+$headerActionLabel = 'Find a tutor';
+$headerActionUrl = url('tutors');
+$headerActionClass = 'btn btn-primary';
+$headerActionIcon = 'bi-search';
+require dirname(__DIR__) . '/partials/page-header.php';
 ?>
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
-    <div>
-        <span class="badge bg-primary-subtle text-primary mb-2">Student Account</span>
-        <h1 class="h3 fw-bold mb-1">Welcome back, <?= e($user['name']) ?></h1>
-        <p class="text-body-secondary small mb-0">Track upcoming sessions, monitor pending requests, and review past tutoring history.</p>
-    </div>
-    <a href="<?= e(url('tutors')) ?>" class="btn btn-primary btn-sm align-self-start">
-        <i class="bi bi-search me-1"></i>Find a Tutor
-    </a>
-</div>
 
-<!-- Stat Cards -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-body-secondary small fw-medium">Upcoming</span>
-                    <span class="rounded-circle bg-primary-subtle text-primary p-2 d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                        <i class="bi bi-calendar-check"></i>
-                    </span>
-                </div>
-                <div class="h3 fw-bold mb-0 text-primary" id="statUpcomingCount"><?= (int) $stats['upcoming'] ?></div>
-                <span class="small text-body-secondary">Confirmed sessions</span>
-            </div>
+<!-- 2. Four Stat Cards (.tc-stat with 28x4px top bar: teal, amber, green, coral) -->
+<section class="row g-3 mb-4" aria-label="Booking summary">
+    <div class="col-6 col-lg-3">
+        <div class="tc-stat h-100">
+            <div class="tc-stat-value" id="statUpcomingCount"><?= (int) $stats['upcoming'] ?></div>
+            <div class="tc-stat-label">Upcoming sessions</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-body-secondary small fw-medium">Pending</span>
-                    <span class="rounded-circle bg-warning-subtle text-warning-emphasis p-2 d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                        <i class="bi bi-hourglass-split"></i>
-                    </span>
-                </div>
-                <div class="h3 fw-bold mb-0 text-warning-emphasis" id="statPendingCount"><?= (int) $stats['pending'] ?></div>
-                <span class="small text-body-secondary">Awaiting tutor</span>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="tc-stat tc-stat-warning h-100">
+            <div class="tc-stat-value" id="statPendingCount"><?= (int) $stats['pending'] ?></div>
+            <div class="tc-stat-label">Pending requests</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-body-secondary small fw-medium">Completed</span>
-                    <span class="rounded-circle bg-success-subtle text-success p-2 d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                        <i class="bi bi-check2-circle"></i>
-                    </span>
-                </div>
-                <div class="h3 fw-bold mb-0 text-success" id="statCompletedCount"><?= (int) $stats['completed'] ?></div>
-                <span class="small text-body-secondary">Finished lessons</span>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="tc-stat tc-stat-success h-100">
+            <div class="tc-stat-value" id="statCompletedCount"><?= (int) $stats['completed'] ?></div>
+            <div class="tc-stat-label">Completed lessons</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-body-secondary small fw-medium">Total Spent</span>
-                    <span class="rounded-circle bg-secondary-subtle text-body-secondary p-2 d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                        <i class="bi bi-wallet2"></i>
-                    </span>
-                </div>
-                <div class="h3 fw-bold mb-0" id="statTotalSpent">&#2547;<?= e(number_format((float) $stats['total_spent'], 2)) ?></div>
-                <span class="small text-body-secondary">Completed sessions</span>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="tc-stat tc-stat-coral h-100">
+            <div class="tc-stat-value" id="statTotalSpent">$<?= e($totalSpentFormatted) ?></div>
+            <div class="tc-stat-label">Total spent</div>
         </div>
     </div>
-</div>
+</section>
 
-<!-- Tabs Section -->
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-transparent pt-3 pb-0 border-bottom-0">
-        <ul class="nav nav-tabs card-header-tabs tc-tabs-scroll" id="studentBookingsTabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button
-                    class="nav-link active fw-medium"
-                    id="upcoming-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#upcoming-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="upcoming-pane"
-                    aria-selected="true"
-                >
-                    Upcoming
-                    <span class="badge rounded-pill bg-primary ms-1" id="tabBadgeUpcoming"><?= count($upcoming) ?></span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button
-                    class="nav-link fw-medium"
-                    id="pending-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#pending-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="pending-pane"
-                    aria-selected="false"
-                >
-                    Pending
-                    <span class="badge rounded-pill bg-warning text-dark ms-1" id="tabBadgePending"><?= count($pending) ?></span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button
-                    class="nav-link fw-medium"
-                    id="past-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#past-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="past-pane"
-                    aria-selected="false"
-                >
-                    Past
-                    <span class="badge rounded-pill bg-secondary ms-1" id="tabBadgePast"><?= count($past) ?></span>
-                </button>
-            </li>
-        </ul>
-    </div>
-    <div class="card-body p-4">
-        <div class="tab-content" id="studentBookingsTabContent">
-            <!-- 1. Upcoming Tab -->
-            <div class="tab-pane fade show active" id="upcoming-pane" role="tabpanel" aria-labelledby="upcoming-tab" tabindex="0">
-                <?php if (empty($upcoming)): ?>
-                    <div class="text-center py-5 text-body-secondary" data-empty-state="upcoming">
-                        <i class="bi bi-calendar-x fs-1 d-block mb-2 text-body-tertiary" aria-hidden="true"></i>
-                        <p class="mb-2 fw-medium">No upcoming sessions scheduled.</p>
-                        <p class="small mb-3">Browse our verified tutors to book your next lesson.</p>
-                        <a href="<?= e(url('tutors')) ?>" class="btn btn-primary btn-sm">Find a Tutor</a>
+<!-- 3. Pill Tabs: Upcoming / Pending / Past -->
+<section class="mb-4" aria-label="Your sessions">
+    <ul class="nav nav-pills tc-dash-pills tc-tabs-scroll mb-3" id="studentBookingsTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button
+                class="nav-link active"
+                id="upcoming-tab"
+                data-bs-toggle="tab"
+                data-bs-target="#upcoming-pane"
+                type="button"
+                role="tab"
+                aria-controls="upcoming-pane"
+                aria-selected="true"
+            >
+                <span>Upcoming</span>
+                <span class="tc-pill-count" id="tabBadgeUpcoming"><?= count($upcoming) ?></span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button
+                class="nav-link"
+                id="pending-tab"
+                data-bs-toggle="tab"
+                data-bs-target="#pending-pane"
+                type="button"
+                role="tab"
+                aria-controls="pending-pane"
+                aria-selected="false"
+            >
+                <span>Pending</span>
+                <span class="tc-pill-count" id="tabBadgePending"><?= count($pending) ?></span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button
+                class="nav-link"
+                id="past-tab"
+                data-bs-toggle="tab"
+                data-bs-target="#past-pane"
+                type="button"
+                role="tab"
+                aria-controls="past-pane"
+                aria-selected="false"
+            >
+                <span>Past</span>
+                <span class="tc-pill-count" id="tabBadgePast"><?= count($past) ?></span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="studentBookingsTabContent">
+        <!-- Upcoming Tab -->
+        <div class="tab-pane fade show active" id="upcoming-pane" role="tabpanel" aria-labelledby="upcoming-tab" tabindex="0">
+            <?php if (empty($upcoming)): ?>
+                <div class="card tc-state-card text-center" data-empty-state="upcoming">
+                    <div class="card-body py-5 px-4">
+                        <div class="tc-state-icon mx-auto mb-3">
+                            <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                        </div>
+                        <h2 class="tc-state-title h4 mb-2">No upcoming sessions</h2>
+                        <p class="small text-muted mb-4 mx-auto tc-state-desc">
+                            Browse verified tutors and pick an open time slot to schedule your next 1-on-1 class.
+                        </p>
+                        <a href="<?= e(url('tutors')) ?>" class="btn btn-primary">Find a tutor</a>
                     </div>
-                <?php else: ?>
-                    <div class="row g-3" id="upcomingCardsRow">
-                        <?php foreach ($upcoming as $b): ?>
-                            <?php
-                                $startTs = strtotime((string) ($b['start_time'] ?? 'now'));
-                                $endTs = strtotime((string) ($b['end_time'] ?? 'now'));
-                                $hasMeetingLink = !empty($b['meeting_link']);
-                            ?>
-                            <div class="col-12 col-md-6" data-booking-card="<?= (int) $b['id'] ?>" data-booking-status="confirmed">
-                                <div class="card border h-100 shadow-sm">
-                                    <div class="card-body d-flex flex-column">
-                                        <div class="d-flex justify-content-between align-items-start mb-2">
-                                            <div>
-                                                <h2 class="h5 fw-bold mb-0 text-truncate"><?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?></h2>
-                                                <div class="small text-body-secondary">Booking #<?= (int) $b['id'] ?></div>
-                                            </div>
-                                            <span class="badge bg-success text-capitalize booking-status-badge">
-                                                Confirmed
-                                            </span>
-                                        </div>
+                </div>
+            <?php else: ?>
+                <div class="vstack gap-3" id="upcomingCardsRow">
+                    <?php foreach ($upcoming as $b): ?>
+                        <?php
+                        $startTs = strtotime((string) ($b['start_time'] ?? 'now'));
+                        $endTs = strtotime((string) ($b['end_time'] ?? 'now'));
+                        $hasMeetingLink = !empty($b['meeting_link']);
+                        $modeLabel = $hasMeetingLink ? 'Online' : 'In-person';
+                        $priceLabel = $formatMoney((float) ($b['price'] ?? 0));
+                        ?>
+                        <article class="card tc-booking-row-card" data-booking-card="<?= (int) $b['id'] ?>" data-booking-status="confirmed">
+                            <div class="card-body tc-booking-row-body">
+                                <div class="tc-date-block" aria-hidden="true">
+                                    <span class="tc-date-day"><?= e(date('d', $startTs)) ?></span>
+                                    <span class="tc-date-month"><?= e(strtoupper(date('M', $startTs))) ?></span>
+                                </div>
 
-                                        <div class="small mb-3">
-                                            <div><i class="bi bi-calendar-event me-1"></i><?= e(date('D, M j, Y', $startTs)) ?></div>
-                                            <div><i class="bi bi-clock me-1"></i><?= e(date('H:i', $startTs)) ?> – <?= e(date('H:i', $endTs)) ?> UTC</div>
-                                            <div><i class="bi bi-cash-coin me-1"></i>Price: &#2547;<?= e(number_format((float) ($b['price'] ?? 0), 2)) ?></div>
-                                        </div>
+                                <div class="tc-booking-info flex-grow-1 min-w-0">
+                                    <h2 class="tc-booking-person mb-1 text-truncate"><?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?></h2>
+                                    <div class="tc-booking-meta">
+                                        <span><?= e(date('H:i', $startTs) . '–' . date('H:i', $endTs) . ' UTC') ?></span>
+                                        <span class="tc-meta-sep" aria-hidden="true">|</span>
+                                        <span><?= e($modeLabel) ?></span>
+                                        <span class="tc-meta-sep" aria-hidden="true">|</span>
+                                        <span class="fw-semibold text-body"><?= e($priceLabel) ?></span>
+                                    </div>
+                                </div>
 
+                                <div class="tc-booking-right">
+                                    <span class="badge tc-badge-confirmed booking-status-badge">Confirmed</span>
+
+                                    <div class="tc-booking-actions">
                                         <?php if ($hasMeetingLink): ?>
-                                            <div class="alert alert-success py-2 px-3 small mb-3 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 js-meeting-container">
-                                                <div class="text-truncate">
-                                                    <div class="fw-semibold">Online Meeting Room</div>
-                                                    <a href="<?= e((string) $b['meeting_link']) ?>" target="_blank" rel="noopener noreferrer" class="link-success text-break">
-                                                        <?= e((string) $b['meeting_link']) ?>
-                                                    </a>
-                                                </div>
-                                                <a href="<?= e((string) $b['meeting_link']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm flex-shrink-0">
-                                                    <i class="bi bi-camera-video me-1"></i>Join
-                                                </a>
-                                            </div>
+                                            <a
+                                                href="<?= e((string) $b['meeting_link']) ?>"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="btn btn-accent btn-sm js-meeting-container"
+                                            >
+                                                <i class="bi bi-camera-video-fill" aria-hidden="true"></i>
+                                                <span>Join meeting</span>
+                                            </a>
                                         <?php endif; ?>
 
-                                        <div class="mt-auto d-flex justify-content-end action-container">
+                                        <span class="action-container">
                                             <button
                                                 type="button"
-                                                class="btn btn-outline-danger btn-sm js-cancel-booking-btn"
+                                                class="btn btn-outline-secondary btn-sm tc-btn-danger-outline js-cancel-booking-btn"
                                                 data-booking-id="<?= (int) $b['id'] ?>"
                                                 data-tutor-name="<?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?>"
                                                 data-booking-time="<?= e(date('D, M j, Y H:i', $startTs) . ' UTC') ?>"
-                                            >
-                                                Cancel Booking
-                                            </button>
-                                        </div>
+                                            >Cancel</button>
+                                        </span>
                                     </div>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Pending Tab -->
+        <div class="tab-pane fade" id="pending-pane" role="tabpanel" aria-labelledby="pending-tab" tabindex="0">
+            <?php if (empty($pending)): ?>
+                <div class="card tc-state-card text-center" data-empty-state="pending">
+                    <div class="card-body py-5 px-4">
+                        <div class="tc-state-icon mx-auto mb-3">
+                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                        </div>
+                        <h2 class="tc-state-title h4 mb-2">No pending requests</h2>
+                        <p class="small text-muted mb-4 mx-auto tc-state-desc">
+                            When you request an open slot, it stays here until your tutor confirms it.
+                        </p>
+                        <a href="<?= e(url('tutors')) ?>" class="btn btn-outline-primary">Browse tutors</a>
                     </div>
-                <?php endif; ?>
-            </div>
+                </div>
+            <?php else: ?>
+                <div class="vstack gap-3" id="pendingCardsRow">
+                    <?php foreach ($pending as $b): ?>
+                        <?php
+                        $startTs = strtotime((string) ($b['start_time'] ?? 'now'));
+                        $endTs = strtotime((string) ($b['end_time'] ?? 'now'));
+                        $priceLabel = $formatMoney((float) ($b['price'] ?? 0));
+                        ?>
+                        <article class="card tc-booking-row-card" data-booking-card="<?= (int) $b['id'] ?>" data-booking-status="pending">
+                            <div class="card-body tc-booking-row-body">
+                                <div class="tc-date-block" aria-hidden="true">
+                                    <span class="tc-date-day"><?= e(date('d', $startTs)) ?></span>
+                                    <span class="tc-date-month"><?= e(strtoupper(date('M', $startTs))) ?></span>
+                                </div>
 
-            <!-- 2. Pending Tab -->
-            <div class="tab-pane fade" id="pending-pane" role="tabpanel" aria-labelledby="pending-tab" tabindex="0">
-                <?php if (empty($pending)): ?>
-                    <div class="text-center py-5 text-body-secondary" data-empty-state="pending">
-                        <i class="bi bi-clock-history fs-1 d-block mb-2 text-body-tertiary" aria-hidden="true"></i>
-                        <p class="mb-0 fw-medium">No pending booking requests.</p>
-                        <p class="small">When you request a lesson, it will appear here until the tutor confirms.</p>
-                    </div>
-                <?php else: ?>
-                    <div class="row g-3" id="pendingCardsRow">
-                        <?php foreach ($pending as $b): ?>
-                            <?php
-                                $startTs = strtotime((string) ($b['start_time'] ?? 'now'));
-                                $endTs = strtotime((string) ($b['end_time'] ?? 'now'));
-                            ?>
-                            <div class="col-12 col-md-6" data-booking-card="<?= (int) $b['id'] ?>" data-booking-status="pending">
-                                <div class="card border h-100 shadow-sm">
-                                    <div class="card-body d-flex flex-column">
-                                        <div class="d-flex justify-content-between align-items-start mb-2">
-                                            <div>
-                                                <h2 class="h5 fw-bold mb-0 text-truncate"><?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?></h2>
-                                                <div class="small text-body-secondary">Booking #<?= (int) $b['id'] ?></div>
-                                            </div>
-                                            <span class="badge bg-warning text-dark text-capitalize booking-status-badge">
-                                                Pending
-                                            </span>
-                                        </div>
+                                <div class="tc-booking-info flex-grow-1 min-w-0">
+                                    <h2 class="tc-booking-person mb-1 text-truncate"><?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?></h2>
+                                    <div class="tc-booking-meta">
+                                        <span><?= e(date('H:i', $startTs) . '–' . date('H:i', $endTs) . ' UTC') ?></span>
+                                        <span class="tc-meta-sep" aria-hidden="true">|</span>
+                                        <span>1-on-1 session</span>
+                                        <span class="tc-meta-sep" aria-hidden="true">|</span>
+                                        <span class="fw-semibold text-body"><?= e($priceLabel) ?></span>
+                                    </div>
+                                </div>
 
-                                        <div class="small mb-3">
-                                            <div><i class="bi bi-calendar-event me-1"></i><?= e(date('D, M j, Y', $startTs)) ?></div>
-                                            <div><i class="bi bi-clock me-1"></i><?= e(date('H:i', $startTs)) ?> – <?= e(date('H:i', $endTs)) ?> UTC</div>
-                                            <div><i class="bi bi-cash-coin me-1"></i>Price: &#2547;<?= e(number_format((float) ($b['price'] ?? 0), 2)) ?></div>
-                                        </div>
+                                <div class="tc-booking-right">
+                                    <span class="badge tc-badge-pending booking-status-badge">Pending</span>
 
-                                        <div class="mt-auto d-flex justify-content-end action-container">
+                                    <div class="tc-booking-actions">
+                                        <span class="action-container">
                                             <button
                                                 type="button"
-                                                class="btn btn-outline-danger btn-sm js-cancel-booking-btn"
+                                                class="btn btn-outline-secondary btn-sm tc-btn-danger-outline js-cancel-booking-btn"
                                                 data-booking-id="<?= (int) $b['id'] ?>"
                                                 data-tutor-name="<?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?>"
                                                 data-booking-time="<?= e(date('D, M j, Y H:i', $startTs) . ' UTC') ?>"
-                                            >
-                                                Cancel Request
-                                            </button>
-                                        </div>
+                                            >Cancel</button>
+                                        </span>
                                     </div>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Past Tab -->
+        <div class="tab-pane fade" id="past-pane" role="tabpanel" aria-labelledby="past-tab" tabindex="0">
+            <?php if (empty($past)): ?>
+                <div class="card tc-state-card text-center" data-empty-state="past">
+                    <div class="card-body py-5 px-4">
+                        <div class="tc-state-icon mx-auto mb-3">
+                            <i class="bi bi-journal-check" aria-hidden="true"></i>
+                        </div>
+                        <h2 class="tc-state-title h4 mb-2">No past sessions yet</h2>
+                        <p class="small text-muted mb-4 mx-auto tc-state-desc">
+                            Completed, cancelled, and rejected sessions will appear here so you can leave reviews.
+                        </p>
+                        <a href="<?= e(url('tutors')) ?>" class="btn btn-outline-primary">Explore tutors</a>
                     </div>
-                <?php endif; ?>
-            </div>
+                </div>
+            <?php else: ?>
+                <div class="vstack gap-3" id="pastCardsRow">
+                    <?php foreach ($past as $b): ?>
+                        <?php
+                        $status = (string) ($b['status'] ?? 'completed');
+                        $badgeClass = match ($status) {
+                            'completed' => 'tc-badge-completed',
+                            'rejected' => 'tc-badge-rejected',
+                            'cancelled' => 'tc-badge-cancelled',
+                            default => 'tc-badge-cancelled',
+                        };
+                        $startTs = strtotime((string) ($b['start_time'] ?? 'now'));
+                        $endTs = strtotime((string) ($b['end_time'] ?? 'now'));
+                        $priceLabel = $formatMoney((float) ($b['price'] ?? 0));
+                        ?>
+                        <article class="card tc-booking-row-card" data-booking-card="<?= (int) $b['id'] ?>" data-booking-status="<?= e($status) ?>">
+                            <div class="card-body tc-booking-row-body">
+                                <div class="tc-date-block" aria-hidden="true">
+                                    <span class="tc-date-day"><?= e(date('d', $startTs)) ?></span>
+                                    <span class="tc-date-month"><?= e(strtoupper(date('M', $startTs))) ?></span>
+                                </div>
 
-            <!-- 3. Past Tab -->
-            <div class="tab-pane fade" id="past-pane" role="tabpanel" aria-labelledby="past-tab" tabindex="0">
-                <?php if (empty($past)): ?>
-                    <div class="text-center py-5 text-body-secondary" data-empty-state="past">
-                        <i class="bi bi-journal-x fs-1 d-block mb-2 text-body-tertiary" aria-hidden="true"></i>
-                        <p class="mb-0 fw-medium">No past sessions found.</p>
-                        <p class="small">Completed, cancelled, or rejected sessions will be kept here.</p>
-                    </div>
-                <?php else: ?>
-                    <div class="row g-3" id="pastCardsRow">
-                        <?php foreach ($past as $b): ?>
-                            <?php
-                                $status = (string) ($b['status'] ?? 'completed');
-                                $badgeClass = match ($status) {
-                                    'completed' => 'bg-primary',
-                                    'rejected', 'cancelled' => 'bg-secondary',
-                                    default => 'bg-secondary',
-                                };
-                                $startTs = strtotime((string) ($b['start_time'] ?? 'now'));
-                                $endTs = strtotime((string) ($b['end_time'] ?? 'now'));
-                            ?>
-                            <div class="col-12 col-md-6" data-booking-card="<?= (int) $b['id'] ?>" data-booking-status="<?= e($status) ?>">
-                                <div class="card border h-100 shadow-sm opacity-75">
-                                    <div class="card-body d-flex flex-column">
-                                        <div class="d-flex justify-content-between align-items-start mb-2">
-                                            <div>
-                                                <h2 class="h5 fw-bold mb-0 text-truncate"><?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?></h2>
-                                                <div class="small text-body-secondary">Booking #<?= (int) $b['id'] ?></div>
-                                            </div>
-                                            <span class="badge <?= $badgeClass ?> text-capitalize booking-status-badge">
-                                                <?= e($status) ?>
-                                            </span>
-                                        </div>
+                                <div class="tc-booking-info flex-grow-1 min-w-0">
+                                    <h2 class="tc-booking-person mb-1 text-truncate"><?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?></h2>
+                                    <div class="tc-booking-meta">
+                                        <span><?= e(date('H:i', $startTs) . '–' . date('H:i', $endTs) . ' UTC') ?></span>
+                                        <span class="tc-meta-sep" aria-hidden="true">|</span>
+                                        <span>1-on-1 session</span>
+                                        <span class="tc-meta-sep" aria-hidden="true">|</span>
+                                        <span class="fw-semibold text-body"><?= e($priceLabel) ?></span>
+                                    </div>
+                                </div>
 
-                                        <div class="small mb-3">
-                                            <div><i class="bi bi-calendar-event me-1"></i><?= e(date('D, M j, Y', $startTs)) ?></div>
-                                            <div><i class="bi bi-clock me-1"></i><?= e(date('H:i', $startTs)) ?> – <?= e(date('H:i', $endTs)) ?> UTC</div>
-                                            <div><i class="bi bi-cash-coin me-1"></i>Price: &#2547;<?= e(number_format((float) ($b['price'] ?? 0), 2)) ?></div>
-                                        </div>
+                                <div class="tc-booking-right">
+                                    <span class="badge <?= e($badgeClass) ?> text-capitalize booking-status-badge"><?= e($status) ?></span>
 
+                                    <div class="tc-booking-actions">
                                         <?php if (!empty($b['review_id'])): ?>
-                                            <div class="mt-auto small text-warning fw-semibold">
-                                                Rated <?= (int) $b['review_rating'] ?>/5 ★
-                                            </div>
+                                            <span class="tc-rated-pill">
+                                                <i class="bi bi-star-fill tc-star" aria-hidden="true"></i>
+                                                <span>Rated <?= (int) $b['review_rating'] ?>/5</span>
+                                            </span>
                                         <?php elseif ($status === 'completed'): ?>
-                                            <div class="mt-auto d-flex justify-content-end review-action-container">
+                                            <span class="review-action-container">
                                                 <button
                                                     type="button"
-                                                    class="btn btn-outline-warning btn-sm js-leave-review-btn"
+                                                    class="btn btn-outline-primary btn-sm js-leave-review-btn"
                                                     data-booking-id="<?= (int) $b['id'] ?>"
                                                     data-tutor-name="<?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?>"
                                                 >
-                                                    <i class="bi bi-star me-1"></i>Leave review
+                                                    <i class="bi bi-star" aria-hidden="true"></i>
+                                                    <span>Leave review</span>
                                                 </button>
-                                            </div>
+                                            </span>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
-</div>
+</section>
 
 <?php require __DIR__ . '/../partials/booking_history.php'; ?>
 
@@ -330,73 +339,78 @@ $past = $past ?? [];
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title h5" id="cancelConfirmModalLabel">Confirm Cancellation</h2>
+                <h2 class="modal-title tc-section-serif h5 mb-0" id="cancelConfirmModalLabel">Cancel session</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p class="mb-2">Are you sure you want to cancel your session with <strong id="cancelModalTutorName">Tutor</strong>?</p>
-                <div class="small text-body-secondary p-2 bg-body-tertiary rounded mb-2" id="cancelModalTimeInfo"></div>
-                <p class="small text-danger mb-0">
-                    <i class="bi bi-exclamation-triangle me-1"></i>Note: Confirmed bookings can only be cancelled more than 12 hours before start time.
-                </p>
+                <p class="mb-3">Are you sure you want to cancel your session with <strong id="cancelModalTutorName">Tutor</strong>?</p>
+                <div class="tc-confirm-summary small mb-3" id="cancelModalTimeInfo"></div>
+                <div class="alert tc-alert tc-alert-warning mb-0 small" role="note">
+                    <i class="bi bi-exclamation-triangle-fill tc-alert-icon" aria-hidden="true"></i>
+                    <div class="tc-alert-body">Confirmed bookings can only be cancelled more than 12 hours before start time.</div>
+                </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Keep Booking</button>
-                <button type="button" class="btn btn-danger btn-sm" id="confirmCancelSubmitBtn">Confirm Cancellation</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep booking</button>
+                <button type="button" class="btn btn-accent" id="confirmCancelSubmitBtn">Confirm cancellation</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Leave Review Modal -->
+<!-- 7. Leave Review Modal (large clickable stars + hover preview + char counter) -->
 <div class="modal fade" id="leaveReviewModal" tabindex="-1" aria-labelledby="leaveReviewModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title h5" id="leaveReviewModalLabel">Leave a Review</h2>
+                <h2 class="modal-title tc-section-serif h5 mb-0" id="leaveReviewModalLabel">Leave a review</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p class="mb-3">How was your session with <strong id="reviewModalTutorName">Tutor</strong>?</p>
+                <p class="small text-muted mb-3">How was your session with <strong class="text-body" id="reviewModalTutorName">Tutor</strong>?</p>
 
-                <div class="alert alert-danger py-2 px-3 small d-none" id="reviewModalError" role="alert"></div>
+                <div class="alert tc-alert tc-alert-danger small d-none mb-3" id="reviewModalError" role="alert"></div>
 
-                <div class="mb-3">
-                    <label class="form-label small fw-medium d-block">Rating <span class="text-danger">*</span></label>
-                    <div class="d-flex align-items-center gap-1" id="reviewStarGroup" role="radiogroup" aria-label="Star rating">
-                        <?php for ($star = 1; $star <= 5; $star++): ?>
-                            <button
-                                type="button"
-                                class="btn btn-link p-1 text-decoration-none fs-4 js-review-star-btn"
-                                data-rating="<?= $star ?>"
-                                aria-label="Rate <?= $star ?> out of 5 stars"
-                                aria-checked="false"
-                                role="radio"
-                            >
-                                <i class="bi bi-star text-body-secondary"></i>
-                            </button>
-                        <?php endfor; ?>
+                <div class="mb-4">
+                    <label class="form-label small fw-semibold d-block mb-2">Your rating <span class="text-danger">*</span></label>
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div class="tc-review-star-picker" id="reviewStarGroup" role="radiogroup" aria-label="Star rating">
+                            <?php for ($star = 1; $star <= 5; $star++): ?>
+                                <button
+                                    type="button"
+                                    class="tc-review-star-btn js-review-star-btn"
+                                    data-rating="<?= $star ?>"
+                                    aria-label="Rate <?= $star ?> out of 5 stars"
+                                    aria-checked="false"
+                                    role="radio"
+                                >
+                                    <i class="bi bi-star" aria-hidden="true"></i>
+                                </button>
+                            <?php endfor; ?>
+                        </div>
+                        <span class="small fw-semibold text-muted" id="reviewRatingCaption">Select a rating</span>
                     </div>
                     <input type="hidden" id="reviewRatingInput" value="0">
                 </div>
 
                 <div class="mb-1">
-                    <label for="reviewCommentInput" class="form-label small fw-medium">Comment (optional)</label>
+                    <label for="reviewCommentInput" class="form-label small fw-semibold">Comment (optional)</label>
                     <textarea
                         id="reviewCommentInput"
                         class="form-control"
                         rows="3"
                         maxlength="500"
-                        placeholder="Share your experience with this tutor (max 500 characters)..."
+                        placeholder="Share what went well or how the tutor helped you..."
                     ></textarea>
-                    <div class="d-flex justify-content-end mt-1">
-                        <span class="small text-body-secondary" id="reviewCommentCount">0 / 500</span>
+                    <div class="d-flex justify-content-between align-items-center mt-1 small text-muted">
+                        <span>Visible on the tutor's public profile</span>
+                        <span id="reviewCommentCount">0 / 500</span>
                     </div>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary btn-sm" id="submitReviewBtn">Submit Review</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="submitReviewBtn">Submit review</button>
             </div>
         </div>
     </div>

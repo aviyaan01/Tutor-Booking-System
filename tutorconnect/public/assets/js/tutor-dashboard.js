@@ -1,15 +1,26 @@
 /**
  * Tutor Dashboard: Accept, Reject, and Mark Completed booking actions via Fetch
- * with spinners, in-place row updates, stat card updates, and toast feedback.
+ * with inline spinners, in-place card moves across Upcoming/Pending/Past tabs,
+ * stat & tab counter updates, Bootstrap tooltips on disabled buttons, and toasts.
  */
 
 (function () {
     'use strict';
 
-    const pendingBody = document.getElementById('pendingRequestsTableBody');
-    const upcomingBody = document.getElementById('upcomingSessionsTableBody');
+    const pendingList = document.getElementById('pendingRequestsTableBody');
+    const upcomingList = document.getElementById('upcomingSessionsTableBody');
+    const pastList = document.getElementById('pastSessionsList');
 
-    if (!pendingBody && !upcomingBody) return;
+    if (!pendingList && !upcomingList) return;
+
+    function initTooltips(root) {
+        if (typeof bootstrap === 'undefined' || !bootstrap.Tooltip) return;
+        (root || document).querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
+            bootstrap.Tooltip.getOrCreateInstance(el);
+        });
+    }
+
+    initTooltips(document);
 
     function notify(type, message) {
         if (typeof window.showToast === 'function') {
@@ -32,34 +43,39 @@
         const current = parseFloat(el.getAttribute('data-total-earnings') || '0');
         const next = Math.max(0, (Number.isNaN(current) ? 0 : current) + amount);
         el.setAttribute('data-total-earnings', next.toFixed(2));
-        el.textContent = '\u09F3' + next.toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        });
+        const rounded = Math.round(next * 100) / 100;
+        el.textContent = '$' + (Number.isInteger(rounded)
+            ? rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })
+            : rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     }
 
     function syncEmptyStates() {
-        const pendingRows = pendingBody ? pendingBody.querySelectorAll('tr[data-booking-id]').length : 0;
-        const upcomingRows = upcomingBody ? upcomingBody.querySelectorAll('tr[data-booking-id]').length : 0;
+        const pendingCount = pendingList ? pendingList.querySelectorAll('[data-booking-id]').length : 0;
+        const upcomingCount = upcomingList ? upcomingList.querySelectorAll('[data-booking-id]').length : 0;
+        const pastCount = pastList ? pastList.querySelectorAll('.tc-booking-row-card').length : 0;
 
         const pendingEmpty = document.getElementById('pendingEmptyState');
-        const pendingWrap = document.getElementById('pendingTableWrapper');
-        if (pendingEmpty && pendingWrap) {
-            pendingEmpty.classList.toggle('d-none', pendingRows > 0);
-            pendingWrap.classList.toggle('d-none', pendingRows === 0);
+        if (pendingEmpty && pendingList) {
+            pendingEmpty.classList.toggle('d-none', pendingCount > 0);
+            pendingList.classList.toggle('d-none', pendingCount === 0);
         }
 
         const upcomingEmpty = document.getElementById('upcomingEmptyState');
-        const upcomingWrap = document.getElementById('upcomingTableWrapper');
-        if (upcomingEmpty && upcomingWrap) {
-            upcomingEmpty.classList.toggle('d-none', upcomingRows > 0);
-            upcomingWrap.classList.toggle('d-none', upcomingRows === 0);
+        if (upcomingEmpty && upcomingList) {
+            upcomingEmpty.classList.toggle('d-none', upcomingCount > 0);
+            upcomingList.classList.toggle('d-none', upcomingCount === 0);
+        }
+
+        const pastEmpty = document.getElementById('pastEmptyState');
+        if (pastEmpty && pastList) {
+            pastEmpty.classList.toggle('d-none', pastCount > 0);
+            pastList.classList.toggle('d-none', pastCount === 0);
         }
     }
 
-    function setRowBusy(row, activeBtn, labelText) {
-        row.dataset.busy = '1';
-        const buttons = row.querySelectorAll('button');
+    function setCardBusy(card, activeBtn, labelText) {
+        card.dataset.busy = '1';
+        const buttons = card.querySelectorAll('button');
         buttons.forEach((btn) => {
             btn.dataset.prevDisabled = btn.disabled ? '1' : '0';
             btn.disabled = true;
@@ -75,9 +91,9 @@
         }
     }
 
-    function restoreRowBusy(row, activeBtn) {
-        delete row.dataset.busy;
-        const buttons = row.querySelectorAll('button');
+    function restoreCardBusy(card, activeBtn) {
+        delete card.dataset.busy;
+        const buttons = card.querySelectorAll('button');
         buttons.forEach((btn) => {
             btn.disabled = btn.dataset.prevDisabled === '1';
             delete btn.dataset.prevDisabled;
@@ -89,91 +105,94 @@
         }
     }
 
-    function buildMeetingCellContent(meetingLink) {
-        if (!meetingLink) {
-            const dash = document.createElement('span');
-            dash.className = 'small text-body-secondary';
-            dash.textContent = '\u2014';
-            return dash;
-        }
-
-        const wrap = document.createElement('div');
-        wrap.className = 'd-flex align-items-center gap-2 flex-wrap';
+    function buildMeetingButton(meetingLink) {
+        if (!meetingLink) return null;
 
         const joinBtn = document.createElement('a');
         joinBtn.href = meetingLink;
         joinBtn.target = '_blank';
         joinBtn.rel = 'noopener noreferrer';
-        joinBtn.className = 'btn btn-success btn-sm';
+        joinBtn.className = 'btn btn-accent btn-sm';
+
         const icon = document.createElement('i');
-        icon.className = 'bi bi-camera-video me-1';
+        icon.className = 'bi bi-camera-video-fill';
+        icon.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = 'Join meeting';
         joinBtn.appendChild(icon);
-        joinBtn.appendChild(document.createTextNode('Join'));
+        joinBtn.appendChild(label);
+        return joinBtn;
+    }
 
-        const urlLink = document.createElement('a');
-        urlLink.href = meetingLink;
-        urlLink.target = '_blank';
-        urlLink.rel = 'noopener noreferrer';
-        urlLink.className = 'small text-break';
-        urlLink.textContent = meetingLink;
+    function buildCompleteControl(bookingId, startTs) {
+        const nowTs = Math.floor(Date.now() / 1000);
+        const canComplete = Boolean(startTs && startTs <= nowTs);
 
-        wrap.appendChild(joinBtn);
-        wrap.appendChild(urlLink);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = canComplete
+            ? 'btn btn-primary btn-sm js-complete-booking-btn'
+            : 'btn btn-outline-secondary btn-sm js-complete-booking-btn';
+        btn.setAttribute('data-booking-id', String(bookingId));
+
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-check2-circle';
+        icon.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = 'Mark completed';
+        btn.appendChild(icon);
+        btn.appendChild(label);
+
+        if (canComplete) {
+            return btn;
+        }
+
+        btn.disabled = true;
+        const wrap = document.createElement('span');
+        wrap.className = 'd-inline-block';
+        wrap.tabIndex = 0;
+        wrap.setAttribute('data-bs-toggle', 'tooltip');
+        wrap.setAttribute('title', 'Available after the session starts');
+        wrap.appendChild(btn);
         return wrap;
     }
 
-    function buildCompleteButton(bookingId, startTs) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-primary btn-sm js-complete-booking-btn';
-        btn.setAttribute('data-booking-id', String(bookingId));
+    function handleAcceptSuccess(card, bookingId, data) {
+        delete card.dataset.busy;
 
-        const nowTs = Math.floor(Date.now() / 1000);
-        if (!startTs || startTs > nowTs) {
-            btn.disabled = true;
-            btn.title = 'Available after session start time';
-        }
-
-        const icon = document.createElement('i');
-        icon.className = 'bi bi-check2-circle me-1';
-        btn.appendChild(icon);
-        btn.appendChild(document.createTextNode('Mark Completed'));
-        return btn;
-    }
-
-    function handleAcceptSuccess(row, bookingId, data) {
-        delete row.dataset.busy;
-
-        const statusCell = row.querySelector('.js-status-cell');
+        const statusCell = card.querySelector('.js-status-cell');
         if (statusCell) {
             const badge = document.createElement('span');
-            badge.className = 'badge bg-success booking-status-badge';
+            badge.className = 'badge tc-badge-confirmed booking-status-badge';
             badge.textContent = 'Confirmed';
             statusCell.replaceChildren(badge);
         }
 
         const meetingLink = data && data.booking && data.booking.meeting_link ? String(data.booking.meeting_link) : '';
-        let meetingCell = row.querySelector('.js-meeting-cell');
-        if (!meetingCell) {
-            meetingCell = document.createElement('td');
-            meetingCell.className = 'js-meeting-cell';
-            const actionsCell = row.querySelector('.js-actions-cell');
-            if (actionsCell) {
-                row.insertBefore(meetingCell, actionsCell);
+        const modeLabel = card.querySelector('.js-mode-label');
+        if (modeLabel) {
+            modeLabel.textContent = meetingLink ? 'Online' : 'In-person';
+        }
+
+        const meetingCell = card.querySelector('.js-meeting-cell');
+        if (meetingCell) {
+            const joinBtn = buildMeetingButton(meetingLink);
+            if (joinBtn) {
+                meetingCell.replaceChildren(joinBtn);
             } else {
-                row.appendChild(meetingCell);
+                meetingCell.replaceChildren();
             }
         }
-        meetingCell.replaceChildren(buildMeetingCellContent(meetingLink));
 
-        const actionsCell = row.querySelector('.js-actions-cell');
+        const actionsCell = card.querySelector('.js-actions-cell');
         if (actionsCell) {
-            const startTs = parseInt(row.getAttribute('data-start-ts') || '0', 10);
-            actionsCell.replaceChildren(buildCompleteButton(bookingId, startTs));
+            const startTs = parseInt(card.getAttribute('data-start-ts') || '0', 10);
+            actionsCell.replaceChildren(buildCompleteControl(bookingId, startTs));
+            initTooltips(actionsCell);
         }
 
-        if (upcomingBody) {
-            upcomingBody.appendChild(row);
+        if (upcomingList) {
+            upcomingList.prepend(card);
         }
 
         updateCounter('statPendingCount', -1);
@@ -183,67 +202,68 @@
         syncEmptyStates();
     }
 
-    function handleRejectSuccess(row) {
-        delete row.dataset.busy;
-        row.classList.add('opacity-75');
+    function handleRejectSuccess(card) {
+        delete card.dataset.busy;
 
-        const statusCell = row.querySelector('.js-status-cell');
+        const statusCell = card.querySelector('.js-status-cell');
         if (statusCell) {
             const badge = document.createElement('span');
-            badge.className = 'badge bg-secondary booking-status-badge';
+            badge.className = 'badge tc-badge-rejected booking-status-badge';
             badge.textContent = 'Rejected';
             statusCell.replaceChildren(badge);
         }
 
-        const actionsCell = row.querySelector('.js-actions-cell');
-        if (actionsCell) {
-            const label = document.createElement('span');
-            label.className = 'small text-body-secondary';
-            label.textContent = 'Rejected';
-            actionsCell.replaceChildren(label);
+        const meetingCell = card.querySelector('.js-meeting-cell');
+        if (meetingCell) meetingCell.replaceChildren();
+
+        const actionsCell = card.querySelector('.js-actions-cell');
+        if (actionsCell) actionsCell.replaceChildren();
+
+        if (pastList) {
+            pastList.prepend(card);
+            updateCounter('pastHeaderBadge', 1);
         }
 
         updateCounter('statPendingCount', -1);
         updateCounter('pendingHeaderBadge', -1);
+        syncEmptyStates();
     }
 
-    function handleCompleteSuccess(row) {
-        delete row.dataset.busy;
-        row.classList.add('opacity-75');
+    function handleCompleteSuccess(card) {
+        delete card.dataset.busy;
 
-        const statusCell = row.querySelector('.js-status-cell');
+        const statusCell = card.querySelector('.js-status-cell');
         if (statusCell) {
             const badge = document.createElement('span');
-            badge.className = 'badge bg-primary booking-status-badge';
+            badge.className = 'badge tc-badge-completed booking-status-badge';
             badge.textContent = 'Completed';
             statusCell.replaceChildren(badge);
         }
 
-        const meetingCell = row.querySelector('.js-meeting-cell');
-        if (meetingCell) {
-            meetingCell.replaceChildren(buildMeetingCellContent(''));
+        const meetingCell = card.querySelector('.js-meeting-cell');
+        if (meetingCell) meetingCell.replaceChildren();
+
+        const actionsCell = card.querySelector('.js-actions-cell');
+        if (actionsCell) actionsCell.replaceChildren();
+
+        if (pastList) {
+            pastList.prepend(card);
+            updateCounter('pastHeaderBadge', 1);
         }
 
-        const actionsCell = row.querySelector('.js-actions-cell');
-        if (actionsCell) {
-            const label = document.createElement('span');
-            label.className = 'small text-body-secondary';
-            label.textContent = 'Completed';
-            actionsCell.replaceChildren(label);
-        }
-
-        const price = parseFloat(row.getAttribute('data-price') || '0');
+        const price = parseFloat(card.getAttribute('data-price') || '0');
         updateCounter('statUpcomingCount', -1);
         updateCounter('upcomingHeaderBadge', -1);
         updateCounter('statCompletedCount', 1);
         addEarnings(price);
+        syncEmptyStates();
     }
 
     async function performBookingAction(btn, action) {
-        const row = btn.closest('tr[data-booking-id]');
-        if (!row || row.dataset.busy === '1') return;
+        const card = btn.closest('[data-booking-id]');
+        if (!card || card.dataset.busy === '1') return;
 
-        const bookingId = row.getAttribute('data-booking-id');
+        const bookingId = card.getAttribute('data-booking-id');
         if (!bookingId) return;
 
         const config = {
@@ -254,7 +274,7 @@
 
         if (!config) return;
 
-        setRowBusy(row, btn, config.label);
+        setCardBusy(card, btn, config.label);
 
         try {
             const res = await window.apiFetch(config.endpoint, {
@@ -263,17 +283,17 @@
             });
 
             if (action === 'confirm') {
-                handleAcceptSuccess(row, bookingId, res.data || {});
+                handleAcceptSuccess(card, bookingId, res.data || {});
                 notify('success', res.message || 'Booking confirmed.');
             } else if (action === 'reject') {
-                handleRejectSuccess(row);
+                handleRejectSuccess(card);
                 notify('success', res.message || 'Booking rejected and slot reopened.');
             } else if (action === 'complete') {
-                handleCompleteSuccess(row);
+                handleCompleteSuccess(card);
                 notify('success', res.message || 'Booking marked as completed.');
             }
         } catch (err) {
-            restoreRowBusy(row, btn);
+            restoreCardBusy(card, btn);
             notify('error', (err && err.message) ? err.message : 'Unable to update booking.');
         }
     }
