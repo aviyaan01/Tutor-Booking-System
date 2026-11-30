@@ -71,6 +71,34 @@
         return `$${formatted}`;
     }
 
+    function createStarRating(rating) {
+        const clamped = Math.max(0, Math.min(5, Number(rating || 0)));
+        const roundedHalf = Math.round(clamped * 2) / 2;
+        const full = Math.floor(roundedHalf);
+        const hasHalf = roundedHalf - full >= 0.5;
+        const empty = Math.max(0, 5 - full - (hasHalf ? 1 : 0));
+
+        const wrap = createEl('span', 'tc-stars tc-stars-sm');
+        wrap.setAttribute('aria-label', `${clamped.toFixed(1)} out of 5 stars`);
+
+        for (let i = 0; i < full; i++) {
+            const s = createEl('i', 'bi bi-star-fill tc-star');
+            s.setAttribute('aria-hidden', 'true');
+            wrap.appendChild(s);
+        }
+        if (hasHalf) {
+            const s = createEl('i', 'bi bi-star-half tc-star');
+            s.setAttribute('aria-hidden', 'true');
+            wrap.appendChild(s);
+        }
+        for (let i = 0; i < empty; i++) {
+            const s = createEl('i', 'bi bi-star tc-star-empty');
+            s.setAttribute('aria-hidden', 'true');
+            wrap.appendChild(s);
+        }
+        return wrap;
+    }
+
     function createAvatarNode(tutor) {
         const name = String(tutor.name || 'Tutor');
         const avatarUrl = typeof tutor.avatar_url === 'string' ? tutor.avatar_url.trim() : '';
@@ -121,13 +149,10 @@
         info.appendChild(nameRow);
 
         const ratingRow = createEl('div', 'tc-tutor-card-rating');
-        const starIcon = createEl('i', 'bi bi-star-fill tc-star');
-        starIcon.setAttribute('aria-hidden', 'true');
-        ratingRow.appendChild(starIcon);
-
-        const avgRating = Number(tutor.avg_rating || 0).toFixed(1);
+        const avgRating = Number(tutor.avg_rating || 0);
         const reviewCount = Number(tutor.review_count || 0);
-        ratingRow.appendChild(createEl('span', 'fw-bold', avgRating));
+        ratingRow.appendChild(createStarRating(avgRating));
+        ratingRow.appendChild(createEl('span', 'fw-bold', avgRating.toFixed(1)));
         ratingRow.appendChild(
             createEl('span', 'text-muted', `(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})`)
         );

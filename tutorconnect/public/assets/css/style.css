@@ -1922,6 +1922,267 @@ h1, h2, h3, h4,
     max-width: 26rem;
 }
 
+/* ==========================================================================
+   7d. Tutor Profile, Stars, Slot Chips, Sticky Booking Card & Mobile Bar
+   ========================================================================== */
+
+/* Reusable 5-star display (filled / half / empty) */
+.tc-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.14rem;
+    font-size: 0.96rem;
+    line-height: 1;
+}
+
+.tc-stars-sm {
+    font-size: 0.84rem;
+}
+
+.tc-star-empty {
+    color: var(--tc-border) !important;
+}
+
+[data-bs-theme="dark"] .tc-star-empty {
+    color: var(--tc-muted) !important;
+    opacity: 0.45;
+}
+
+.tc-breadcrumb .breadcrumb-item a {
+    color: var(--tc-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.tc-breadcrumb .breadcrumb-item a:hover {
+    color: var(--tc-primary);
+}
+
+.tc-breadcrumb .breadcrumb-item.active {
+    color: var(--tc-text);
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.tc-profile-header-card {
+    background-color: var(--tc-surface);
+}
+
+.tc-profile-avatar-88 {
+    width: 88px;
+    height: 88px;
+    font-size: 1.75rem;
+    flex-shrink: 0;
+}
+
+.tc-profile-name {
+    font-family: var(--tc-font-serif);
+    font-weight: 400 !important;
+    font-size: clamp(1.75rem, 3vw, 2.35rem);
+    line-height: 1.15;
+    color: var(--tc-text);
+}
+
+.tc-section-serif {
+    font-family: var(--tc-font-serif);
+    font-weight: 400 !important;
+    color: var(--tc-text);
+}
+
+.tc-profile-price-box {
+    background-color: var(--tc-primary-tint);
+    border: 1px solid rgba(31, 122, 122, 0.18);
+    border-radius: 16px;
+    padding: 0.95rem 1.25rem;
+    min-width: 148px;
+}
+
+[data-bs-theme="dark"] .tc-profile-price-box {
+    border-color: var(--tc-border);
+}
+
+.tc-profile-price-value {
+    font-family: var(--tc-font-sans);
+    font-weight: 800;
+    font-size: 1.85rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-profile-bio {
+    font-size: 0.98rem;
+    line-height: 1.65;
+    color: var(--tc-text);
+}
+
+.tc-info-tile {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 1rem;
+    background-color: var(--tc-bg);
+    border: 1px solid var(--tc-border);
+    border-radius: 14px;
+}
+
+.tc-review-card {
+    padding: 1rem 1.1rem;
+    background-color: var(--tc-bg);
+    border: 1px solid var(--tc-border);
+    border-radius: 14px;
+}
+
+.tc-review-comment {
+    line-height: 1.55;
+    color: var(--tc-text);
+}
+
+.tc-review-empty {
+    background-color: var(--tc-bg);
+    border: 1px dashed var(--tc-border);
+    border-radius: 16px;
+}
+
+/* Sticky desktop booking card + mobile offcanvas sheet */
+@media (min-width: 992px) {
+    .tc-booking-sticky {
+        position: sticky;
+        top: 92px;
+    }
+}
+
+.tc-booking-offcanvas {
+    --bs-offcanvas-bg: var(--tc-surface);
+    --bs-offcanvas-border-color: var(--tc-border);
+}
+
+.tc-slots-scroll {
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+}
+
+.tc-slot-date-heading {
+    font-family: var(--tc-font-sans) !important;
+    font-size: 0.78rem;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--tc-muted);
+}
+
+.tc-slot-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.tc-slot-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.45rem 0.9rem;
+    border-radius: 12px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    color: var(--tc-text);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tc-slot-chip:hover:not(:disabled) {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-slot-chip.is-selected {
+    background-color: var(--tc-primary);
+    border-color: var(--tc-primary);
+    color: var(--tc-primary-text);
+}
+
+.tc-slot-chip.is-unavailable,
+.tc-slot-chip:disabled {
+    background-color: var(--tc-bg);
+    border-color: var(--tc-border);
+    color: var(--tc-muted);
+    text-decoration: line-through;
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.tc-booking-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.7rem 0.9rem;
+    background-color: var(--tc-bg);
+    border: 1px solid var(--tc-border);
+    border-radius: 12px;
+}
+
+.tc-mobile-book-bar {
+    background-color: var(--tc-surface);
+    border-top: 1px solid var(--tc-border);
+    box-shadow: 0 -4px 16px rgba(18, 52, 59, 0.08);
+    padding: 0.75rem 0;
+    z-index: 1030;
+}
+
+[data-bs-theme="dark"] .tc-mobile-book-bar {
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* Confirm modal summary list */
+.tc-confirm-summary {
+    background-color: var(--tc-bg);
+    border: 1px solid var(--tc-border);
+    border-radius: 14px;
+    padding: 0.9rem 1.1rem;
+}
+
+.tc-confirm-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--tc-border);
+}
+
+.tc-confirm-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.tc-confirm-row:first-child {
+    padding-top: 0;
+}
+
+.tc-confirm-row dt {
+    color: var(--tc-muted);
+    font-weight: 500;
+}
+
+.tc-confirm-row dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--tc-text);
+    text-align: right;
+}
+
+.tc-confirm-row-total dd {
+    color: var(--tc-primary);
+    font-weight: 800;
+    font-size: 1.05rem;
+}
+
 .tc-step-circle {
     width: 44px;
     height: 44px;
@@ -2069,6 +2330,23 @@ h1, h2, h3, h4,
         border-radius: 0;
         box-shadow: none !important;
         background-color: transparent;
+    }
+
+    .tc-booking-offcanvas {
+        height: auto !important;
+        max-height: 85vh;
+        border-top-left-radius: 20px;
+        border-top-right-radius: 20px;
+    }
+
+    .tc-booking-offcanvas .tc-booking-card {
+        border: 0 !important;
+        border-radius: 0;
+        box-shadow: none !important;
+    }
+
+    .tc-profile-page {
+        padding-bottom: 5rem;
     }
 }
 

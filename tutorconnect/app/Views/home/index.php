@@ -166,7 +166,11 @@ $makeInitials = static function (string $name): string {
                                     <?php endif; ?>
                                 </div>
                                 <div class="tc-tutor-rating mt-1">
-                                    <i class="bi bi-star-fill tc-star" aria-hidden="true"></i>
+                                    <?php
+                                    $starRating = $avgRating;
+                                    $starSize = 'tc-stars-sm';
+                                    require dirname(__DIR__) . '/partials/star-rating.php';
+                                    ?>
                                     <span class="fw-semibold"><?= e(number_format($avgRating, 1)) ?></span>
                                     <span class="text-muted">(<?= $reviewCount ?> <?= $reviewCount === 1 ? 'review' : 'reviews' ?>)</span>
                                 </div>
