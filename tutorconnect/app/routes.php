@@ -41,6 +41,7 @@ $router->get('/tutor/courses/create', 'TutorCourseController@createForm');
 $router->post('/tutor/courses/create', 'TutorCourseController@store');
 $router->get('/tutor/courses/{id}/edit', 'TutorCourseController@editForm');
 $router->post('/tutor/courses/{id}/edit', 'TutorCourseController@update');
+$router->get('/tutor/courses/{id}/lessons', 'TutorLessonController@index');
 $router->get('/admin', 'AdminController@index');
 $router->get('/admin/tutors', 'AdminController@tutors');
 $router->get('/admin/users', 'AdminController@users');
@@ -76,6 +77,10 @@ $router->group('/api', function (Router $router): void {
     $router->post('/courses/{id}/submit', 'TutorCourseController@apiSubmit');
     $router->post('/courses/{id}/unpublish', 'TutorCourseController@apiUnpublish');
     $router->post('/courses/{id}/delete', 'TutorCourseController@apiDelete');
+    $router->post('/courses/{id}/lessons', 'TutorLessonController@apiStore');
+    $router->post('/courses/{id}/lessons/reorder', 'TutorLessonController@apiReorder');
+    $router->post('/courses/{id}/lessons/{lessonId}/update', 'TutorLessonController@apiUpdate');
+    $router->post('/courses/{id}/lessons/{lessonId}/delete', 'TutorLessonController@apiDelete');
 
     $router->get('/admin/stats', 'AdminController@apiStats');
     $router->post('/admin/tutors/{id}/verify', 'AdminController@apiToggleVerifyTutor');

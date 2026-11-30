@@ -41,6 +41,7 @@ if (!headers_sent()) {
         . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
         . "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; "
         . "img-src 'self' data: blob:; "
+        . "media-src 'self' blob:; "
         . "connect-src 'self'; "
         . "frame-ancestors 'none'; "
         . "base-uri 'self'; "

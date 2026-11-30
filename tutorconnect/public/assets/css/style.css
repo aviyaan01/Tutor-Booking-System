@@ -3052,6 +3052,46 @@ h1, h2, h3, h4,
     overflow: hidden;
 }
 
+.tc-lesson-row {
+    background-color: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    transition: border-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.tc-lesson-row:hover {
+    border-color: var(--tc-primary);
+}
+
+.tc-lesson-row.is-dragging {
+    opacity: 0.45;
+}
+
+.tc-lesson-row.is-drag-over {
+    border-color: var(--tc-primary);
+    box-shadow: 0 0 0 2px var(--tc-primary-tint);
+}
+
+.tc-lesson-drag-handle {
+    cursor: grab;
+    color: var(--tc-text-muted);
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.tc-lesson-pos {
+    color: var(--tc-text-muted);
+}
+
+.tc-video-meta-box {
+    background-color: var(--tc-surface-alt, rgba(31, 122, 122, 0.08));
+    border: 1px solid var(--tc-border);
+}
+
+.tc-sticky-card {
+    position: sticky;
+    top: 5.5rem;
+}
+
 /* ==========================================================================
    8. Responsive Breakpoints & Reduced Motion
    ========================================================================== */
