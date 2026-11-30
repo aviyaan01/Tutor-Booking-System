@@ -1,0 +1,327 @@
+<?php
+/**
+ * Course model for recorded video courses.
+ * All queries use PDO prepared statements exclusively.
+ */
+
+namespace App\Models;
+
+use App\Core\Model;
+use InvalidArgumentException;
+use PDO;
+
+class Course extends Model
+{
+    public const VALID_STATUSES = ['draft', 'pending', 'published', 'rejected'];
+    public const VALID_SORTS = ['newest', 'price_asc', 'price_desc', 'popular'];
+
+    /**
+     * Create a new course and return its inserted ID.
+     */
+    public function create(array $data): int
+    {
+        $status = isset($data['status']) ? strtolower(trim((string) $data['status'])) : 'draft';
+        if (!in_array($status, self::VALID_STATUSES, true)) {
+            throw new InvalidArgumentException("Invalid course status '{$status}'.");
+        }
+
+        $subjectId = isset($data['subject_id']) && $data['subject_id'] !== '' && $data['subject_id'] !== null
+            ? (int) $data['subject_id']
+            : null;
+        $price = number_format(max(0.0, (float) ($data['price'] ?? 0)), 2, '.', '');
+        $description = isset($data['description']) && trim((string) $data['description']) !== ''
+            ? trim((string) $data['description'])
+            : null;
+        $thumbnail = isset($data['thumbnail']) && trim((string) $data['thumbnail']) !== ''
+            ? trim((string) $data['thumbnail'])
+            : null;
+
+        $stmt = $this->db()->prepare(
+            'INSERT INTO courses (tutor_id, subject_id, title, description, thumbnail, price, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            (int) $data['tutor_id'],
+            $subjectId,
+            trim((string) $data['title']),
+            $description,
+            $thumbnail,
+            $price,
+            $status,
+        ]);
+
+        return (int) $this->db()->lastInsertId();
+    }
+
+    /**
+     * Update allowed fields on an existing course.
+     */
+    public function update(int $id, array $data): bool
+    {
+        $sets = [];
+        $params = [];
+
+        if (array_key_exists('subject_id', $data)) {
+            $sets[] = 'subject_id = ?';
+            $params[] = ($data['subject_id'] !== '' && $data['subject_id'] !== null)
+                ? (int) $data['subject_id']
+                : null;
+        }
+
+        if (array_key_exists('title', $data)) {
+            $sets[] = 'title = ?';
+            $params[] = trim((string) $data['title']);
+        }
+
+        if (array_key_exists('description', $data)) {
+            $desc = $data['description'] !== null ? trim((string) $data['description']) : null;
+            $sets[] = 'description = ?';
+            $params[] = ($desc !== '' ? $desc : null);
+        }
+
+        if (array_key_exists('thumbnail', $data)) {
+            $thumb = $data['thumbnail'] !== null ? trim((string) $data['thumbnail']) : null;
+            $sets[] = 'thumbnail = ?';
+            $params[] = ($thumb !== '' ? $thumb : null);
+        }
+
+        if (array_key_exists('price', $data)) {
+            $sets[] = 'price = ?';
+            $params[] = number_format(max(0.0, (float) $data['price']), 2, '.', '');
+        }
+
+        if (array_key_exists('status', $data)) {
+            $status = strtolower(trim((string) $data['status']));
+            if (!in_array($status, self::VALID_STATUSES, true)) {
+                throw new InvalidArgumentException("Invalid course status '{$status}'.");
+            }
+            $sets[] = 'status = ?';
+            $params[] = $status;
+        }
+
+        if (array_key_exists('reject_reason', $data)) {
+            $reason = $data['reject_reason'] !== null ? trim((string) $data['reject_reason']) : null;
+            $sets[] = 'reject_reason = ?';
+            $params[] = ($reason !== '' ? $reason : null);
+        }
+
+        if (empty($sets)) {
+            return false;
+        }
+
+        $params[] = $id;
+        $sql = 'UPDATE courses SET ' . implode(', ', $sets) . ' WHERE id = ?';
+        $stmt = $this->db()->prepare($sql);
+        return $stmt->execute($params);
+    }
+
+    /**
+     * Find a course by ID with tutor name, subject name, lesson count, total duration, and enrollment count.
+     */
+    public function findById(int $id): ?array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT c.id, c.tutor_id, c.subject_id, c.title, c.description, c.thumbnail,
+                    c.price, c.status, c.reject_reason, c.created_at, c.updated_at,
+                    u.name AS tutor_name, u.avatar AS tutor_avatar,
+                    s.name AS subject_name,
+                    (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
+                    (SELECT COALESCE(SUM(l.duration_seconds), 0) FROM lessons l WHERE l.course_id = c.id) AS total_duration,
+                    (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
+             FROM courses c
+             INNER JOIN users u ON u.id = c.tutor_id
+             LEFT JOIN subjects s ON s.id = c.subject_id
+             WHERE c.id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        return $row ? $this->normalizeRow($row) : null;
+    }
+
+    /**
+     * Return all courses owned by a tutor (all statuses), newest updated first.
+     */
+    public function forTutor(int $tutorId): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT c.id, c.tutor_id, c.subject_id, c.title, c.description, c.thumbnail,
+                    c.price, c.status, c.reject_reason, c.created_at, c.updated_at,
+                    u.name AS tutor_name, u.avatar AS tutor_avatar,
+                    s.name AS subject_name,
+                    (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
+                    (SELECT COALESCE(SUM(l.duration_seconds), 0) FROM lessons l WHERE l.course_id = c.id) AS total_duration,
+                    (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
+             FROM courses c
+             INNER JOIN users u ON u.id = c.tutor_id
+             LEFT JOIN subjects s ON s.id = c.subject_id
+             WHERE c.tutor_id = ?
+             ORDER BY c.updated_at DESC, c.id DESC'
+        );
+        $stmt->execute([$tutorId]);
+        return array_map([$this, 'normalizeRow'], $stmt->fetchAll());
+    }
+
+    /**
+     * Update a course's workflow status and optional rejection reason.
+     */
+    public function setStatus(int $id, string $status, ?string $reason = null): bool
+    {
+        $normalized = strtolower(trim($status));
+        if (!in_array($normalized, self::VALID_STATUSES, true)) {
+            throw new InvalidArgumentException("Invalid course status '{$status}'.");
+        }
+
+        $cleanReason = null;
+        if ($normalized === 'rejected' && $reason !== null && trim($reason) !== '') {
+            $cleanReason = mb_substr(trim($reason), 0, 255);
+        }
+
+        $stmt = $this->db()->prepare(
+            'UPDATE courses SET status = ?, reject_reason = ? WHERE id = ?'
+        );
+        return $stmt->execute([$normalized, $cleanReason, $id]);
+    }
+
+    /**
+     * Search published courses with filters, whitelisted sorting, and pagination.
+     *
+     * Supported filters: q, subject, price_type (free|paid), min_price, max_price, sort (newest|price_asc|price_desc|popular).
+     *
+     * @return array{items: array<int, array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
+     */
+    public function search(array $filters = [], int $page = 1, int $perPage = 12): array
+    {
+        $perPage = max(1, min(50, $perPage));
+        $page = max(1, $page);
+
+        $where = ['c.status = ?', 'u.status = ?'];
+        $params = ['published', 'active'];
+
+        if (isset($filters['q']) && trim((string) $filters['q']) !== '') {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim((string) $filters['q']));
+            $like = '%' . $escaped . '%';
+            $where[] = "(c.title LIKE ? ESCAPE '!' OR COALESCE(c.description, '') LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!' OR COALESCE(s.name, '') LIKE ? ESCAPE '!')";
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        $subjectFilter = $filters['subject'] ?? ($filters['subject_id'] ?? null);
+        if ($subjectFilter !== null && $subjectFilter !== '' && (int) $subjectFilter > 0) {
+            $where[] = 'c.subject_id = ?';
+            $params[] = (int) $subjectFilter;
+        }
+
+        $priceType = isset($filters['price_type']) ? strtolower(trim((string) $filters['price_type'])) : '';
+        if ($priceType === 'free') {
+            $where[] = 'c.price = ?';
+            $params[] = '0.00';
+        } elseif ($priceType === 'paid') {
+            $where[] = 'c.price > ?';
+            $params[] = '0.00';
+        }
+
+        if (isset($filters['min_price']) && $filters['min_price'] !== '' && is_numeric($filters['min_price'])) {
+            $where[] = 'c.price >= ?';
+            $params[] = number_format(max(0.0, (float) $filters['min_price']), 2, '.', '');
+        }
+
+        if (isset($filters['max_price']) && $filters['max_price'] !== '' && is_numeric($filters['max_price'])) {
+            $where[] = 'c.price <= ?';
+            $params[] = number_format(max(0.0, (float) $filters['max_price']), 2, '.', '');
+        }
+
+        $whereSql = implode(' AND ', $where);
+
+        $countSql = "SELECT COUNT(*)
+                     FROM courses c
+                     INNER JOIN users u ON u.id = c.tutor_id
+                     LEFT JOIN subjects s ON s.id = c.subject_id
+                     WHERE {$whereSql}";
+        $countStmt = $this->db()->prepare($countSql);
+        $this->bindParams($countStmt, $params);
+        $countStmt->execute();
+        $total = (int) $countStmt->fetchColumn();
+
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $totalPages));
+        $offset = ($page - 1) * $perPage;
+
+        $sortKey = isset($filters['sort']) ? strtolower(trim((string) $filters['sort'])) : 'newest';
+        $orderBy = match ($sortKey) {
+            'price_asc' => 'c.price ASC, c.created_at DESC, c.id DESC',
+            'price_desc' => 'c.price DESC, c.created_at DESC, c.id DESC',
+            'popular' => 'enrollment_count DESC, c.created_at DESC, c.id DESC',
+            default => 'c.created_at DESC, c.id DESC',
+        };
+
+        $sql = "SELECT c.id, c.tutor_id, c.subject_id, c.title, c.description, c.thumbnail,
+                       c.price, c.status, c.reject_reason, c.created_at, c.updated_at,
+                       u.name AS tutor_name, u.avatar AS tutor_avatar,
+                       s.name AS subject_name,
+                       (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
+                       (SELECT COALESCE(SUM(l.duration_seconds), 0) FROM lessons l WHERE l.course_id = c.id) AS total_duration,
+                       (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
+                FROM courses c
+                INNER JOIN users u ON u.id = c.tutor_id
+                LEFT JOIN subjects s ON s.id = c.subject_id
+                WHERE {$whereSql}
+                ORDER BY {$orderBy}
+                LIMIT ? OFFSET ?";
+
+        $stmt = $this->db()->prepare($sql);
+        $nextIndex = $this->bindParams($stmt, $params);
+        $stmt->bindValue($nextIndex, $perPage, PDO::PARAM_INT);
+        $stmt->bindValue($nextIndex + 1, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return [
+            'items' => array_map([$this, 'normalizeRow'], $stmt->fetchAll()),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => $totalPages,
+        ];
+    }
+
+    /**
+     * Delete a course by ID.
+     */
+    public function delete(int $id): bool
+    {
+        $stmt = $this->db()->prepare('DELETE FROM courses WHERE id = ?');
+        $stmt->execute([$id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Bind positional parameters with explicit types and return the next 1-based parameter index.
+     */
+    private function bindParams(\PDOStatement $stmt, array $params): int
+    {
+        $index = 1;
+        foreach ($params as $value) {
+            $type = is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR;
+            $stmt->bindValue($index, $value, $type);
+            $index++;
+        }
+        return $index;
+    }
+
+    /**
+     * Cast numeric fields consistently on a fetched course row.
+     */
+    private function normalizeRow(array $row): array
+    {
+        $row['id'] = (int) $row['id'];
+        $row['tutor_id'] = (int) $row['tutor_id'];
+        $row['subject_id'] = $row['subject_id'] !== null ? (int) $row['subject_id'] : null;
+        $row['price'] = (float) $row['price'];
+        $row['lesson_count'] = (int) ($row['lesson_count'] ?? 0);
+        $row['total_duration'] = (int) ($row['total_duration'] ?? 0);
+        $row['enrollment_count'] = (int) ($row['enrollment_count'] ?? 0);
+        return $row;
+    }
+}

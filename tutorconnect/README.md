@@ -160,6 +160,32 @@ tutorconnect/
 
 ---
 
+## Course Video Setup
+
+Recorded Courses store lesson MP4 videos **outside** the public webroot in `storage/videos/<courseId>/` (max **300 MB**, max **2K** `2560x1440`) and course thumbnails in `public/uploads/courses/` (JPG/PNG/WEBP, max **2 MB**).
+
+1. **Import the course tables and sample data** (after `schema.sql` and `seed.sql`):
+   ```powershell
+   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\courses.sql"
+   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\courses_seed.sql"
+   ```
+
+2. **Raise PHP upload limits on XAMPP** by editing `C:\xampp\php\php.ini` (Apache `mod_php` ignores `public/.user.ini`, though `public/.user.ini` is included for PHP-FPM/CGI hosts):
+   ```ini
+   upload_max_filesize = 320M
+   post_max_size = 330M
+   max_execution_time = 300
+   memory_limit = 256M
+   ```
+   **Restart Apache** in the XAMPP Control Panel after saving `php.ini`.
+
+3. **Verify your PHP limits and storage directories:**
+   ```powershell
+   C:\xampp\php\php.exe tutorconnect/tests/check_php_limits.php
+   ```
+
+---
+
 ## Demo Accounts (Seeded)
 
 All accounts in `database/seed.sql` share the demo password: **`Password123`**

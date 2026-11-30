@@ -11,6 +11,15 @@ tutorconnect/public/uploads/*
 !tutorconnect/public/uploads/avatars/
 tutorconnect/public/uploads/avatars/*
 !tutorconnect/public/uploads/avatars/.gitkeep
+!tutorconnect/public/uploads/avatars/.htaccess
+!tutorconnect/public/uploads/courses/
+tutorconnect/public/uploads/courses/*
+!tutorconnect/public/uploads/courses/.gitkeep
+!tutorconnect/public/uploads/courses/.htaccess
+
+# Course videos stored outside public webroot
+tutorconnect/storage/videos/*
+!tutorconnect/storage/videos/.gitkeep
 
 # Logs
 *.log
