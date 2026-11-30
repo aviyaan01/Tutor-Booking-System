@@ -81,6 +81,13 @@ if ($currentUser && !empty($currentUser['name'])) {
                     >Find tutors</a>
                 </li>
                 <li class="nav-item">
+                    <a
+                        class="nav-link<?= $isNavActive('/courses') ? ' active' : '' ?>"
+                        href="<?= e(url('courses')) ?>"
+                        <?= $isNavActive('/courses') ? 'aria-current="page"' : '' ?>
+                    >Courses</a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link tc-nav-link-muted" href="<?= e(url()) ?>#how-it-works">How it works</a>
                 </li>
 
@@ -119,7 +126,7 @@ if ($currentUser && !empty($currentUser['name'])) {
                             class="nav-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
                             href="<?= e(url('tutor/courses')) ?>"
                             <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
-                        >Courses</a>
+                        >My courses</a>
                     </li>
                     <li class="nav-item">
                         <a

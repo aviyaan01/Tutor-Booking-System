@@ -205,6 +205,90 @@ $makeInitials = static function (string $name): string {
 </section>
 <?php endif; ?>
 
+<!-- 2b. Popular courses strip (only rendered if published courses exist) -->
+<?php $popularCourses = $popularCourses ?? []; ?>
+<?php if (!empty($popularCourses)): ?>
+<section class="tc-home-section" aria-labelledby="popularCoursesHeading">
+    <div class="d-flex flex-column flex-md-row align-items-start align-items-md-end justify-content-between gap-2 mb-4">
+        <div>
+            <span class="tc-eyebrow mb-1">Recorded courses</span>
+            <h2 id="popularCoursesHeading" class="tc-home-section-title mb-1">Popular courses</h2>
+            <p class="text-muted mb-0">Self-paced video courses crafted by verified tutors.</p>
+        </div>
+        <a href="<?= e(url('courses')) ?>" class="btn btn-outline-primary btn-sm">
+            Explore all courses <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <?php foreach ($popularCourses as $course): ?>
+            <?php
+            $cid = (int) ($course['id'] ?? 0);
+            $price = (float) ($course['price'] ?? 0);
+            $isFree = $price <= 0;
+            $priceLabel = $isFree
+                ? 'Free'
+                : '$' . (floor($price) == $price ? number_format($price, 0) : number_format($price, 2));
+            $lessonCount = (int) ($course['lesson_count'] ?? 0);
+            $enrolledCount = (int) ($course['enrollment_count'] ?? 0);
+            $durSec = (int) ($course['total_duration'] ?? 0);
+            $totalMin = $durSec > 0 ? max(1, (int) round($durSec / 60)) : 0;
+            $durLabel = $totalMin >= 60
+                ? intdiv($totalMin, 60) . 'h' . ($totalMin % 60 > 0 ? ' ' . ($totalMin % 60) . 'm' : '')
+                : ($totalMin > 0 ? $totalMin . 'm' : '0m');
+            $thumbUrl = !empty($course['thumbnail']) ? course_thumb_url((string) $course['thumbnail']) : '';
+            ?>
+            <div class="col-12 col-md-6 col-lg-4">
+                <article class="card tc-card-hover tc-course-card h-100 overflow-hidden d-flex flex-column">
+                    <a href="<?= e(url('courses/' . $cid)) ?>" class="tc-course-thumb-wrap position-relative d-block text-decoration-none">
+                        <?php if ($thumbUrl !== ''): ?>
+                            <img
+                                src="<?= e($thumbUrl) ?>"
+                                alt="<?= e((string) $course['title']) ?>"
+                                class="tc-course-thumb w-100 h-100 object-fit-cover"
+                                loading="lazy"
+                            >
+                        <?php else: ?>
+                            <div class="tc-course-thumb-placeholder d-flex flex-column align-items-center justify-content-center h-100">
+                                <i class="bi bi-play-btn fs-1 mb-1" aria-hidden="true"></i>
+                                <span class="small">Recorded course</span>
+                            </div>
+                        <?php endif; ?>
+                        <span class="tc-badge <?= $isFree ? 'tc-badge-confirmed' : 'tc-badge-coral' ?> tc-course-status-pill position-absolute top-0 end-0 m-3">
+                            <?= e($priceLabel) ?>
+                        </span>
+                    </a>
+                    <div class="card-body p-4 d-flex flex-column flex-grow-1">
+                        <div class="mb-2">
+                            <span class="tc-chip tc-chip-teal"><?= e((string) ($course['subject_name'] ?? 'General')) ?></span>
+                        </div>
+                        <h3 class="h5 fw-bold mb-1 tc-course-card-title">
+                            <a href="<?= e(url('courses/' . $cid)) ?>" class="text-decoration-none text-reset stretched-link">
+                                <?= e((string) $course['title']) ?>
+                            </a>
+                        </h3>
+                        <p class="small text-body-secondary mb-3">
+                            <i class="bi bi-person-circle me-1" aria-hidden="true"></i><?= e((string) ($course['tutor_name'] ?? 'Verified tutor')) ?>
+                        </p>
+                        <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto pt-3 border-top">
+                            <span>
+                                <i class="bi bi-collection-play me-1" aria-hidden="true"></i><?= $lessonCount ?> <?= $lessonCount === 1 ? 'lesson' : 'lessons' ?>
+                            </span>
+                            <span>
+                                <i class="bi bi-clock me-1" aria-hidden="true"></i><?= e($durLabel) ?>
+                            </span>
+                            <span class="ms-auto">
+                                <i class="bi bi-people me-1" aria-hidden="true"></i><?= $enrolledCount ?> enrolled
+                            </span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</section>
+<?php endif; ?>
+
 <!-- 3. How it works (3 numbered cards with teal-tint icon squares) -->
 <section id="how-it-works" class="tc-home-section tc-anchor-target" aria-labelledby="howItWorksHeading">
     <div class="mb-4">

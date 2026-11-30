@@ -11,9 +11,13 @@ use App\Core\Router;
 // Temporary home route rendering a simple view
 $router->get('/', 'HomeController@index');
 
-// Public tutor pages
+// Public tutor & course pages
 $router->get('/tutors', 'TutorController@index');
 $router->get('/tutors/{id}', 'TutorController@show');
+$router->get('/courses', 'CourseController@index');
+
+// Protected video lesson streaming (access control handled in VideoController)
+$router->get('/video/{lessonId}', 'VideoController@stream');
 
 // Authentication pages
 $router->get('/login', 'AuthController@showLogin');
@@ -52,6 +56,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
+    $router->get('/courses', 'Api\CourseApiController@index');
 
     $router->get('/bookings/history', 'Api\BookingApiController@history');
     $router->post('/bookings', 'Api\BookingApiController@create');
