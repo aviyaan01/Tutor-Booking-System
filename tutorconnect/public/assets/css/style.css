@@ -186,6 +186,32 @@ h1, h2, h3, h4,
     outline-offset: 2px;
 }
 
+/* Accessible Skip-to-Content link (visible on keyboard focus) */
+.tc-skip-link {
+    position: fixed;
+    top: -100px;
+    left: 1rem;
+    z-index: 2100;
+    background-color: var(--tc-primary);
+    color: var(--tc-primary-text);
+    padding: 0.6rem 1.1rem;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+    box-shadow: var(--tc-shadow-md);
+    transition: top 0.16s ease;
+}
+
+.tc-skip-link:focus {
+    top: 1rem;
+    color: var(--tc-primary-text);
+}
+
+#mainContent:focus {
+    outline: none;
+}
+
 /* ==========================================================================
    3. Global Layout: Container, Navbar, Page Header, Alerts, Toasts, Footer
    ========================================================================== */
@@ -197,6 +223,29 @@ h1, h2, h3, h4,
 .tc-main {
     padding-top: 2rem;
     padding-bottom: 3rem;
+    animation: tc-fade-in 0.18s ease-out both;
+}
+
+@keyframes tc-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes tc-toast-in {
+    from {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
 }
 
 .tc-anchor-target {
@@ -459,6 +508,10 @@ h1, h2, h3, h4,
     box-shadow: var(--tc-shadow-md);
     overflow: hidden;
     width: min(360px, calc(100vw - 1.5rem));
+}
+
+.tc-toast.show {
+    animation: tc-toast-in 0.18s ease-out both;
 }
 
 .tc-toast-inner {
@@ -2846,7 +2899,7 @@ h1, h2, h3, h4,
 .tc-spinner-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(250, 246, 239, 0.8);
+    background: rgba(250, 246, 239, 0.72);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2854,7 +2907,55 @@ h1, h2, h3, h4,
 }
 
 [data-bs-theme="dark"] .tc-spinner-overlay {
-    background: rgba(12, 29, 32, 0.84);
+    background: rgba(12, 29, 32, 0.78);
+}
+
+.tc-spinner-badge {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+    background-color: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    box-shadow: var(--tc-shadow-md);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tc-spinner-ring {
+    width: 2rem;
+    height: 2rem;
+    color: var(--tc-primary);
+}
+
+/* Error Pages (403, 404, 500) */
+.tc-error-shell {
+    max-width: 520px;
+    margin: 2rem auto;
+}
+
+.tc-error-card {
+    background-color: var(--tc-surface);
+}
+
+.tc-error-icon-circle {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.25rem;
+}
+
+.tc-error-title {
+    font-family: var(--tc-font-serif);
+    font-weight: 400 !important;
+    font-size: clamp(1.85rem, 3.2vw, 2.35rem);
+    line-height: 1.15;
+    color: var(--tc-text);
 }
 
 .tc-toast-container {

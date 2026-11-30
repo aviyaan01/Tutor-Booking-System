@@ -133,8 +133,13 @@
     const darkToggleIcon = document.getElementById('darkModeIcon');
 
     function syncDarkModeIcon(theme) {
-        if (!darkToggleIcon) return;
-        darkToggleIcon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+        if (darkToggleIcon) {
+            darkToggleIcon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+        }
+        const themeMeta = document.getElementById('tcThemeColorMeta');
+        if (themeMeta) {
+            themeMeta.setAttribute('content', theme === 'dark' ? '#0C1D20' : '#FAF6EF');
+        }
     }
 
     if (darkToggleBtn) {
@@ -282,10 +287,14 @@
         });
     }
 
-    // 3. Student Bookings Page: Cancel & Review
+    // 3. Student Bookings Page: Cancel & Review (with inline button spinners)
     document.querySelectorAll('.js-cancel-booking').forEach((btn) => {
         btn.addEventListener('click', async () => {
+            if (btn.disabled) return;
             const id = btn.dataset.bookingId;
+            const origText = btn.textContent || 'Cancel';
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Cancelling...';
             try {
                 const res = await apiFetch(`api/bookings/${id}/cancel`, {
                     method: 'POST',
@@ -293,7 +302,10 @@
                 });
                 showToast(res.message, 'success');
                 window.location.reload();
-            } catch (_) {}
+            } catch (_) {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
         });
     });
 
@@ -310,6 +322,12 @@
             e.preventDefault();
             if (!reviewForm.checkValidity()) return;
             const id = document.getElementById('reviewBookingId').value;
+            const submitBtn = reviewForm.querySelector('button[type="submit"]');
+            const origText = submitBtn?.textContent || 'Submit review';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Submitting...';
+            }
             try {
                 const res = await apiFetch(`api/bookings/${id}/review`, {
                     method: 'POST',
@@ -320,7 +338,12 @@
                 });
                 showToast(res.message, 'success');
                 window.location.reload();
-            } catch (_) {}
+            } catch (_) {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = origText;
+                }
+            }
         });
     }
 
@@ -427,7 +450,7 @@
                     labels: stats.bookings_by_status.map((r) => r.status.toUpperCase()),
                     datasets: [{
                         data: stats.bookings_by_status.map((r) => Number(r.total)),
-                        backgroundColor: ['#ffc107', '#198754', '#dc3545', '#6c757d', '#0d6efd'],
+                        backgroundColor: ['#C98A1B', '#1F7A7A', '#C75B3C', '#CFC6B4', '#12343B'],
                     }],
                 },
                 options: { responsive: true, plugins: { legend: { position: 'bottom' } } },
@@ -443,7 +466,7 @@
                     datasets: [{
                         label: 'Bookings',
                         data: stats.bookings_by_subject.map((r) => Number(r.total)),
-                        backgroundColor: '#0d6efd',
+                        backgroundColor: '#1F7A7A',
                     }],
                 },
                 options: {

@@ -177,7 +177,7 @@ $makeInitials = static function (string $name): string {
                             </div>
 
                             <div class="tc-tutor-rate text-end">
-                                <span class="tc-tutor-rate-amount">&#2547;<?= e(number_format($hourlyRate, 0)) ?></span>
+                                <span class="tc-tutor-rate-amount">$<?= e(number_format($hourlyRate, 0)) ?></span>
                                 <span class="tc-tutor-rate-unit">/hr</span>
                             </div>
                         </div>

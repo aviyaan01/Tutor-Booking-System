@@ -25,6 +25,10 @@ $flashItems = array_filter([
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0C1D20" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" id="tcThemeColorMeta" content="<?= $initialTheme === 'dark' ? '#0C1D20' : '#FAF6EF' ?>">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F7A7A'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='central' text-anchor='middle' fill='%23FFFFFF' font-family='Inter,system-ui,sans-serif' font-weight='700' font-size='38'%3ET%3C/text%3E%3C/svg%3E">
     <?= csrf_meta() ?>
     <meta name="base-url" content="<?= e(rtrim(url(), '/')) ?>">
     <title><?= e($title) ?></title>
@@ -40,10 +44,14 @@ $flashItems = array_filter([
 </head>
 <body class="d-flex flex-column min-vh-100 tc-page-body">
 
-<!-- Global Fetch loading spinner overlay -->
+<a href="#mainContent" class="tc-skip-link">Skip to main content</a>
+
+<!-- Global Fetch loading spinner overlay (soft teal on translucent sand/dark) -->
 <div id="globalSpinner" class="tc-spinner-overlay d-none" role="status" aria-live="polite" aria-label="Loading">
-    <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" aria-hidden="true"></div>
-    <span class="visually-hidden">Loading...</span>
+    <div class="tc-spinner-badge">
+        <div class="spinner-border tc-spinner-ring" aria-hidden="true"></div>
+        <span class="visually-hidden">Loading...</span>
+    </div>
 </div>
 
 <!-- Toast container for Fetch API feedback -->
@@ -51,7 +59,7 @@ $flashItems = array_filter([
 
 <?php require __DIR__ . '/navbar.php'; ?>
 
-<main class="container tc-container tc-main flex-grow-1">
+<main id="mainContent" tabindex="-1" class="container tc-container tc-main flex-grow-1">
     <!-- Server-rendered flash messages -->
     <div id="flashArea" class="tc-flash-area<?= empty($flashItems) ? '' : ' mb-4' ?>">
         <?php foreach ($flashItems as $item): ?>
