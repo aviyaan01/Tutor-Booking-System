@@ -166,3 +166,107 @@ Ref: reviews.booking_id - bookings.id [delete: cascade]
 Ref: reviews.student_id > users.id [delete: cascade]
 Ref: reviews.tutor_id > tutor_profiles.user_id [delete: cascade]
 Ref: notifications.user_id > users.id [delete: cascade]
+
+// Recorded Courses Enums & Tables
+Enum course_status {
+  draft
+  pending
+  published
+  rejected
+}
+
+Enum payment_status {
+  pending
+  paid
+  failed
+}
+
+Table courses {
+  id int [pk, increment]
+  tutor_id int [not null]
+  subject_id int [null]
+  title varchar(150) [not null]
+  description text [null]
+  thumbnail varchar(255) [null]
+  price decimal(8,2) [not null, default: 0.00]
+  status course_status [not null, default: 'draft']
+  reject_reason varchar(255) [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    status [name: 'idx_courses_status']
+    price [name: 'idx_courses_price']
+    tutor_id [name: 'idx_courses_tutor']
+  }
+}
+
+Table lessons {
+  id int [pk, increment]
+  course_id int [not null]
+  title varchar(150) [not null]
+  description text [null]
+  video_path varchar(255) [not null, note: 'Stored outside webroot in storage/videos/<course_id>/<random>.mp4']
+  duration_seconds int [null]
+  width smallint [not null]
+  height smallint [not null]
+  file_size bigint [not null]
+  position int [not null]
+  is_free_preview tinyint(1) [not null, default: 0]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (course_id, position) [unique, name: 'uniq_lessons_course_position']
+  }
+}
+
+Table enrollments {
+  id int [pk, increment]
+  student_id int [not null]
+  course_id int [not null]
+  price_paid decimal(8,2) [not null, default: 0.00]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (student_id, course_id) [unique, name: 'uniq_enrollments_student_course']
+    course_id [name: 'idx_enrollments_course']
+  }
+}
+
+Table payments {
+  id int [pk, increment]
+  enrollment_id int [null]
+  student_id int [not null]
+  course_id int [not null]
+  amount decimal(8,2) [not null]
+  status payment_status [not null, default: 'pending']
+  reference varchar(64) [not null, unique]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (student_id, course_id) [name: 'idx_payments_student_course']
+  }
+}
+
+Table lesson_progress {
+  id int [pk, increment]
+  student_id int [not null]
+  lesson_id int [not null]
+  completed_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (student_id, lesson_id) [unique, name: 'uniq_lesson_progress_student_lesson']
+  }
+}
+
+// Recorded Courses Foreign Keys
+Ref: courses.tutor_id > users.id [delete: cascade]
+Ref: courses.subject_id > subjects.id [delete: set null]
+Ref: lessons.course_id > courses.id [delete: cascade]
+Ref: enrollments.student_id > users.id [delete: cascade]
+Ref: enrollments.course_id > courses.id [delete: cascade]
+Ref: payments.enrollment_id > enrollments.id [delete: set null]
+Ref: payments.student_id > users.id [delete: cascade]
+Ref: payments.course_id > courses.id [delete: cascade]
+Ref: lesson_progress.student_id > users.id [delete: cascade]
+Ref: lesson_progress.lesson_id > lessons.id [delete: cascade]
