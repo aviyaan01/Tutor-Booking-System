@@ -30,6 +30,27 @@ class FileUploader
      */
     public function uploadAvatar(array $file, ?string $oldFilename = null): array
     {
+        return $this->uploadImage($file, $oldFilename, 'avatar_', 'Avatar uploaded successfully.');
+    }
+
+    /**
+     * Validate and store an uploaded course thumbnail image, deleting the previous thumbnail if replaced.
+     *
+     * @return array{ok:bool, filename:?string, message:string}
+     */
+    public function uploadCourseThumbnail(array $file, ?string $oldFilename = null): array
+    {
+        return $this->uploadImage($file, $oldFilename, 'course_', 'Thumbnail uploaded successfully.');
+    }
+
+    /**
+     * Shared image upload handler: validates MIME via finfo + getimagesize, generates random name,
+     * moves the uploaded file, and removes any previous file.
+     *
+     * @return array{ok:bool, filename:?string, message:string}
+     */
+    private function uploadImage(array $file, ?string $oldFilename, string $prefix, string $successMessage): array
+    {
         $validation = $this->validateImageFile($file);
         if (!$validation['ok']) {
             return ['ok' => false, 'filename' => null, 'message' => $validation['message']];
@@ -39,7 +60,7 @@ class FileUploader
             return ['ok' => false, 'filename' => null, 'message' => 'Could not prepare upload directory.'];
         }
 
-        $filename = 'avatar_' . bin2hex(random_bytes(16)) . '.' . $validation['ext'];
+        $filename = $prefix . bin2hex(random_bytes(16)) . '.' . $validation['ext'];
         $destination = rtrim($this->uploadDir, '/\\') . DIRECTORY_SEPARATOR . $filename;
 
         if (!is_uploaded_file($file['tmp_name']) || !move_uploaded_file($file['tmp_name'], $destination)) {
@@ -48,7 +69,7 @@ class FileUploader
 
         $this->deleteOldFile($oldFilename);
 
-        return ['ok' => true, 'filename' => $filename, 'message' => 'Avatar uploaded successfully.'];
+        return ['ok' => true, 'filename' => $filename, 'message' => $successMessage];
     }
 
     /**

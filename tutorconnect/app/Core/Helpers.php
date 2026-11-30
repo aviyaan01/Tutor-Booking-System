@@ -120,6 +120,19 @@ if (!function_exists('upload_url')) {
     }
 }
 
+if (!function_exists('course_thumb_url')) {
+    /**
+     * Build a URL for uploaded course thumbnails in public/uploads/courses.
+     */
+    function course_thumb_url(?string $filename): string
+    {
+        if (!$filename) {
+            return '';
+        }
+        return url('uploads/courses/' . ltrim($filename, '/'));
+    }
+}
+
 if (!function_exists('flash_old')) {
     /**
      * Store submitted form input (excluding passwords) in session for one redirect.

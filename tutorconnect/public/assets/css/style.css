@@ -3014,6 +3014,44 @@ h1, h2, h3, h4,
     white-space: nowrap;
 }
 
+/* Recorded Courses cards & thumbnails */
+.tc-course-thumb-wrap {
+    aspect-ratio: 16 / 9;
+    background-color: var(--tc-surface-alt, rgba(18, 52, 59, 0.06));
+    border-bottom: 1px solid var(--tc-border);
+}
+
+.tc-course-thumb-placeholder {
+    color: var(--tc-text-muted);
+    background-color: var(--tc-surface-alt, rgba(18, 52, 59, 0.06));
+}
+
+.tc-course-status-pill {
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.tc-badge-neutral {
+    background-color: var(--tc-surface-alt, rgba(18, 52, 59, 0.1));
+    color: var(--tc-text);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-price-free {
+    color: var(--tc-primary);
+}
+
+.tc-price-paid {
+    color: var(--tc-text);
+}
+
+.tc-line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 /* ==========================================================================
    8. Responsive Breakpoints & Reduced Motion
    ========================================================================== */

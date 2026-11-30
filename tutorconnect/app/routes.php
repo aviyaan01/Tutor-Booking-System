@@ -36,6 +36,11 @@ $router->get('/tutor/profile', 'TutorDashboardController@showProfile');
 $router->post('/tutor/profile', 'TutorDashboardController@updateProfile');
 $router->get('/tutor/availability', 'TutorDashboardController@showAvailability');
 $router->post('/tutor/availability', 'TutorDashboardController@createAvailability');
+$router->get('/tutor/courses', 'TutorCourseController@index');
+$router->get('/tutor/courses/create', 'TutorCourseController@createForm');
+$router->post('/tutor/courses/create', 'TutorCourseController@store');
+$router->get('/tutor/courses/{id}/edit', 'TutorCourseController@editForm');
+$router->post('/tutor/courses/{id}/edit', 'TutorCourseController@update');
 $router->get('/admin', 'AdminController@index');
 $router->get('/admin/tutors', 'AdminController@tutors');
 $router->get('/admin/users', 'AdminController@users');
@@ -67,6 +72,10 @@ $router->group('/api', function (Router $router): void {
     $router->post('/slots/{id}/delete', 'Api\SlotController@delete');
     $router->post('/slots/{id}/block', 'Api\SlotController@block');
     $router->post('/slots/{id}/unblock', 'Api\SlotController@unblock');
+
+    $router->post('/courses/{id}/submit', 'TutorCourseController@apiSubmit');
+    $router->post('/courses/{id}/unpublish', 'TutorCourseController@apiUnpublish');
+    $router->post('/courses/{id}/delete', 'TutorCourseController@apiDelete');
 
     $router->get('/admin/stats', 'AdminController@apiStats');
     $router->post('/admin/tutors/{id}/verify', 'AdminController@apiToggleVerifyTutor');

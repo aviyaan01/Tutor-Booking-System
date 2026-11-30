@@ -127,4 +127,19 @@ class Enrollment extends Model
         $stmt->execute([$courseId]);
         return (int) $stmt->fetchColumn();
     }
+
+    /**
+     * Return true if the course has at least one paid enrollment (price_paid > 0).
+     */
+    public function hasPaidEnrollments(int $courseId): bool
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT 1
+             FROM enrollments
+             WHERE course_id = ? AND price_paid > ?
+             LIMIT 1'
+        );
+        $stmt->execute([$courseId, '0.00']);
+        return (bool) $stmt->fetchColumn();
+    }
 }

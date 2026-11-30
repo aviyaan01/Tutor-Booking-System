@@ -116,6 +116,13 @@ if ($currentUser && !empty($currentUser['name'])) {
                     </li>
                     <li class="nav-item">
                         <a
+                            class="nav-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/courses')) ?>"
+                            <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
+                        >Courses</a>
+                    </li>
+                    <li class="nav-item">
+                        <a
                             class="nav-link<?= $isNavActive('/tutor/profile', true) ? ' active' : '' ?>"
                             href="<?= e(url('tutor/profile')) ?>"
                             <?= $isNavActive('/tutor/profile', true) ? 'aria-current="page"' : '' ?>
