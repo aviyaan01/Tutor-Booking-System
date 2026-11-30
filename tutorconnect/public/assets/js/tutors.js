@@ -1,5 +1,5 @@
 /**
- * Client-side search, filtering, sorting, and pagination for /tutors.
+ * Client-side search, filtering, sorting, active-filter chips, and pagination for /tutors.
  * Renders all tutor cards via safe DOM element construction (no innerHTML with user data).
  */
 
@@ -14,6 +14,8 @@
     const countBadge = document.getElementById('tutorCountBadge');
     const paginationNav = document.getElementById('tutorPaginationNav');
     const paginationList = document.getElementById('tutorPaginationList');
+    const activeFilterChipsEl = document.getElementById('activeFilterChips');
+    const activeFilterCountBadge = document.getElementById('activeFilterCountBadge');
 
     const queryInput = document.getElementById('filterQuery');
     const subjectSelect = document.getElementById('filterSubject');
@@ -21,6 +23,7 @@
     const maxPriceInput = document.getElementById('filterMaxPrice');
     const modeSelect = document.getElementById('filterMode');
     const sortSelect = document.getElementById('filterSort');
+    const sortSidebarSelect = document.getElementById('filterSortSidebar');
     const resetBtn = document.getElementById('resetTutorFiltersBtn');
 
     let currentPage = 1;
@@ -29,9 +32,11 @@
 
     const MODE_LABELS = {
         online: 'Online',
-        offline: 'In-Person',
-        both: 'Online & In-Person',
+        offline: 'In-person',
+        both: 'Online & in-person',
     };
+
+    const AVATAR_CLASSES = ['tc-avatar-teal', 'tc-avatar-ink', 'tc-avatar-coral'];
 
     function buildAppUrl(path) {
         const clean = String(path || '').replace(/^\/+/, '');
@@ -50,105 +55,130 @@
     function getInitials(name) {
         const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
         if (parts.length === 0) return 'T';
-        return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join('');
+        if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+        return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+    }
+
+    function getAvatarToneClass(tutor) {
+        const id = Math.abs(Number(tutor.user_id || 0));
+        return AVATAR_CLASSES[id % AVATAR_CLASSES.length];
+    }
+
+    function formatPrice(hourlyRate) {
+        const num = Number(hourlyRate || 0);
+        const rounded = Math.round(num * 100) / 100;
+        const formatted = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+        return `$${formatted}`;
     }
 
     function createAvatarNode(tutor) {
         const name = String(tutor.name || 'Tutor');
         const avatarUrl = typeof tutor.avatar_url === 'string' ? tutor.avatar_url.trim() : '';
+        const toneClass = getAvatarToneClass(tutor);
+
+        const makeFallback = () => {
+            const fallback = createEl('span', `tc-tutor-avatar-56 ${toneClass}`, getInitials(name));
+            fallback.setAttribute('aria-hidden', 'true');
+            return fallback;
+        };
 
         if (avatarUrl !== '') {
             const img = document.createElement('img');
             img.src = avatarUrl;
-            img.alt = `${name} avatar`;
-            img.className = 'tc-avatar rounded-circle object-fit-cover border';
+            img.alt = `${name} profile photo`;
+            img.className = 'tc-tutor-avatar-56 tc-tutor-avatar-img rounded-circle object-fit-cover';
             img.addEventListener('error', () => {
-                const fallback = createEl(
-                    'div',
-                    'tc-avatar-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center',
-                    getInitials(name)
-                );
-                fallback.setAttribute('aria-hidden', 'true');
-                img.replaceWith(fallback);
+                img.replaceWith(makeFallback());
             });
             return img;
         }
 
-        const placeholder = createEl(
-            'div',
-            'tc-avatar-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center',
-            getInitials(name)
-        );
-        placeholder.setAttribute('aria-hidden', 'true');
-        return placeholder;
+        return makeFallback();
     }
 
     function renderTutorCard(tutor) {
-        const col = createEl('div', 'col-12 col-md-6 col-lg-4');
-        const card = createEl('div', 'card h-100 shadow-sm border-0');
-        const body = createEl('div', 'card-body d-flex flex-column');
+        const col = createEl('div', 'col-12 col-md-6');
+        const card = createEl('article', 'card tc-card-hover tc-tutor-card h-100');
+        const body = createEl('div', 'card-body tc-tutor-card-body d-flex flex-column');
 
-        // Header: Avatar, Name, Rating, Hourly Rate
-        const header = createEl('div', 'd-flex align-items-center gap-3 mb-3');
+        // Top row: 56px solid-color avatar (or photo) + Name + Verified chip + Star row
+        const header = createEl('div', 'd-flex align-items-start gap-3 mb-3');
         header.appendChild(createAvatarNode(tutor));
 
-        const titleWrap = createEl('div', 'flex-grow-1 min-w-0');
-        const nameHeading = createEl('h2', 'h5 fw-bold mb-0 text-truncate', tutor.name || 'Tutor');
-        titleWrap.appendChild(nameHeading);
+        const info = createEl('div', 'flex-grow-1 min-w-0');
+        const nameRow = createEl('div', 'd-flex align-items-center flex-wrap gap-2 mb-1');
+        const nameHeading = createEl('h2', 'tc-tutor-card-name mb-0 text-truncate', tutor.name || 'Tutor');
+        nameRow.appendChild(nameHeading);
 
-        const ratingRow = createEl('div', 'small text-warning');
-        const starIcon = createEl('i', 'bi bi-star-fill me-1');
+        if (Number(tutor.verified) === 1) {
+            const verifiedChip = createEl('span', 'tc-chip-teal tc-verified-chip');
+            const checkIcon = createEl('i', 'bi bi-patch-check-fill');
+            checkIcon.setAttribute('aria-hidden', 'true');
+            verifiedChip.appendChild(checkIcon);
+            verifiedChip.appendChild(document.createTextNode('Verified'));
+            nameRow.appendChild(verifiedChip);
+        }
+        info.appendChild(nameRow);
+
+        const ratingRow = createEl('div', 'tc-tutor-card-rating');
+        const starIcon = createEl('i', 'bi bi-star-fill tc-star');
         starIcon.setAttribute('aria-hidden', 'true');
         ratingRow.appendChild(starIcon);
 
         const avgRating = Number(tutor.avg_rating || 0).toFixed(1);
         const reviewCount = Number(tutor.review_count || 0);
-        ratingRow.appendChild(document.createTextNode(avgRating + ' '));
-        const reviewSpan = createEl(
-            'span',
-            'text-body-secondary',
-            `(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})`
+        ratingRow.appendChild(createEl('span', 'fw-bold', avgRating));
+        ratingRow.appendChild(
+            createEl('span', 'text-muted', `(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})`)
         );
-        ratingRow.appendChild(reviewSpan);
-        titleWrap.appendChild(ratingRow);
-        header.appendChild(titleWrap);
+        info.appendChild(ratingRow);
 
-        const rateText = `$${Number(tutor.hourly_rate || 0).toFixed(2)}/hr`;
-        header.appendChild(createEl('span', 'fw-bold text-primary text-nowrap', rateText));
+        header.appendChild(info);
         body.appendChild(header);
 
-        // Mode & Verified badges
-        const badgeRow = createEl('div', 'mb-2 d-flex flex-wrap gap-1');
-        const modeKey = String(tutor.mode || 'online');
-        badgeRow.appendChild(
-            createEl('span', 'badge bg-info-subtle text-info-emphasis', MODE_LABELS[modeKey] || 'Online')
-        );
-        if (Number(tutor.verified) === 1) {
-            badgeRow.appendChild(createEl('span', 'badge text-bg-success', 'Verified'));
-        }
-        body.appendChild(badgeRow);
-
-        // Subjects
-        const subjectsWrap = createEl('div', 'mb-2 d-flex flex-wrap gap-1');
+        // Subject chips (neutral)
+        const subjectsWrap = createEl('div', 'd-flex flex-wrap gap-1 mb-3');
         const subjects = Array.isArray(tutor.subjects) ? tutor.subjects : [];
         if (subjects.length > 0) {
-            subjects.forEach((sub) => {
-                subjectsWrap.appendChild(createEl('span', 'badge text-bg-secondary', sub.name || ''));
+            const visibleSubjects = subjects.slice(0, 4);
+            visibleSubjects.forEach((sub) => {
+                subjectsWrap.appendChild(createEl('span', 'tc-chip', sub.name || ''));
             });
+            if (subjects.length > visibleSubjects.length) {
+                subjectsWrap.appendChild(createEl('span', 'tc-chip', `+${subjects.length - visibleSubjects.length}`));
+            }
         } else {
-            subjectsWrap.appendChild(createEl('span', 'small text-body-secondary', 'No subjects listed'));
+            subjectsWrap.appendChild(createEl('span', 'small text-muted', 'General tutoring'));
         }
         body.appendChild(subjectsWrap);
 
-        // Bio snippet
+        // Bio clamped to 2 lines in muted text
         const rawBio = String(tutor.bio || '').trim();
-        const bioSnippet = rawBio.length > 125 ? `${rawBio.slice(0, 122)}...` : (rawBio || 'Verified tutor ready to help.');
-        body.appendChild(createEl('p', 'small text-body-secondary flex-grow-1 mb-3', bioSnippet));
+        body.appendChild(
+            createEl('p', 'tc-tutor-card-bio mb-0', rawBio || 'Verified tutor ready to help you master your coursework.')
+        );
 
-        // View Profile link
-        const profileLink = createEl('a', 'btn btn-primary btn-sm w-100 mt-auto', 'View Profile');
+        // 1px divider
+        body.appendChild(createEl('hr', 'tc-tutor-card-divider'));
+
+        // Footer: Price ($45/hr) + coral-tint mode chip + small primary "View profile" stretched-link
+        const footer = createEl('div', 'tc-tutor-card-footer mt-auto');
+
+        const priceWrap = createEl('div', 'tc-tutor-price');
+        priceWrap.appendChild(createEl('span', 'tc-tutor-price-value', formatPrice(tutor.hourly_rate)));
+        priceWrap.appendChild(createEl('span', 'tc-tutor-price-unit', '/hr'));
+        footer.appendChild(priceWrap);
+
+        const rightMeta = createEl('div', 'd-flex align-items-center flex-wrap gap-2 justify-content-end');
+        const modeKey = String(tutor.mode || 'online');
+        rightMeta.appendChild(createEl('span', 'tc-chip-coral', MODE_LABELS[modeKey] || 'Online'));
+
+        const profileLink = createEl('a', 'btn btn-primary btn-sm tc-tutor-profile-btn stretched-link', 'View profile');
         profileLink.href = buildAppUrl(`tutors/${encodeURIComponent(String(tutor.user_id))}`);
-        body.appendChild(profileLink);
+        rightMeta.appendChild(profileLink);
+
+        footer.appendChild(rightMeta);
+        body.appendChild(footer);
 
         card.appendChild(body);
         col.appendChild(card);
@@ -157,31 +187,48 @@
 
     function renderLoading() {
         const skeletons = [];
-        for (let i = 0; i < 6; i++) {
-            const col = createEl('div', 'col-12 col-md-6 col-lg-4');
-            const card = createEl('div', 'card h-100 shadow-sm border-0');
+        for (let i = 0; i < 4; i++) {
+            const col = createEl('div', 'col-12 col-md-6');
+            const card = createEl('div', 'card tc-tutor-card h-100');
             card.setAttribute('aria-hidden', 'true');
 
-            const body = createEl('div', 'card-body d-flex flex-column placeholder-glow');
+            const body = createEl('div', 'card-body tc-tutor-card-body d-flex flex-column');
 
-            const header = createEl('div', 'd-flex align-items-center gap-3 mb-3');
-            const avatarPh = createEl('span', 'placeholder rounded-circle tc-avatar');
-            header.appendChild(avatarPh);
+            // Top row skeleton
+            const header = createEl('div', 'd-flex align-items-start gap-3 mb-3');
+            header.appendChild(createEl('span', 'tc-skeleton tc-skeleton-avatar'));
 
-            const titleWrap = createEl('div', 'flex-grow-1');
-            titleWrap.appendChild(createEl('span', 'placeholder col-8 mb-2 d-block'));
-            titleWrap.appendChild(createEl('span', 'placeholder col-5 d-block'));
-            header.appendChild(titleWrap);
+            const info = createEl('div', 'flex-grow-1 pt-1');
+            const titleRow = createEl('div', 'd-flex gap-2 mb-2');
+            titleRow.appendChild(createEl('span', 'tc-skeleton tc-skeleton-line w-50'));
+            titleRow.appendChild(createEl('span', 'tc-skeleton tc-skeleton-pill'));
+            info.appendChild(titleRow);
+            info.appendChild(createEl('span', 'tc-skeleton tc-skeleton-line tc-skeleton-sm w-25'));
+            header.appendChild(info);
             body.appendChild(header);
 
-            const badges = createEl('div', 'd-flex gap-1 mb-2');
-            badges.appendChild(createEl('span', 'placeholder col-3 rounded-pill'));
-            badges.appendChild(createEl('span', 'placeholder col-3 rounded-pill'));
-            body.appendChild(badges);
+            // Subject chips skeleton
+            const chips = createEl('div', 'd-flex gap-2 mb-3');
+            chips.appendChild(createEl('span', 'tc-skeleton tc-skeleton-pill'));
+            chips.appendChild(createEl('span', 'tc-skeleton tc-skeleton-pill tc-skeleton-pill-wide'));
+            chips.appendChild(createEl('span', 'tc-skeleton tc-skeleton-pill'));
+            body.appendChild(chips);
 
-            body.appendChild(createEl('span', 'placeholder col-11 mb-1'));
-            body.appendChild(createEl('span', 'placeholder col-9 mb-3'));
-            body.appendChild(createEl('span', 'placeholder btn btn-primary disabled col-12 mt-auto'));
+            // 2-line bio skeleton
+            body.appendChild(createEl('span', 'tc-skeleton tc-skeleton-line tc-skeleton-sm w-100 mb-2'));
+            body.appendChild(createEl('span', 'tc-skeleton tc-skeleton-line tc-skeleton-sm w-75'));
+
+            // Divider
+            body.appendChild(createEl('hr', 'tc-tutor-card-divider'));
+
+            // Footer skeleton
+            const footer = createEl('div', 'tc-tutor-card-footer mt-auto');
+            footer.appendChild(createEl('span', 'tc-skeleton tc-skeleton-price'));
+            const rightFoot = createEl('div', 'd-flex align-items-center gap-2');
+            rightFoot.appendChild(createEl('span', 'tc-skeleton tc-skeleton-pill'));
+            rightFoot.appendChild(createEl('span', 'tc-skeleton tc-skeleton-btn'));
+            footer.appendChild(rightFoot);
+            body.appendChild(footer);
 
             card.appendChild(body);
             col.appendChild(card);
@@ -192,16 +239,21 @@
 
     function renderEmptyState() {
         const col = createEl('div', 'col-12');
-        const box = createEl('div', 'card border-0 shadow-sm text-center py-5 px-3');
-        const body = createEl('div', 'card-body');
+        const box = createEl('div', 'card tc-state-card text-center');
+        const body = createEl('div', 'card-body py-5 px-4');
 
-        const icon = createEl('i', 'bi bi-search fs-1 text-body-secondary d-block mb-2');
+        const iconWrap = createEl('div', 'tc-state-icon mx-auto mb-3');
+        const icon = createEl('i', 'bi bi-search');
         icon.setAttribute('aria-hidden', 'true');
-        body.appendChild(icon);
+        iconWrap.appendChild(icon);
+        body.appendChild(iconWrap);
 
-        body.appendChild(createEl('p', 'mb-3 fw-medium', 'No tutors found. Try changing your filters.'));
+        body.appendChild(createEl('h2', 'tc-state-title mb-2', 'No tutors match your filters'));
+        body.appendChild(
+            createEl('p', 'text-muted small mb-4 mx-auto tc-state-desc', 'Try removing a filter, widening your maximum hourly rate, or searching another subject.')
+        );
 
-        const clearBtn = createEl('button', 'btn btn-outline-primary btn-sm', 'Clear filters');
+        const clearBtn = createEl('button', 'btn btn-primary', 'Clear filters');
         clearBtn.type = 'button';
         clearBtn.addEventListener('click', resetFilters);
         body.appendChild(clearBtn);
@@ -213,21 +265,123 @@
 
     function renderErrorState(message) {
         const col = createEl('div', 'col-12');
-        const alert = createEl(
-            'div',
-            'alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0'
-        );
-        alert.setAttribute('role', 'alert');
+        const box = createEl('div', 'alert tc-alert tc-alert-danger align-items-center justify-content-between flex-wrap gap-3');
+        box.setAttribute('role', 'alert');
 
-        alert.appendChild(createEl('span', '', message));
+        const left = createEl('div', 'd-flex align-items-start gap-2 flex-grow-1');
+        const icon = createEl('i', 'bi bi-exclamation-triangle-fill tc-alert-icon');
+        icon.setAttribute('aria-hidden', 'true');
+        left.appendChild(icon);
+        left.appendChild(createEl('div', 'tc-alert-body', message));
+        box.appendChild(left);
 
-        const retryBtn = createEl('button', 'btn btn-outline-danger btn-sm flex-shrink-0', 'Retry');
+        const retryBtn = createEl('button', 'btn btn-outline-secondary btn-sm flex-shrink-0', 'Retry');
         retryBtn.type = 'button';
         retryBtn.addEventListener('click', () => loadTutors(currentPage));
-        alert.appendChild(retryBtn);
+        box.appendChild(retryBtn);
 
-        col.appendChild(alert);
+        col.appendChild(box);
         grid.replaceChildren(col);
+    }
+
+    function renderActiveFilterChips() {
+        const chips = [];
+
+        const q = (queryInput?.value || '').trim();
+        if (q !== '') {
+            chips.push({
+                label: `Search: "${q}"`,
+                remove: () => {
+                    if (queryInput) queryInput.value = '';
+                },
+            });
+        }
+
+        const subjectVal = subjectSelect?.value || '';
+        if (subjectVal !== '') {
+            const subjectLabel = subjectSelect.options[subjectSelect.selectedIndex]?.textContent?.trim() || 'Subject';
+            chips.push({
+                label: `Subject: ${subjectLabel}`,
+                remove: () => {
+                    if (subjectSelect) subjectSelect.value = '';
+                },
+            });
+        }
+
+        const minRatingVal = minRatingSelect?.value || '';
+        if (minRatingVal !== '') {
+            chips.push({
+                label: `Rating: ${minRatingVal}+ stars`,
+                remove: () => {
+                    if (minRatingSelect) minRatingSelect.value = '';
+                },
+            });
+        }
+
+        const maxPriceVal = (maxPriceInput?.value || '').trim();
+        if (maxPriceVal !== '') {
+            chips.push({
+                label: `Max: $${maxPriceVal}/hr`,
+                remove: () => {
+                    if (maxPriceInput) maxPriceInput.value = '';
+                },
+            });
+        }
+
+        const modeVal = modeSelect?.value || '';
+        if (modeVal !== '') {
+            chips.push({
+                label: `Mode: ${MODE_LABELS[modeVal] || modeVal}`,
+                remove: () => {
+                    if (modeSelect) modeSelect.value = '';
+                },
+            });
+        }
+
+        // Update mobile "Filters" button count badge
+        if (activeFilterCountBadge) {
+            if (chips.length > 0) {
+                activeFilterCountBadge.textContent = String(chips.length);
+                activeFilterCountBadge.classList.remove('d-none');
+            } else {
+                activeFilterCountBadge.textContent = '0';
+                activeFilterCountBadge.classList.add('d-none');
+            }
+        }
+
+        if (!activeFilterChipsEl) return;
+
+        if (chips.length === 0) {
+            activeFilterChipsEl.classList.add('d-none');
+            activeFilterChipsEl.replaceChildren();
+            return;
+        }
+
+        activeFilterChipsEl.classList.remove('d-none');
+        const nodes = chips.map((chip) => {
+            const btn = createEl('button', 'tc-filter-chip');
+            btn.type = 'button';
+            btn.setAttribute('aria-label', `Remove filter ${chip.label}`);
+            btn.appendChild(createEl('span', '', chip.label));
+            const xIcon = createEl('i', 'bi bi-x-lg tc-filter-chip-x');
+            xIcon.setAttribute('aria-hidden', 'true');
+            btn.appendChild(xIcon);
+            btn.addEventListener('click', () => {
+                if (debounceTimer) clearTimeout(debounceTimer);
+                chip.remove();
+                loadTutors(1);
+            });
+            return btn;
+        });
+
+        if (chips.length >= 2) {
+            const clearAll = createEl('button', 'btn btn-link btn-sm tc-clear-all-link', 'Clear all');
+            clearAll.type = 'button';
+            clearAll.addEventListener('click', resetFilters);
+            nodes.push(clearAll);
+        }
+
+        activeFilterChipsEl.replaceChildren(...nodes);
     }
 
     function renderPagination(page, totalPages) {
@@ -241,7 +395,7 @@
         paginationNav.classList.remove('d-none');
         const items = [];
 
-        function makePageItem(label, targetPage, disabled, active) {
+        function makePageItem(label, targetPage, disabled, active, ariaLabel) {
             const li = createEl(
                 'li',
                 `page-item${disabled ? ' disabled' : ''}${active ? ' active' : ''}`
@@ -252,21 +406,24 @@
             const btn = createEl('button', 'page-link', label);
             btn.type = 'button';
             btn.disabled = disabled;
+            if (ariaLabel) {
+                btn.setAttribute('aria-label', ariaLabel);
+            }
             if (!disabled && !active && targetPage !== null) {
                 btn.addEventListener('click', () => {
                     loadTutors(targetPage);
-                    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 });
             }
             li.appendChild(btn);
             return li;
         }
 
-        items.push(makePageItem('Previous', Math.max(1, page - 1), page <= 1, false));
+        items.push(makePageItem('Prev', Math.max(1, page - 1), page <= 1, false, 'Previous page'));
 
         if (totalPages <= 7) {
             for (let p = 1; p <= totalPages; p++) {
-                items.push(makePageItem(String(p), p, false, p === page));
+                items.push(makePageItem(String(p), p, false, p === page, `Page ${p}`));
             }
         } else {
             const windowPages = new Set([1, totalPages, page - 1, page, page + 1]);
@@ -274,14 +431,14 @@
             for (let p = 1; p <= totalPages; p++) {
                 if (!windowPages.has(p)) continue;
                 if (lastAdded && p - lastAdded > 1) {
-                    items.push(makePageItem('...', null, true, false));
+                    items.push(makePageItem('...', null, true, false, null));
                 }
-                items.push(makePageItem(String(p), p, false, p === page));
+                items.push(makePageItem(String(p), p, false, p === page, `Page ${p}`));
                 lastAdded = p;
             }
         }
 
-        items.push(makePageItem('Next', Math.min(totalPages, page + 1), page >= totalPages, false));
+        items.push(makePageItem('Next', Math.min(totalPages, page + 1), page >= totalPages, false, 'Next page'));
 
         paginationList.replaceChildren(...items);
     }
@@ -305,6 +462,7 @@
         }
         activeAbort = new AbortController();
 
+        renderActiveFilterChips();
         const params = collectQueryParams(currentPage);
         syncUrlQuery(params, currentPage);
         renderLoading();
@@ -387,6 +545,7 @@
         if (maxPriceInput) maxPriceInput.value = '';
         if (modeSelect) modeSelect.value = '';
         if (sortSelect) sortSelect.value = 'rating';
+        if (sortSidebarSelect) sortSidebarSelect.value = 'rating';
         loadTutors(1);
     }
 
@@ -404,11 +563,23 @@
     queryInput?.addEventListener('input', scheduleSearch);
     maxPriceInput?.addEventListener('input', scheduleSearch);
 
-    [subjectSelect, minRatingSelect, modeSelect, sortSelect].forEach((el) => {
+    [subjectSelect, minRatingSelect, modeSelect].forEach((el) => {
         el?.addEventListener('change', () => {
             if (debounceTimer) clearTimeout(debounceTimer);
             loadTutors(1);
         });
+    });
+
+    sortSelect?.addEventListener('change', () => {
+        if (sortSidebarSelect) sortSidebarSelect.value = sortSelect.value;
+        if (debounceTimer) clearTimeout(debounceTimer);
+        loadTutors(1);
+    });
+
+    sortSidebarSelect?.addEventListener('change', () => {
+        if (sortSelect) sortSelect.value = sortSidebarSelect.value;
+        if (debounceTimer) clearTimeout(debounceTimer);
+        loadTutors(1);
     });
 
     resetBtn?.addEventListener('click', resetFilters);

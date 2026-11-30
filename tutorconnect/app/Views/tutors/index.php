@@ -13,111 +13,186 @@ $filters = $filters ?? [
 $selectedSubject = $filters['subject'] !== null ? (string) $filters['subject'] : '';
 $selectedMinRating = $filters['min_rating'] !== null ? rtrim(rtrim(number_format((float) $filters['min_rating'], 2, '.', ''), '0'), '.') : '';
 $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((float) $filters['max_price'], 2, '.', ''), '0'), '.') : '';
+$selectedMode = (string) ($filters['mode'] ?? '');
+$selectedSort = (string) ($filters['sort'] ?? 'rating');
+
+$headerEyebrow = 'Tutor directory';
+$headerTitle = 'Find a verified tutor';
+$headerSubtitle = 'Filter by subject, hourly rate, student rating, and online or in-person availability.';
+require dirname(__DIR__) . '/partials/page-header.php';
 ?>
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-2">
-    <div>
-        <h1 class="h3 fw-bold mb-1">Find Verified Tutors</h1>
-        <p class="text-body-secondary small mb-0">Filter by keyword, subject, rating, hourly price, and teaching mode.</p>
+
+<div class="row g-4 align-items-start">
+    <!-- Left Filter Sidebar on Desktop / Bootstrap Offcanvas on Mobile -->
+    <div class="col-12 col-lg-3">
+        <aside
+            class="offcanvas-lg offcanvas-start tc-filters-offcanvas"
+            tabindex="-1"
+            id="tutorFiltersOffcanvas"
+            aria-labelledby="tutorFiltersOffcanvasLabel"
+        >
+            <div class="offcanvas-header border-bottom d-lg-none">
+                <h2 class="offcanvas-title h5 mb-0" id="tutorFiltersOffcanvasLabel">Filter tutors</h2>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="offcanvas"
+                    data-bs-target="#tutorFiltersOffcanvas"
+                    aria-label="Close filters"
+                ></button>
+            </div>
+
+            <div class="offcanvas-body p-0">
+                <form id="tutorSearchForm" class="card tc-filter-card w-100" method="GET" action="<?= e(url('tutors')) ?>">
+                    <div class="card-body p-4">
+                        <div class="d-none d-lg-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+                            <h2 class="tc-filter-heading mb-0">Filters</h2>
+                            <i class="bi bi-sliders2 text-muted" aria-hidden="true"></i>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterQuery" class="form-label small fw-semibold">Search</label>
+                            <div class="input-group tc-input-group">
+                                <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                    <i class="bi bi-search"></i>
+                                </span>
+                                <input
+                                    type="search"
+                                    class="form-control"
+                                    id="filterQuery"
+                                    name="q"
+                                    maxlength="100"
+                                    value="<?= e((string) ($filters['q'] ?? '')) ?>"
+                                    placeholder="Name, topic, bio..."
+                                >
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterSubject" class="form-label small fw-semibold">Subject</label>
+                            <select class="form-select" id="filterSubject" name="subject">
+                                <option value="">All subjects</option>
+                                <?php foreach ($subjects as $subject): ?>
+                                    <?php $sid = (string) (int) $subject['id']; ?>
+                                    <option value="<?= e($sid) ?>" <?= $selectedSubject === $sid ? 'selected' : '' ?>>
+                                        <?= e((string) $subject['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterMinRating" class="form-label small fw-semibold">Minimum rating</label>
+                            <select class="form-select" id="filterMinRating" name="min_rating">
+                                <option value="">Any rating</option>
+                                <option value="4.5" <?= $selectedMinRating === '4.5' ? 'selected' : '' ?>>4.5+ stars</option>
+                                <option value="4" <?= $selectedMinRating === '4' ? 'selected' : '' ?>>4.0+ stars</option>
+                                <option value="3.5" <?= $selectedMinRating === '3.5' ? 'selected' : '' ?>>3.5+ stars</option>
+                                <option value="3" <?= $selectedMinRating === '3' ? 'selected' : '' ?>>3.0+ stars</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterMaxPrice" class="form-label small fw-semibold">Max price ($/hr)</label>
+                            <input
+                                type="number"
+                                class="form-control"
+                                id="filterMaxPrice"
+                                name="max_price"
+                                min="0"
+                                max="100000"
+                                step="1"
+                                value="<?= e($selectedMaxPrice) ?>"
+                                placeholder="e.g. 45"
+                            >
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterMode" class="form-label small fw-semibold">Teaching mode</label>
+                            <select class="form-select" id="filterMode" name="mode">
+                                <option value="">Any mode</option>
+                                <option value="online" <?= $selectedMode === 'online' ? 'selected' : '' ?>>Online</option>
+                                <option value="offline" <?= $selectedMode === 'offline' ? 'selected' : '' ?>>In-person</option>
+                                <option value="both" <?= $selectedMode === 'both' ? 'selected' : '' ?>>Online &amp; in-person</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="filterSortSidebar" class="form-label small fw-semibold">Sort by</label>
+                            <select class="form-select" id="filterSortSidebar" aria-label="Sort tutors">
+                                <option value="rating" <?= $selectedSort === 'rating' ? 'selected' : '' ?>>Highest rated</option>
+                                <option value="price_asc" <?= $selectedSort === 'price_asc' ? 'selected' : '' ?>>Price: low to high</option>
+                                <option value="price_desc" <?= $selectedSort === 'price_desc' ? 'selected' : '' ?>>Price: high to low</option>
+                                <option value="newest" <?= $selectedSort === 'newest' ? 'selected' : '' ?>>Newest</option>
+                            </select>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button
+                                type="button"
+                                class="btn btn-primary d-lg-none"
+                                data-bs-dismiss="offcanvas"
+                                data-bs-target="#tutorFiltersOffcanvas"
+                            >Show results</button>
+                            <button type="button" id="resetTutorFiltersBtn" class="btn btn-outline-secondary w-100">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                <span>Clear filters</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </aside>
     </div>
-    <span class="badge bg-secondary-subtle text-secondary align-self-start align-self-md-center" id="tutorCountBadge">
-        Loading tutors...
-    </span>
-</div>
 
-<form id="tutorSearchForm" class="card shadow-sm border-0 mb-4" method="GET" action="<?= e(url('tutors')) ?>">
-    <div class="card-body">
-        <div class="row g-2 g-md-3">
-            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
-                <label for="filterQuery" class="form-label small fw-semibold">Search</label>
-                <input
-                    type="search"
-                    class="form-control"
-                    id="filterQuery"
-                    name="q"
-                    maxlength="100"
-                    value="<?= e((string) ($filters['q'] ?? '')) ?>"
-                    placeholder="Name or bio..."
+    <!-- Right Results Area -->
+    <div class="col-12 col-lg-9">
+        <!-- Results Header: Mobile Filters button + Count + Sort -->
+        <div class="tc-results-header mb-3">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button
+                    type="button"
+                    id="mobileFiltersBtn"
+                    class="btn btn-outline-secondary d-lg-none"
+                    data-bs-toggle="offcanvas"
+                    data-bs-target="#tutorFiltersOffcanvas"
+                    aria-controls="tutorFiltersOffcanvas"
                 >
+                    <i class="bi bi-sliders2" aria-hidden="true"></i>
+                    <span>Filters</span>
+                    <span id="activeFilterCountBadge" class="badge tc-badge-coral d-none">0</span>
+                </button>
+
+                <span id="tutorCountBadge" class="tc-results-count">Loading tutors...</span>
             </div>
 
-            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
-                <label for="filterSubject" class="form-label small fw-semibold">Subject</label>
-                <select class="form-select" id="filterSubject" name="subject">
-                    <option value="">All Subjects</option>
-                    <?php foreach ($subjects as $subject): ?>
-                        <?php $sid = (string) (int) $subject['id']; ?>
-                        <option value="<?= e($sid) ?>" <?= $selectedSubject === $sid ? 'selected' : '' ?>>
-                            <?= e((string) $subject['name']) ?>
-                        </option>
-                    <?php endforeach; ?>
+            <div class="d-flex align-items-center gap-2 tc-results-sort">
+                <label for="filterSort" class="small text-muted text-nowrap mb-0">Sort by</label>
+                <select class="form-select form-select-sm tc-sort-select" id="filterSort" name="sort" form="tutorSearchForm">
+                    <option value="rating" <?= $selectedSort === 'rating' ? 'selected' : '' ?>>Highest rated</option>
+                    <option value="price_asc" <?= $selectedSort === 'price_asc' ? 'selected' : '' ?>>Price: low to high</option>
+                    <option value="price_desc" <?= $selectedSort === 'price_desc' ? 'selected' : '' ?>>Price: high to low</option>
+                    <option value="newest" <?= $selectedSort === 'newest' ? 'selected' : '' ?>>Newest</option>
                 </select>
-            </div>
-
-            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
-                <label for="filterMinRating" class="form-label small fw-semibold">Min Rating</label>
-                <select class="form-select" id="filterMinRating" name="min_rating">
-                    <option value="">Any Rating</option>
-                    <option value="4.5" <?= $selectedMinRating === '4.5' ? 'selected' : '' ?>>4.5+ Stars</option>
-                    <option value="4" <?= $selectedMinRating === '4' ? 'selected' : '' ?>>4.0+ Stars</option>
-                    <option value="3.5" <?= $selectedMinRating === '3.5' ? 'selected' : '' ?>>3.5+ Stars</option>
-                    <option value="3" <?= $selectedMinRating === '3' ? 'selected' : '' ?>>3.0+ Stars</option>
-                </select>
-            </div>
-
-            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
-                <label for="filterMaxPrice" class="form-label small fw-semibold">Max Price (&#2547;/hr)</label>
-                <input
-                    type="number"
-                    class="form-control"
-                    id="filterMaxPrice"
-                    name="max_price"
-                    min="0"
-                    max="100000"
-                    step="1"
-                    value="<?= e($selectedMaxPrice) ?>"
-                    placeholder="e.g. 500"
-                >
-            </div>
-
-            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
-                <label for="filterMode" class="form-label small fw-semibold">Mode</label>
-                <select class="form-select" id="filterMode" name="mode">
-                    <option value="">Any Mode</option>
-                    <option value="online" <?= ($filters['mode'] ?? '') === 'online' ? 'selected' : '' ?>>Online</option>
-                    <option value="offline" <?= ($filters['mode'] ?? '') === 'offline' ? 'selected' : '' ?>>In-Person</option>
-                    <option value="both" <?= ($filters['mode'] ?? '') === 'both' ? 'selected' : '' ?>>Online &amp; In-Person</option>
-                </select>
-            </div>
-
-            <div class="col-12 col-sm-6 col-md-4 col-lg-2 d-flex align-items-end">
-                <button type="submit" class="btn btn-primary w-100">Search</button>
             </div>
         </div>
 
-        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-2 border-top gap-2">
-            <div class="d-flex align-items-center gap-2">
-                <label for="filterSort" class="small text-body-secondary mb-0">Sort by:</label>
-                <select class="form-select form-select-sm w-auto" id="filterSort" name="sort">
-                    <option value="rating" <?= ($filters['sort'] ?? 'rating') === 'rating' ? 'selected' : '' ?>>Highest Rated</option>
-                    <option value="price_asc" <?= ($filters['sort'] ?? '') === 'price_asc' ? 'selected' : '' ?>>Price: Low to High</option>
-                    <option value="price_desc" <?= ($filters['sort'] ?? '') === 'price_desc' ? 'selected' : '' ?>>Price: High to Low</option>
-                    <option value="newest" <?= ($filters['sort'] ?? '') === 'newest' ? 'selected' : '' ?>>Newest</option>
-                </select>
-            </div>
-            <button type="button" id="resetTutorFiltersBtn" class="btn btn-link btn-sm text-decoration-none p-0">Reset Filters</button>
-        </div>
-    </div>
-</form>
+        <!-- Removable Active-Filter Chips -->
+        <div id="activeFilterChips" class="tc-active-filters d-none mb-3" aria-label="Active filters"></div>
 
-<div id="tutorResultsGrid" class="row g-3" aria-live="polite">
-    <div class="col-12 text-center py-4 text-body-secondary">
-        <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
-        Loading verified tutors...
+        <!-- Tutor Cards Grid -->
+        <div id="tutorResultsGrid" class="row g-4" aria-live="polite">
+            <div class="col-12 text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Loading verified tutors...
+            </div>
+        </div>
+
+        <!-- Rounded Pill Pagination -->
+        <nav id="tutorPaginationNav" class="mt-4 pt-2 d-none" aria-label="Tutor search pagination">
+            <ul id="tutorPaginationList" class="pagination justify-content-center mb-0 tc-pagination"></ul>
+        </nav>
     </div>
 </div>
-
-<nav id="tutorPaginationNav" class="mt-4 d-none" aria-label="Tutor search pagination">
-    <ul id="tutorPaginationList" class="pagination justify-content-center mb-0"></ul>
-</nav>
 
 <script src="<?= e(asset('js/tutors.js')) ?>"></script>
