@@ -3,35 +3,43 @@
 /** @var string $activeAdminNav */
 $activeAdminNav = $activeAdminNav ?? 'subjects';
 ?>
-<div class="row g-4">
+<div class="row g-4 align-items-start">
     <?php require __DIR__ . '/_sidebar.php'; ?>
 
     <section class="col-12 col-lg-9">
-        <div class="mb-4">
-            <span class="badge bg-dark mb-2">Administrator</span>
-            <h1 class="h3 fw-bold mb-1">Subject Management</h1>
-            <p class="text-body-secondary small mb-0">Add, rename, enable/disable, or delete subjects available across the platform.</p>
-        </div>
+        <header class="tc-page-header">
+            <div class="tc-page-header-text">
+                <span class="tc-eyebrow mb-1">Administrator</span>
+                <h1 class="tc-page-title mb-0">Subject catalog</h1>
+                <p class="tc-page-subtitle mb-0">Add new subjects, toggle availability, rename entries, or delete unused subjects.</p>
+            </div>
+        </header>
 
-        <!-- Add Subject Form Card -->
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-body">
+        <!-- 5. Inline Add Subject Form Card -->
+        <div class="card mb-4">
+            <div class="card-body p-4">
                 <form id="addSubjectForm" class="row g-2 align-items-start" novalidate>
                     <div class="col-12 col-sm-8 col-md-9">
-                        <label for="newSubjectName" class="form-label small fw-medium mb-1">Add New Subject</label>
-                        <input
-                            type="text"
-                            id="newSubjectName"
-                            class="form-control form-control-sm"
-                            placeholder="e.g., Data Structures, Organic Chemistry..."
-                            maxlength="100"
-                            required
-                        >
-                        <div class="invalid-feedback" id="addSubjectError"></div>
+                        <label for="newSubjectName" class="form-label small fw-semibold mb-1">Add a new subject</label>
+                        <div class="input-group tc-input-group">
+                            <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                <i class="bi bi-book"></i>
+                            </span>
+                            <input
+                                type="text"
+                                id="newSubjectName"
+                                class="form-control"
+                                placeholder="e.g., Data Structures, Organic Chemistry..."
+                                maxlength="100"
+                                required
+                            >
+                        </div>
+                        <div class="invalid-feedback tc-field-error" id="addSubjectError"></div>
                     </div>
-                    <div class="col-12 col-sm-4 col-md-3 d-grid mt-1 mt-sm-4">
-                        <button type="submit" id="addSubjectBtn" class="btn btn-primary btn-sm">
-                            <i class="bi bi-plus-lg me-1"></i>Add Subject
+                    <div class="col-12 col-sm-4 col-md-3 d-grid tc-inline-add-btn">
+                        <button type="submit" id="addSubjectBtn" class="btn btn-primary">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            <span>Add subject</span>
                         </button>
                     </div>
                 </form>
@@ -39,12 +47,12 @@ $activeAdminNav = $activeAdminNav ?? 'subjects';
         </div>
 
         <!-- Subjects Table Card -->
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
-                <h2 class="h5 fw-bold mb-0"><i class="bi bi-book me-2 text-primary"></i>Subjects Catalog</h2>
-                <span class="badge bg-primary-subtle text-primary" id="adminSubjectsCountBadge">0</span>
-            </div>
-            <div class="card-body">
+        <div class="card">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="tc-section-serif h4 mb-0">All subjects</h2>
+                    <span class="tc-chip-teal" id="adminSubjectsCountBadge">0</span>
+                </div>
                 <div id="adminSubjectsContent" aria-live="polite"></div>
             </div>
         </div>
@@ -56,12 +64,12 @@ $activeAdminNav = $activeAdminNav ?? 'subjects';
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title h5" id="renameSubjectModalLabel">Rename Subject</h2>
+                <h2 class="modal-title tc-section-serif h5 mb-0" id="renameSubjectModalLabel">Rename subject</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-danger py-2 px-3 small d-none" id="renameSubjectError" role="alert"></div>
-                <label for="renameSubjectInput" class="form-label small fw-medium">Subject Name</label>
+                <div class="alert tc-alert tc-alert-danger small d-none mb-3" id="renameSubjectError" role="alert"></div>
+                <label for="renameSubjectInput" class="form-label small fw-semibold">Subject name</label>
                 <input
                     type="text"
                     id="renameSubjectInput"
@@ -71,8 +79,8 @@ $activeAdminNav = $activeAdminNav ?? 'subjects';
                 >
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary btn-sm" id="confirmRenameSubjectBtn">Save Changes</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmRenameSubjectBtn">Save changes</button>
             </div>
         </div>
     </div>
@@ -83,16 +91,16 @@ $activeAdminNav = $activeAdminNav ?? 'subjects';
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title h5" id="deleteSubjectModalLabel">Delete Subject</h2>
+                <h2 class="modal-title tc-section-serif h5 mb-0" id="deleteSubjectModalLabel">Delete subject</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <p class="mb-2">Are you sure you want to delete <strong id="deleteSubjectName">this subject</strong>?</p>
-                <p class="small text-body-secondary mb-0">Subjects currently assigned to tutors cannot be deleted and should be disabled instead.</p>
+                <p class="small text-muted mb-0">Subjects currently assigned to tutors cannot be deleted — disable them instead.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteSubjectBtn">Delete Subject</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-accent" id="confirmDeleteSubjectBtn">Delete subject</button>
             </div>
         </div>
     </div>

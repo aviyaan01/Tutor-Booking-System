@@ -1,6 +1,7 @@
 /**
- * Admin Subjects Management: list, add, rename, enable/disable, and delete subjects
- * via Fetch endpoints under /api/admin/subjects with spinners, toasts, and in-place DOM updates.
+ * Admin Subjects Management: inline add form, desktop table + mobile stacked cards,
+ * enable/disable toggle switches, tooltip icon buttons for Rename & Delete with confirm modal.
+ * Keeps all Fetch endpoints under /api/admin/subjects intact.
  */
 
 (function () {
@@ -24,10 +25,9 @@
 
     if (!contentEl) return;
 
+    let subjectsList = [];
     let renameTargetId = null;
-    let renameTargetRow = null;
     let deleteTargetId = null;
-    let deleteTargetRow = null;
     let isAdding = false;
     let isRenaming = false;
     let isDeleting = false;
@@ -56,6 +56,13 @@
         }
     }
 
+    function initTooltips(root) {
+        if (typeof bootstrap === 'undefined' || !bootstrap.Tooltip) return;
+        (root || contentEl).querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
+            bootstrap.Tooltip.getOrCreateInstance(el);
+        });
+    }
+
     function getModal(el) {
         if (el && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
             return bootstrap.Modal.getOrCreateInstance(el);
@@ -76,54 +83,66 @@
         }
     }
 
-    function syncCountBadge() {
-        const tbody = document.getElementById('adminSubjectsTableBody');
-        const count = tbody ? tbody.querySelectorAll('tr[data-subject-id]').length : 0;
-        if (countBadge) countBadge.textContent = String(count);
-        if (count === 0 && tbody) {
-            renderEmptyState();
-        }
-    }
-
     function renderLoading() {
-        const wrap = createEl('div', 'table-responsive placeholder-glow');
+        const wrap = createEl('div');
         wrap.setAttribute('aria-hidden', 'true');
+
+        const desktop = createEl('div', 'd-none d-md-block table-responsive');
         const table = createEl('table', 'table align-middle mb-0');
         const tbody = createEl('tbody');
 
         for (let i = 0; i < 5; i++) {
             const tr = createEl('tr');
-            ['col-7', 'col-4', 'col-4', 'col-7'].forEach((w) => {
+            ['w-75', 'w-50', 'w-50', 'w-25'].forEach((w) => {
                 const td = createEl('td');
-                td.appendChild(createEl('span', `placeholder ${w} rounded`));
+                td.appendChild(createEl('span', `tc-skeleton tc-skeleton-line tc-skeleton-sm ${w}`));
                 tr.appendChild(td);
             });
             tbody.appendChild(tr);
         }
-
         table.appendChild(tbody);
-        wrap.appendChild(table);
+        desktop.appendChild(table);
+        wrap.appendChild(desktop);
+
+        const mobile = createEl('div', 'd-md-none vstack gap-3');
+        for (let i = 0; i < 3; i++) {
+            const card = createEl('div', 'tc-admin-mobile-card');
+            card.appendChild(createEl('span', 'tc-skeleton tc-skeleton-line w-50 mb-2'));
+            card.appendChild(createEl('span', 'tc-skeleton tc-skeleton-pill'));
+            mobile.appendChild(card);
+        }
+        wrap.appendChild(mobile);
+
         contentEl.replaceChildren(wrap);
     }
 
     function renderEmptyState() {
-        const box = createEl('div', 'text-center py-5 text-body-secondary');
-        const icon = createEl('i', 'bi bi-book fs-1 d-block mb-2 text-body-tertiary');
+        const box = createEl('div', 'tc-review-empty text-center py-5 px-3');
+        const iconWrap = createEl('div', 'tc-state-icon mx-auto mb-3');
+        const icon = createEl('i', 'bi bi-book');
         icon.setAttribute('aria-hidden', 'true');
-        box.appendChild(icon);
-        box.appendChild(createEl('p', 'mb-0 fw-medium', 'No subjects found. Add your first subject above.'));
+        iconWrap.appendChild(icon);
+        box.appendChild(iconWrap);
+        box.appendChild(createEl('h3', 'tc-state-title h5 mb-1', 'No subjects yet'));
+        box.appendChild(createEl('p', 'small text-muted mb-0', 'Add your first subject using the form above so tutors can list it.'));
         contentEl.replaceChildren(box);
     }
 
     function renderErrorState(message) {
         const alert = createEl(
             'div',
-            'alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0'
+            'alert tc-alert tc-alert-danger align-items-center justify-content-between flex-wrap gap-3 mb-0'
         );
         alert.setAttribute('role', 'alert');
-        alert.appendChild(createEl('span', '', message || 'Unable to load subjects.'));
 
-        const retryBtn = createEl('button', 'btn btn-outline-danger btn-sm flex-shrink-0', 'Retry');
+        const left = createEl('div', 'd-flex align-items-start gap-2 flex-grow-1');
+        const icon = createEl('i', 'bi bi-exclamation-triangle-fill tc-alert-icon');
+        icon.setAttribute('aria-hidden', 'true');
+        left.appendChild(icon);
+        left.appendChild(createEl('div', 'tc-alert-body', message || 'Unable to load subjects.'));
+        alert.appendChild(left);
+
+        const retryBtn = createEl('button', 'btn btn-outline-secondary btn-sm flex-shrink-0', 'Retry');
         retryBtn.type = 'button';
         retryBtn.addEventListener('click', loadSubjects);
         alert.appendChild(retryBtn);
@@ -131,104 +150,135 @@
         contentEl.replaceChildren(alert);
     }
 
-    function buildSubjectRow(subject) {
+    function buildToggleSwitch(subject, idPrefix) {
         const isActive = Boolean(subject.is_active);
-        const tutorCount = Number(subject.tutor_count || 0);
+        const switchWrap = createEl('div', 'form-check form-switch tc-subject-switch mb-0');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.role = 'switch';
+        input.className = 'form-check-input js-toggle-subject-switch';
+        input.id = `${idPrefix}_${subject.id}`;
+        input.checked = isActive;
+        input.setAttribute('data-subject-id', String(subject.id));
+        input.setAttribute('aria-label', `${isActive ? 'Disable' : 'Enable'} ${subject.name}`);
 
-        const tr = createEl('tr', isActive ? '' : 'opacity-75');
-        tr.setAttribute('data-subject-id', String(subject.id));
-        tr.setAttribute('data-subject-name', String(subject.name));
-        tr.setAttribute('data-subject-active', isActive ? '1' : '0');
-
-        const nameTd = createEl('td', 'fw-medium js-subject-name-cell', subject.name);
-        tr.appendChild(nameTd);
-
-        const countTd = createEl(
-            'td',
-            'small text-body-secondary',
-            `${tutorCount} ${tutorCount === 1 ? 'tutor' : 'tutors'}`
+        const statusBadge = createEl(
+            'span',
+            isActive ? 'badge tc-badge-completed js-subject-status-badge' : 'badge tc-badge-cancelled js-subject-status-badge',
+            isActive ? 'Active' : 'Disabled'
         );
-        tr.appendChild(countTd);
 
-        const statusTd = createEl('td', 'js-subject-status-cell');
-        statusTd.appendChild(
-            createEl(
-                'span',
-                isActive ? 'badge bg-success js-subject-status-badge' : 'badge bg-secondary js-subject-status-badge',
-                isActive ? 'Active' : 'Disabled'
-            )
-        );
-        tr.appendChild(statusTd);
-
-        const actionsTd = createEl('td', 'text-end js-subject-actions-cell');
-        const btnGroup = createEl('div', 'd-inline-flex gap-1 flex-wrap justify-content-end');
-
-        const renameBtn = createEl('button', 'btn btn-outline-primary btn-sm js-rename-subject-btn', 'Rename');
-        renameBtn.type = 'button';
-        renameBtn.setAttribute('data-subject-id', String(subject.id));
-
-        const toggleBtn = createEl(
-            'button',
-            isActive
-                ? 'btn btn-outline-warning btn-sm js-toggle-subject-btn'
-                : 'btn btn-outline-success btn-sm js-toggle-subject-btn',
-            isActive ? 'Disable' : 'Enable'
-        );
-        toggleBtn.type = 'button';
-        toggleBtn.setAttribute('data-subject-id', String(subject.id));
-
-        const deleteBtn = createEl('button', 'btn btn-outline-danger btn-sm js-delete-subject-btn', 'Delete');
-        deleteBtn.type = 'button';
-        deleteBtn.setAttribute('data-subject-id', String(subject.id));
-
-        btnGroup.appendChild(renameBtn);
-        btnGroup.appendChild(toggleBtn);
-        btnGroup.appendChild(deleteBtn);
-        actionsTd.appendChild(btnGroup);
-        tr.appendChild(actionsTd);
-
-        return tr;
+        switchWrap.appendChild(input);
+        switchWrap.appendChild(statusBadge);
+        return switchWrap;
     }
 
-    function ensureTableBody() {
-        let tbody = document.getElementById('adminSubjectsTableBody');
-        if (tbody) return tbody;
+    function buildActionButtons(subject) {
+        const group = createEl('div', 'd-inline-flex align-items-center gap-1');
 
-        const wrap = createEl('div', 'table-responsive');
-        const table = createEl('table', 'table align-middle mb-0');
+        const renameBtn = createEl('button', 'btn btn-outline-secondary btn-sm tc-slot-icon-btn js-rename-subject-btn');
+        renameBtn.type = 'button';
+        renameBtn.setAttribute('data-subject-id', String(subject.id));
+        renameBtn.setAttribute('data-subject-name', String(subject.name));
+        renameBtn.setAttribute('data-bs-toggle', 'tooltip');
+        renameBtn.setAttribute('title', 'Rename subject');
+        renameBtn.setAttribute('aria-label', `Rename ${subject.name}`);
+        const pen = createEl('i', 'bi bi-pencil');
+        pen.setAttribute('aria-hidden', 'true');
+        renameBtn.appendChild(pen);
+
+        const deleteBtn = createEl('button', 'btn btn-outline-secondary btn-sm tc-slot-icon-btn tc-btn-danger-outline js-delete-subject-btn');
+        deleteBtn.type = 'button';
+        deleteBtn.setAttribute('data-subject-id', String(subject.id));
+        deleteBtn.setAttribute('data-subject-name', String(subject.name));
+        deleteBtn.setAttribute('data-bs-toggle', 'tooltip');
+        deleteBtn.setAttribute('title', 'Delete subject');
+        deleteBtn.setAttribute('aria-label', `Delete ${subject.name}`);
+        const trash = createEl('i', 'bi bi-trash3');
+        trash.setAttribute('aria-hidden', 'true');
+        deleteBtn.appendChild(trash);
+
+        group.appendChild(renameBtn);
+        group.appendChild(deleteBtn);
+        return group;
+    }
+
+    function renderSubjects() {
+        if (countBadge) countBadge.textContent = String(subjectsList.length);
+
+        if (subjectsList.length === 0) {
+            renderEmptyState();
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+
+        // 1. Desktop Table (>= 768px)
+        const desktopWrap = createEl('div', 'd-none d-md-block table-responsive tc-admin-table-wrap');
+        const table = createEl('table', 'table table-hover align-middle mb-0 tc-admin-table');
+
         const thead = createEl('thead');
         const headRow = createEl('tr');
-        ['Subject', 'Tutors Using', 'Status', 'Actions'].forEach((label, idx) => {
+        ['Subject', 'Tutors using', 'Status', 'Actions'].forEach((label, idx) => {
             headRow.appendChild(createEl('th', idx === 3 ? 'text-end' : '', label));
         });
         thead.appendChild(headRow);
         table.appendChild(thead);
 
-        tbody = createEl('tbody');
+        const tbody = createEl('tbody');
         tbody.id = 'adminSubjectsTableBody';
+
+        subjectsList.forEach((subject) => {
+            const isActive = Boolean(subject.is_active);
+            const tutorCount = Number(subject.tutor_count || 0);
+            const tr = createEl('tr', isActive ? '' : 'opacity-75');
+            tr.setAttribute('data-subject-id', String(subject.id));
+
+            tr.appendChild(createEl('td', 'fw-semibold', subject.name));
+
+            const countTd = createEl('td');
+            countTd.appendChild(createEl('span', 'tc-chip', `${tutorCount} ${tutorCount === 1 ? 'tutor' : 'tutors'}`));
+            tr.appendChild(countTd);
+
+            const statusTd = createEl('td');
+            statusTd.appendChild(buildToggleSwitch(subject, 'subjDesktop'));
+            tr.appendChild(statusTd);
+
+            const actionsTd = createEl('td', 'text-end');
+            actionsTd.appendChild(buildActionButtons(subject));
+            tr.appendChild(actionsTd);
+
+            tbody.appendChild(tr);
+        });
+
         table.appendChild(tbody);
-        wrap.appendChild(table);
-        contentEl.replaceChildren(wrap);
-        return tbody;
-    }
+        desktopWrap.appendChild(table);
+        frag.appendChild(desktopWrap);
 
-    function renderTable(items) {
-        if (!Array.isArray(items) || items.length === 0) {
-            renderEmptyState();
-            if (countBadge) countBadge.textContent = '0';
-            return;
-        }
+        // 2. Mobile Stacked Cards (< 768px)
+        const mobileWrap = createEl('div', 'd-md-none vstack gap-3');
+        subjectsList.forEach((subject) => {
+            const isActive = Boolean(subject.is_active);
+            const tutorCount = Number(subject.tutor_count || 0);
+            const card = createEl('article', `tc-admin-mobile-card${isActive ? '' : ' opacity-75'}`);
+            card.setAttribute('data-subject-id', String(subject.id));
 
-        const tbody = ensureTableBody();
-        const rows = items.map(buildSubjectRow);
-        tbody.replaceChildren(...rows);
-        if (countBadge) countBadge.textContent = String(items.length);
-    }
+            const top = createEl('div', 'd-flex align-items-center justify-content-between gap-2 mb-2');
+            top.appendChild(createEl('div', 'fw-bold text-truncate', subject.name));
+            top.appendChild(createEl('span', 'tc-chip flex-shrink-0', `${tutorCount} ${tutorCount === 1 ? 'tutor' : 'tutors'}`));
+            card.appendChild(top);
 
-    function updateRowInPlace(row, subject) {
-        if (!row || !subject) return;
-        const freshRow = buildSubjectRow(subject);
-        row.replaceWith(freshRow);
+            const bottom = createEl('div', 'd-flex align-items-center justify-content-between gap-2 pt-2 border-top');
+            bottom.appendChild(buildToggleSwitch(subject, 'subjMobile'));
+            bottom.appendChild(buildActionButtons(subject));
+            card.appendChild(bottom);
+
+            mobileWrap.appendChild(card);
+        });
+        frag.appendChild(mobileWrap);
+
+        contentEl.replaceChildren(frag);
+        initTooltips(contentEl);
     }
 
     async function loadSubjects() {
@@ -248,7 +298,8 @@
                 throw new Error(payload?.message || 'Unable to load subjects.');
             }
 
-            renderTable(payload.data.items || []);
+            subjectsList = Array.isArray(payload.data.items) ? payload.data.items : [];
+            renderSubjects();
         } catch (err) {
             renderErrorState(err?.message || 'Unable to load subjects.');
         }
@@ -260,17 +311,20 @@
             if (isAdding) return;
 
             const name = newNameInput.value.trim();
+            const group = newNameInput.closest('.tc-input-group');
             if (name.length < 2 || name.length > 100) {
                 newNameInput.classList.add('is-invalid');
+                group?.classList.add('tc-input-group-invalid');
                 if (addErrorEl) addErrorEl.textContent = 'Subject name must be between 2 and 100 characters.';
                 return;
             }
 
             newNameInput.classList.remove('is-invalid');
+            group?.classList.remove('tc-input-group-invalid');
             if (addErrorEl) addErrorEl.textContent = '';
 
             isAdding = true;
-            setBtnLoading(addBtn, true, 'Adding...', 'Add Subject');
+            setBtnLoading(addBtn, true, 'Adding...', 'Add subject');
 
             try {
                 const res = await window.apiFetch('api/admin/subjects', {
@@ -281,9 +335,8 @@
 
                 const created = res?.data?.subject;
                 if (created) {
-                    const tbody = ensureTableBody();
-                    tbody.prepend(buildSubjectRow(created));
-                    syncCountBadge();
+                    subjectsList.unshift(created);
+                    renderSubjects();
                 } else {
                     await loadSubjects();
                 }
@@ -293,23 +346,51 @@
             } catch (err) {
                 const msg = err?.message || 'Unable to add subject.';
                 newNameInput.classList.add('is-invalid');
+                group?.classList.add('tc-input-group-invalid');
                 if (addErrorEl) addErrorEl.textContent = msg;
                 notify(msg, 'danger');
             } finally {
-                setBtnLoading(addBtn, false, 'Adding...', 'Add Subject');
+                setBtnLoading(addBtn, false, 'Adding...', 'Add subject');
                 isAdding = false;
             }
         });
     }
 
-    document.addEventListener('click', async (e) => {
+    // Enable / Disable toggle switch handler
+    contentEl.addEventListener('change', async (e) => {
+        const sw = e.target.closest('.js-toggle-subject-switch');
+        if (!sw) return;
+
+        const subjectId = Number(sw.getAttribute('data-subject-id'));
+        const nextActive = sw.checked;
+        sw.disabled = true;
+
+        try {
+            const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(String(subjectId))}/toggle`, {
+                method: 'POST',
+                body: JSON.stringify({ is_active: nextActive }),
+                suppressErrorToast: true,
+            });
+
+            const updated = res?.data?.subject;
+            subjectsList = subjectsList.map((item) =>
+                Number(item.id) === subjectId ? (updated || { ...item, is_active: nextActive }) : item
+            );
+            renderSubjects();
+            notify(res?.message || (nextActive ? 'Subject enabled.' : 'Subject disabled.'), 'success');
+        } catch (err) {
+            sw.checked = !nextActive;
+            sw.disabled = false;
+            notify(err?.message || 'Unable to update subject status.', 'danger');
+        }
+    });
+
+    // Rename & Delete icon buttons
+    contentEl.addEventListener('click', (e) => {
         const renameBtn = e.target.closest('.js-rename-subject-btn');
         if (renameBtn) {
-            const row = renameBtn.closest('tr[data-subject-id]');
-            if (!row) return;
-            renameTargetId = row.getAttribute('data-subject-id');
-            renameTargetRow = row;
-            if (renameInput) renameInput.value = row.getAttribute('data-subject-name') || '';
+            renameTargetId = Number(renameBtn.getAttribute('data-subject-id'));
+            if (renameInput) renameInput.value = renameBtn.getAttribute('data-subject-name') || '';
             if (renameErrorEl) {
                 renameErrorEl.textContent = '';
                 renameErrorEl.classList.add('d-none');
@@ -320,43 +401,9 @@
 
         const deleteBtn = e.target.closest('.js-delete-subject-btn');
         if (deleteBtn) {
-            const row = deleteBtn.closest('tr[data-subject-id]');
-            if (!row) return;
-            deleteTargetId = row.getAttribute('data-subject-id');
-            deleteTargetRow = row;
-            if (deleteNameEl) deleteNameEl.textContent = row.getAttribute('data-subject-name') || 'this subject';
+            deleteTargetId = Number(deleteBtn.getAttribute('data-subject-id'));
+            if (deleteNameEl) deleteNameEl.textContent = deleteBtn.getAttribute('data-subject-name') || 'this subject';
             getModal(deleteModalEl)?.show();
-            return;
-        }
-
-        const toggleBtn = e.target.closest('.js-toggle-subject-btn');
-        if (toggleBtn) {
-            const row = toggleBtn.closest('tr[data-subject-id]');
-            if (!row || row.dataset.busy === '1') return;
-
-            const subjectId = row.getAttribute('data-subject-id');
-            const currentlyActive = row.getAttribute('data-subject-active') === '1';
-            const nextActive = !currentlyActive;
-
-            row.dataset.busy = '1';
-            setBtnLoading(toggleBtn, true, nextActive ? 'Enabling...' : 'Disabling...', currentlyActive ? 'Disable' : 'Enable');
-
-            try {
-                const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(subjectId)}/toggle`, {
-                    method: 'POST',
-                    body: JSON.stringify({ is_active: nextActive }),
-                    suppressErrorToast: true,
-                });
-
-                if (res?.data?.subject) {
-                    updateRowInPlace(row, res.data.subject);
-                }
-                notify(res?.message || (nextActive ? 'Subject enabled.' : 'Subject disabled.'), 'success');
-            } catch (err) {
-                delete row.dataset.busy;
-                setBtnLoading(toggleBtn, false, '', currentlyActive ? 'Disable' : 'Enable');
-                notify(err?.message || 'Unable to update subject status.', 'danger');
-            }
         }
     });
 
@@ -379,25 +426,24 @@
             }
 
             isRenaming = true;
-            setBtnLoading(confirmRenameBtn, true, 'Saving...', 'Save Changes');
-
+            setBtnLoading(confirmRenameBtn, true, 'Saving...', 'Save changes');
             const subjectId = renameTargetId;
-            const row = renameTargetRow;
 
             try {
-                const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(subjectId)}/update`, {
+                const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(String(subjectId))}/update`, {
                     method: 'POST',
                     body: JSON.stringify({ name: newName }),
                     suppressErrorToast: true,
                 });
 
                 getModal(renameModalEl)?.hide();
-                if (res?.data?.subject && row) {
-                    updateRowInPlace(row, res.data.subject);
-                }
+                const updated = res?.data?.subject;
+                subjectsList = subjectsList.map((item) =>
+                    Number(item.id) === subjectId ? (updated || { ...item, name: newName }) : item
+                );
+                renderSubjects();
                 notify(res?.message || 'Subject updated successfully.', 'success');
                 renameTargetId = null;
-                renameTargetRow = null;
             } catch (err) {
                 const msg = err?.message || 'Unable to rename subject.';
                 if (renameErrorEl) {
@@ -406,7 +452,7 @@
                 }
                 notify(msg, 'danger');
             } finally {
-                setBtnLoading(confirmRenameBtn, false, 'Saving...', 'Save Changes');
+                setBtnLoading(confirmRenameBtn, false, 'Saving...', 'Save changes');
                 isRenaming = false;
             }
         });
@@ -417,31 +463,26 @@
             if (isDeleting || !deleteTargetId) return;
 
             isDeleting = true;
-            setBtnLoading(confirmDeleteBtn, true, 'Deleting...', 'Delete Subject');
-
+            setBtnLoading(confirmDeleteBtn, true, 'Deleting...', 'Delete subject');
             const subjectId = deleteTargetId;
-            const row = deleteTargetRow;
 
             try {
-                const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(subjectId)}/delete`, {
+                const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(String(subjectId))}/delete`, {
                     method: 'POST',
                     body: JSON.stringify({}),
                     suppressErrorToast: true,
                 });
 
                 getModal(deleteModalEl)?.hide();
-                if (row) {
-                    row.remove();
-                    syncCountBadge();
-                }
+                subjectsList = subjectsList.filter((item) => Number(item.id) !== subjectId);
+                renderSubjects();
                 notify(res?.message || 'Subject deleted successfully.', 'success');
                 deleteTargetId = null;
-                deleteTargetRow = null;
             } catch (err) {
                 getModal(deleteModalEl)?.hide();
                 notify(err?.message || 'Unable to delete subject.', 'danger');
             } finally {
-                setBtnLoading(confirmDeleteBtn, false, 'Deleting...', 'Delete Subject');
+                setBtnLoading(confirmDeleteBtn, false, 'Deleting...', 'Delete subject');
                 isDeleting = false;
             }
         });

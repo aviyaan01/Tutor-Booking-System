@@ -1,7 +1,7 @@
 /**
  * Admin Dashboard: loads platform statistics from GET /api/admin/stats
- * with Bootstrap placeholder-glow loading states, responsive dark-mode-aware Chart.js charts
- * (14-day bookings per day line chart + bookings by status doughnut), error handling, and refresh support.
+ * with Paper & Ink skeleton loading states and theme-aware Chart.js charts
+ * reading colors from CSS variables (palette-only, rounded bars, soft grid lines).
  */
 
 (function () {
@@ -34,14 +34,6 @@
         total_revenue: document.getElementById('statTotalRevenue'),
     };
 
-    const STATUS_META = {
-        pending: { label: 'Pending', color: '#ffc107' },
-        confirmed: { label: 'Confirmed', color: '#198754' },
-        completed: { label: 'Completed', color: '#0d6efd' },
-        rejected: { label: 'Rejected', color: '#dc3545' },
-        cancelled: { label: 'Cancelled', color: '#6c757d' },
-    };
-
     let isLoading = false;
     let dailyChart = null;
     let statusChart = null;
@@ -62,43 +54,53 @@
         return document.documentElement.getAttribute('data-bs-theme') === 'dark';
     }
 
-    function getThemePalette() {
-        if (isDarkMode()) {
-            return {
-                textColor: '#e9ecef',
-                mutedColor: '#adb5bd',
-                gridColor: 'rgba(255, 255, 255, 0.12)',
-                lineColor: '#6ea8fe',
-                fillColor: 'rgba(110, 168, 254, 0.18)',
-                surfaceBorder: '#212529',
-                tooltipBg: '#2b3035',
-                tooltipTitle: '#f8f9fa',
-                tooltipBody: '#e9ecef',
-                tooltipBorder: 'rgba(255, 255, 255, 0.18)',
-            };
-        }
+    function cssVar(name, fallback) {
+        const val = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return val || fallback;
+    }
+
+    /**
+     * Read chart colors directly from active CSS variables so light & dark modes stay crisp.
+     * Palette: teal #1F7A7A, coral #C75B3C, amber #C98A1B, ink #12343B, sand-gray #CFC6B4.
+     */
+    function getChartPalette() {
+        const dark = isDarkMode();
+        const textColor = cssVar('--tc-text', dark ? '#E8F1EF' : '#12343B');
+        const mutedColor = cssVar('--tc-muted', dark ? '#8FB0AD' : '#5F7173');
+        const surfaceColor = cssVar('--tc-surface', dark ? '#132B2E' : '#FFFFFF');
+        const borderColor = cssVar('--tc-border', dark ? '#24474A' : '#E7DFD1');
+        const teal = cssVar('--tc-primary', dark ? '#5CC2B5' : '#1F7A7A');
+        const coral = cssVar('--tc-accent', dark ? '#FF9A76' : '#C75B3C');
+        const amber = cssVar('--tc-star', dark ? '#E6AD45' : '#C98A1B');
+
         return {
-            textColor: '#212529',
-            mutedColor: '#6c757d',
-            gridColor: 'rgba(0, 0, 0, 0.08)',
-            lineColor: '#0d6efd',
-            fillColor: 'rgba(13, 110, 253, 0.12)',
-            surfaceBorder: '#ffffff',
-            tooltipBg: '#212529',
-            tooltipTitle: '#ffffff',
-            tooltipBody: '#f8f9fa',
-            tooltipBorder: 'rgba(0, 0, 0, 0.15)',
+            textColor,
+            mutedColor,
+            surfaceColor,
+            gridColor: dark ? 'rgba(143, 176, 173, 0.14)' : 'rgba(18, 52, 59, 0.08)',
+            barColor: teal,
+            barHoverColor: cssVar('--tc-primary-hover', dark ? '#74CFC3' : '#155E5E'),
+            tooltipBg: dark ? '#0C1D20' : '#12343B',
+            tooltipTitle: '#FFFFFF',
+            tooltipBody: '#E8F1EF',
+            tooltipBorder: borderColor,
+            statusColors: {
+                confirmed: { label: 'Confirmed', color: teal },
+                pending: { label: 'Pending', color: amber },
+                completed: { label: 'Completed', color: dark ? '#9FE6DB' : '#12343B' },
+                rejected: { label: 'Rejected', color: coral },
+                cancelled: { label: 'Cancelled', color: dark ? '#7F9B98' : '#CFC6B4' },
+            },
         };
     }
 
     function showPlaceholders() {
         Object.entries(statElements).forEach(([key, el]) => {
             if (!el) return;
-            el.classList.add('placeholder-glow');
             const span = document.createElement('span');
             span.className = key === 'total_revenue'
-                ? 'placeholder col-7 rounded'
-                : 'placeholder col-5 rounded';
+                ? 'tc-skeleton tc-skeleton-stat tc-skeleton-stat-wide'
+                : 'tc-skeleton tc-skeleton-stat';
             el.replaceChildren(span);
         });
 
@@ -117,10 +119,12 @@
 
     function formatCurrency(val) {
         const num = Number(val || 0);
-        const formatted = Number.isFinite(num)
-            ? num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-            : '0.00';
-        return `\u09F3${formatted}`;
+        if (!Number.isFinite(num)) return '$0';
+        const rounded = Math.round(num * 100) / 100;
+        const formatted = Number.isInteger(rounded)
+            ? rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })
+            : rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return `$${formatted}`;
     }
 
     function formatShortDay(dateStr) {
@@ -140,27 +144,24 @@
         const series = Array.isArray(bookingsPerDay) ? bookingsPerDay : [];
         const labels = series.map((item) => formatShortDay(item.date));
         const values = series.map((item) => Number(item.count || 0));
-        const theme = getThemePalette();
+        const palette = getChartPalette();
 
         if (dailySkeleton) dailySkeleton.classList.add('d-none');
         if (dailyWrap) dailyWrap.classList.remove('d-none');
 
         dailyChart = new window.Chart(dailyCanvas, {
-            type: 'line',
+            type: 'bar',
             data: {
                 labels,
                 datasets: [
                     {
                         label: 'Bookings',
                         data: values,
-                        borderColor: theme.lineColor,
-                        backgroundColor: theme.fillColor,
-                        fill: true,
-                        tension: 0.3,
-                        borderWidth: 2,
-                        pointRadius: 3,
-                        pointHoverRadius: 5,
-                        pointBackgroundColor: theme.lineColor,
+                        backgroundColor: palette.barColor,
+                        hoverBackgroundColor: palette.barHoverColor,
+                        borderRadius: 8,
+                        borderSkipped: false,
+                        maxBarThickness: 28,
                     },
                 ],
             },
@@ -169,26 +170,28 @@
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: {
-                        display: false,
-                    },
+                    legend: { display: false },
                     tooltip: {
-                        backgroundColor: theme.tooltipBg,
-                        titleColor: theme.tooltipTitle,
-                        bodyColor: theme.tooltipBody,
-                        borderColor: theme.tooltipBorder,
+                        backgroundColor: palette.tooltipBg,
+                        titleColor: palette.tooltipTitle,
+                        bodyColor: palette.tooltipBody,
+                        borderColor: palette.tooltipBorder,
                         borderWidth: 1,
+                        padding: 10,
+                        cornerRadius: 10,
                     },
                 },
                 scales: {
                     x: {
-                        ticks: { color: theme.textColor, maxRotation: 45, autoSkip: true },
-                        grid: { color: theme.gridColor },
+                        ticks: { color: palette.mutedColor, maxRotation: 40, autoSkip: true },
+                        grid: { display: false },
+                        border: { display: false },
                     },
                     y: {
                         beginAtZero: true,
-                        ticks: { color: theme.textColor, precision: 0, stepSize: 1 },
-                        grid: { color: theme.gridColor },
+                        ticks: { color: palette.mutedColor, precision: 0, stepSize: 1 },
+                        grid: { color: palette.gridColor },
+                        border: { display: false },
                     },
                 },
             },
@@ -217,19 +220,18 @@
         if (statusEmpty) statusEmpty.classList.add('d-none');
         if (statusWrap) statusWrap.classList.remove('d-none');
 
+        const palette = getChartPalette();
         const labels = [];
         const values = [];
         const colors = [];
 
         rows.forEach((r) => {
             const key = String(r.status || '').toLowerCase();
-            const meta = STATUS_META[key] || { label: key || 'Other', color: '#adb5bd' };
+            const meta = palette.statusColors[key] || { label: key || 'Other', color: '#CFC6B4' };
             labels.push(meta.label);
             values.push(Number(r.count ?? r.total ?? 0));
             colors.push(meta.color);
         });
-
-        const theme = getThemePalette();
 
         statusChart = new window.Chart(statusCanvas, {
             type: 'doughnut',
@@ -239,8 +241,8 @@
                     {
                         data: values,
                         backgroundColor: colors,
-                        borderColor: theme.surfaceBorder,
-                        borderWidth: 2,
+                        borderColor: palette.surfaceColor,
+                        borderWidth: 3,
                         hoverOffset: 4,
                     },
                 ],
@@ -248,22 +250,26 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: '62%',
+                cutout: '64%',
                 plugins: {
                     legend: {
                         position: 'bottom',
                         labels: {
-                            color: theme.textColor,
+                            color: palette.textColor,
                             usePointStyle: true,
+                            pointStyle: 'circle',
                             padding: 14,
+                            font: { size: 12 },
                         },
                     },
                     tooltip: {
-                        backgroundColor: theme.tooltipBg,
-                        titleColor: theme.tooltipTitle,
-                        bodyColor: theme.tooltipBody,
-                        borderColor: theme.tooltipBorder,
+                        backgroundColor: palette.tooltipBg,
+                        titleColor: palette.tooltipTitle,
+                        bodyColor: palette.tooltipBody,
+                        borderColor: palette.tooltipBorder,
                         borderWidth: 1,
+                        padding: 10,
+                        cornerRadius: 10,
                     },
                 },
             },
@@ -275,7 +281,6 @@
 
         Object.entries(statElements).forEach(([key, el]) => {
             if (!el) return;
-            el.classList.remove('placeholder-glow');
             el.textContent = key === 'total_revenue'
                 ? formatCurrency(data[key])
                 : formatInteger(data[key]);
@@ -299,7 +304,6 @@
     function renderFallbackDashes() {
         Object.values(statElements).forEach((el) => {
             if (!el) return;
-            el.classList.remove('placeholder-glow');
             el.textContent = '\u2014';
         });
         if (dailySkeleton) dailySkeleton.classList.add('d-none');
@@ -343,7 +347,7 @@
         }
     }
 
-    // Re-render charts with updated readable colors whenever dark/light theme toggles.
+    // Re-render charts with updated CSS variable colors whenever light/dark theme toggles.
     if (typeof window.MutationObserver === 'function') {
         const themeObserver = new window.MutationObserver((mutations) => {
             if (!lastStatsData) return;

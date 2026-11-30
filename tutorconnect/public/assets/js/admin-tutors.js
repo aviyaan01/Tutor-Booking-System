@@ -1,6 +1,6 @@
 /**
- * Admin Tutors Verification: Approve, Reject (with notification message), and Unverify tutors
- * via Fetch endpoints POST /api/admin/tutors/{id}/verify and /reject.
+ * Admin Tutors Verification: Approve (with confirm modal), Reject (with reason modal),
+ * and Unverify (with confirm modal) via POST /api/admin/tutors/{id}/verify and /reject.
  */
 
 (function () {
@@ -14,6 +14,12 @@
     const verifiedBadge = document.getElementById('verifiedTutorsBadge');
     const sidebarPendingBadge = document.getElementById('sidebarPendingBadge');
 
+    const verifyModalEl = document.getElementById('verifyTutorConfirmModal');
+    const verifyTitleEl = document.getElementById('verifyTutorConfirmTitle');
+    const verifyBodyEl = document.getElementById('verifyTutorConfirmBody');
+    const verifyNoteEl = document.getElementById('verifyTutorConfirmNote');
+    const confirmVerifyBtn = document.getElementById('confirmVerifyTutorBtn');
+
     const rejectModalEl = document.getElementById('rejectTutorModal');
     const rejectTutorNameEl = document.getElementById('rejectModalTutorName');
     const rejectReasonInput = document.getElementById('rejectReasonInput');
@@ -22,6 +28,7 @@
 
     if (!pendingList || !verifiedList) return;
 
+    let pendingVerifyAction = null; // { btn, card, tutorId, verified }
     let rejectTargetId = null;
     let rejectTargetCard = null;
     let isRejectSubmitting = false;
@@ -32,9 +39,9 @@
         }
     }
 
-    function getRejectModal() {
-        if (rejectModalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-            return bootstrap.Modal.getOrCreateInstance(rejectModalEl);
+    function getModal(el) {
+        if (el && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+            return bootstrap.Modal.getOrCreateInstance(el);
         }
         return null;
     }
@@ -98,9 +105,12 @@
         btn.className = className;
         btn.setAttribute('data-tutor-id', String(tutorId));
         const icon = document.createElement('i');
-        icon.className = `${iconClass} me-1`;
+        icon.className = iconClass;
+        icon.setAttribute('aria-hidden', 'true');
+        const span = document.createElement('span');
+        span.textContent = label;
         btn.appendChild(icon);
-        btn.appendChild(document.createTextNode(label));
+        btn.appendChild(span);
         return btn;
     }
 
@@ -108,12 +118,12 @@
         delete card.dataset.busy;
         const badge = card.querySelector('.js-tutor-status-badge');
         if (badge) {
-            badge.className = 'badge bg-success js-tutor-status-badge';
+            badge.className = 'badge tc-badge-completed js-tutor-status-badge';
             badge.textContent = 'Verified';
         }
         const actions = card.querySelector('.js-tutor-actions');
         if (actions) {
-            const unverifyBtn = buildButton('btn btn-outline-warning btn-sm js-unverify-tutor-btn', 'bi bi-shield-x', 'Unverify', tutorId);
+            const unverifyBtn = buildButton('btn btn-outline-secondary btn-sm js-unverify-tutor-btn', 'bi bi-shield-x', 'Unverify', tutorId);
             actions.replaceChildren(unverifyBtn);
         }
         verifiedList.prepend(card);
@@ -124,22 +134,20 @@
         delete card.dataset.busy;
         const badge = card.querySelector('.js-tutor-status-badge');
         if (badge) {
-            badge.className = 'badge bg-warning text-dark js-tutor-status-badge';
-            badge.textContent = 'Pending Verification';
+            badge.className = 'badge tc-badge-pending js-tutor-status-badge';
+            badge.textContent = 'Pending verification';
         }
         const actions = card.querySelector('.js-tutor-actions');
         if (actions) {
-            const rejectBtn = buildButton('btn btn-outline-danger btn-sm js-reject-tutor-btn', 'bi bi-x-lg', 'Reject', tutorId);
-            const approveBtn = buildButton('btn btn-success btn-sm js-approve-tutor-btn', 'bi bi-patch-check', 'Approve', tutorId);
+            const rejectBtn = buildButton('btn btn-outline-secondary btn-sm tc-btn-danger-outline js-reject-tutor-btn', 'bi bi-x-lg', 'Reject', tutorId);
+            const approveBtn = buildButton('btn btn-primary btn-sm js-approve-tutor-btn', 'bi bi-patch-check', 'Approve', tutorId);
             actions.replaceChildren(rejectBtn, approveBtn);
         }
         pendingList.prepend(card);
         syncCountsAndEmptyStates();
     }
 
-    async function handleVerifyToggle(btn, verified) {
-        const card = btn.closest('[data-tutor-card]');
-        const tutorId = btn.getAttribute('data-tutor-id');
+    async function executeVerifyToggle(btn, card, tutorId, verified) {
         if (!card || !tutorId || card.dataset.busy === '1') return;
 
         setCardBusy(card, btn, verified ? 'Approving...' : 'Unverifying...');
@@ -163,16 +171,59 @@
         }
     }
 
+    function openVerifyConfirm(btn, verified) {
+        const card = btn.closest('[data-tutor-card]');
+        const tutorId = btn.getAttribute('data-tutor-id');
+        if (!card || !tutorId || card.dataset.busy === '1') return;
+
+        const tutorName = card.getAttribute('data-tutor-name') || 'this tutor';
+        const modal = getModal(verifyModalEl);
+        if (!modal) {
+            executeVerifyToggle(btn, card, tutorId, verified);
+            return;
+        }
+
+        pendingVerifyAction = { btn, card, tutorId, verified };
+        if (verifyTitleEl) {
+            verifyTitleEl.textContent = verified ? 'Approve tutor profile' : 'Unverify tutor profile';
+        }
+        if (verifyBodyEl) {
+            verifyBodyEl.textContent = verified
+                ? `Approve ${tutorName} as a verified tutor on TutorConnect?`
+                : `Remove verified status from ${tutorName}?`;
+        }
+        if (verifyNoteEl) {
+            verifyNoteEl.textContent = verified
+                ? 'Their profile will immediately appear in public tutor search and students will be able to book open slots.'
+                : 'Their profile will be hidden from public search until approved again.';
+        }
+        if (confirmVerifyBtn) {
+            confirmVerifyBtn.className = verified ? 'btn btn-primary' : 'btn btn-accent';
+            confirmVerifyBtn.textContent = verified ? 'Approve tutor' : 'Unverify tutor';
+        }
+        modal.show();
+    }
+
+    if (confirmVerifyBtn) {
+        confirmVerifyBtn.addEventListener('click', () => {
+            if (!pendingVerifyAction) return;
+            const payload = pendingVerifyAction;
+            pendingVerifyAction = null;
+            getModal(verifyModalEl)?.hide();
+            executeVerifyToggle(payload.btn, payload.card, payload.tutorId, payload.verified);
+        });
+    }
+
     document.addEventListener('click', (e) => {
         const approveBtn = e.target.closest('.js-approve-tutor-btn');
         if (approveBtn) {
-            handleVerifyToggle(approveBtn, true);
+            openVerifyConfirm(approveBtn, true);
             return;
         }
 
         const unverifyBtn = e.target.closest('.js-unverify-tutor-btn');
         if (unverifyBtn) {
-            handleVerifyToggle(unverifyBtn, false);
+            openVerifyConfirm(unverifyBtn, false);
             return;
         }
 
@@ -187,15 +238,10 @@
             if (rejectTutorNameEl) {
                 rejectTutorNameEl.textContent = card.getAttribute('data-tutor-name') || 'Tutor';
             }
-            if (rejectReasonInput) {
-                rejectReasonInput.value = '';
-            }
-            if (rejectReasonCount) {
-                rejectReasonCount.textContent = '0 / 200';
-            }
+            if (rejectReasonInput) rejectReasonInput.value = '';
+            if (rejectReasonCount) rejectReasonCount.textContent = '0 / 200';
 
-            const modal = getRejectModal();
-            if (modal) modal.show();
+            getModal(rejectModalEl)?.show();
         }
     });
 
@@ -222,13 +268,13 @@
                     suppressErrorToast: true,
                 });
 
-                getRejectModal()?.hide();
+                getModal(rejectModalEl)?.hide();
 
                 if (card) {
                     const badge = card.querySelector('.js-tutor-status-badge');
                     if (badge) {
-                        badge.className = 'badge bg-danger-subtle text-danger js-tutor-status-badge';
-                        badge.textContent = 'Rejected (Notified)';
+                        badge.className = 'badge tc-badge-rejected js-tutor-status-badge';
+                        badge.textContent = 'Rejected (notified)';
                     }
                 }
 
