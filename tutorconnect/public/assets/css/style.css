@@ -1327,6 +1327,341 @@ h1, h2, h3, h4,
     color: #FFFFFF;
 }
 
+/* ==========================================================================
+   7b. Auth Pages (Login & Signup Two-Column Layout, Icon Inputs, Role Cards)
+   ========================================================================== */
+
+.tc-auth-shell {
+    padding: 0.75rem 0 1.5rem;
+}
+
+.tc-auth-grid {
+    min-height: 560px;
+}
+
+/* Left solid teal panel on desktop */
+.tc-auth-panel {
+    display: flex;
+    flex-direction: column;
+    background-color: #1F7A7A;
+    color: #FFFFFF;
+    border-radius: 24px;
+    padding: 2.5rem;
+}
+
+[data-bs-theme="dark"] .tc-auth-panel {
+    background-color: #154A4A;
+    border: 1px solid var(--tc-border);
+}
+
+.tc-auth-panel-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    text-decoration: none;
+    color: #FFFFFF;
+    align-self: flex-start;
+}
+
+.tc-auth-panel-brand:hover,
+.tc-auth-panel-brand:focus {
+    color: #FFFFFF;
+}
+
+.tc-auth-panel-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    color: #155E5E;
+    font-family: var(--tc-font-sans);
+    font-weight: 700;
+    font-size: 1.15rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tc-auth-panel-wordmark {
+    font-family: var(--tc-font-sans);
+    font-weight: 700;
+    font-size: 1.12rem;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+}
+
+.tc-auth-panel-title {
+    font-family: var(--tc-font-serif);
+    font-weight: 400 !important;
+    font-size: clamp(2rem, 3.2vw, 2.65rem);
+    line-height: 1.12;
+    color: #FFFFFF !important;
+}
+
+.tc-auth-panel-subtitle {
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 0.98rem;
+    line-height: 1.58;
+}
+
+.tc-auth-benefits {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.tc-auth-benefits li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-size: 0.94rem;
+    line-height: 1.45;
+    color: #FFFFFF;
+}
+
+.tc-auth-benefits i {
+    font-size: 1.05rem;
+    color: #DDF2DE;
+    margin-top: 0.1rem;
+    flex-shrink: 0;
+}
+
+.tc-auth-panel-foot {
+    font-size: 0.82rem;
+    color: rgba(255, 255, 255, 0.78);
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Right form card */
+.tc-auth-card {
+    max-width: 480px;
+    background-color: var(--tc-surface);
+}
+
+.tc-auth-card-wide {
+    max-width: 530px;
+}
+
+.tc-auth-title {
+    font-family: var(--tc-font-serif);
+    font-weight: 400 !important;
+    font-size: clamp(1.6rem, 2.5vw, 2rem);
+    line-height: 1.2;
+    color: var(--tc-text);
+}
+
+/* Leading-icon input groups + show/hide password toggle */
+.tc-input-group {
+    border: 1px solid var(--tc-border);
+    border-radius: 12px;
+    background-color: var(--tc-surface);
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tc-input-group:focus-within {
+    border-color: var(--tc-primary);
+    box-shadow: 0 0 0 3px var(--tc-primary-tint);
+}
+
+.tc-input-group.tc-input-group-invalid {
+    border-color: var(--tc-danger);
+}
+
+.tc-input-group.tc-input-group-invalid:focus-within {
+    box-shadow: 0 0 0 3px var(--tc-status-rejected-bg);
+}
+
+.tc-input-group.tc-input-group-valid {
+    border-color: var(--tc-success);
+}
+
+.tc-input-group.tc-input-group-valid:focus-within {
+    box-shadow: 0 0 0 3px var(--tc-status-completed-bg);
+}
+
+.tc-input-group .tc-input-icon {
+    background-color: transparent;
+    border: 0;
+    color: var(--tc-muted);
+    padding: 0 0.55rem 0 0.9rem;
+    font-size: 1rem;
+}
+
+.tc-input-group .form-control {
+    border: 0 !important;
+    box-shadow: none !important;
+    background-color: transparent !important;
+    padding-left: 0.25rem;
+    min-height: 44px;
+}
+
+.tc-pw-toggle {
+    border: 0 !important;
+    background-color: transparent !important;
+    color: var(--tc-muted);
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border-radius: 0;
+}
+
+.tc-pw-toggle:hover,
+.tc-pw-toggle:focus {
+    color: var(--tc-primary);
+    background-color: transparent;
+}
+
+/* Always display inline field error when populated (even outside .input-group) */
+.tc-field-error {
+    display: none;
+    color: var(--tc-danger);
+    font-size: 0.84rem;
+    margin-top: 0.35rem;
+}
+
+.tc-field-error:not(:empty) {
+    display: block;
+}
+
+/* Selectable role cards (visually hidden radio + label) */
+.tc-role-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.9rem 0.95rem;
+    border-radius: 14px;
+    border: 1.5px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+    min-height: 96px;
+}
+
+.tc-role-card:hover {
+    border-color: var(--tc-primary);
+}
+
+.tc-role-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.35rem;
+}
+
+.tc-role-card-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background-color: var(--tc-chip-bg);
+    color: var(--tc-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.tc-role-card-check {
+    color: var(--tc-primary);
+    font-size: 1.05rem;
+    opacity: 0;
+    transition: opacity 0.16s ease;
+}
+
+.tc-role-card-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--tc-text);
+    line-height: 1.25;
+}
+
+.tc-role-card-desc {
+    font-size: 0.8rem;
+    color: var(--tc-muted);
+    line-height: 1.3;
+}
+
+.tc-role-radio:checked + .tc-role-card {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+}
+
+.tc-role-radio:checked + .tc-role-card .tc-role-card-icon {
+    background-color: var(--tc-primary);
+    color: var(--tc-primary-text);
+}
+
+.tc-role-radio:checked + .tc-role-card .tc-role-card-check {
+    opacity: 1;
+}
+
+.tc-role-radio:checked + .tc-role-card .tc-role-card-title {
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-role-radio:focus-visible + .tc-role-card {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: 2px;
+}
+
+/* Password strength bar (weak / ok / strong) */
+.tc-pw-strength-bars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+}
+
+.tc-pw-bar {
+    height: 5px;
+    border-radius: 999px;
+    background-color: var(--tc-border);
+    transition: background-color 0.18s ease;
+}
+
+.tc-pw-strength[data-strength="weak"] .tc-pw-bar[data-bar="1"] {
+    background-color: var(--tc-danger);
+}
+
+.tc-pw-strength[data-strength="weak"] .tc-pw-strength-label {
+    color: var(--tc-danger);
+}
+
+.tc-pw-strength[data-strength="ok"] .tc-pw-bar[data-bar="1"],
+.tc-pw-strength[data-strength="ok"] .tc-pw-bar[data-bar="2"] {
+    background-color: var(--tc-star);
+}
+
+.tc-pw-strength[data-strength="ok"] .tc-pw-strength-label {
+    color: var(--tc-warning);
+}
+
+.tc-pw-strength[data-strength="strong"] .tc-pw-bar {
+    background-color: var(--tc-success);
+}
+
+.tc-pw-strength[data-strength="strong"] .tc-pw-strength-label {
+    color: var(--tc-success);
+}
+
+/* Subtle demo account helper on login */
+.tc-demo-box {
+    background-color: var(--tc-bg);
+    border: 1px solid var(--tc-border);
+    border-radius: 14px;
+    padding: 0.9rem 1rem;
+    color: var(--tc-text);
+}
+
+.tc-demo-box code {
+    color: var(--tc-primary);
+    font-size: 0.84rem;
+}
+
 .tc-step-circle {
     width: 44px;
     height: 44px;
