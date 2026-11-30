@@ -1,5 +1,8 @@
 /**
- * Client-side validation for /profile (account details and Change Password forms).
+ * Client-side validation & interactions for /profile:
+ * - Avatar validation + live preview before upload
+ * - Account details & Change Password inline validation
+ * - Appearance dark mode toggle switch synced with navbar & POST /api/profile/dark-mode
  * Server-side PHP validation remains the source of truth.
  */
 
@@ -8,12 +11,15 @@
 
     function setFieldError(inputEl, errEl, msg) {
         if (!inputEl || !errEl) return true;
+        const group = inputEl.closest('.tc-input-group');
         if (msg) {
             inputEl.classList.add('is-invalid');
+            group?.classList.add('tc-input-group-invalid');
             errEl.textContent = msg;
             return false;
         }
         inputEl.classList.remove('is-invalid');
+        group?.classList.remove('tc-input-group-invalid');
         errEl.textContent = '';
         return true;
     }
@@ -55,31 +61,56 @@
         });
     }
 
-    // Avatar Upload Client-Side Validation
+    // 1. Avatar Upload Client-Side Validation + Live Preview
     const avatarForm = document.getElementById('avatarForm');
     if (avatarForm) {
         const avatarInput = document.getElementById('profileAvatar');
         const avatarError = document.getElementById('profileAvatarError');
+        const previewImg = document.getElementById('avatarPreviewImg');
+        const previewPlaceholder = document.getElementById('avatarPreviewPlaceholder');
+        const previewHint = document.getElementById('avatarPreviewHint');
         const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
         const maxBytes = 2 * 1024 * 1024;
+        let currentObjectUrl = null;
 
-        function validateAvatar() {
+        function clearLivePreview() {
+            if (currentObjectUrl) {
+                URL.revokeObjectURL(currentObjectUrl);
+                currentObjectUrl = null;
+            }
+            if (previewHint) previewHint.classList.add('d-none');
+        }
+
+        function validateAvatar(showPreview) {
             const file = avatarInput?.files?.[0];
             if (!file) {
+                clearLivePreview();
                 return setFieldError(avatarInput, avatarError, 'Please choose an image file to upload.');
             }
             if (!allowedTypes.includes(file.type)) {
+                clearLivePreview();
                 return setFieldError(avatarInput, avatarError, 'Only JPG, PNG, and WEBP image files are allowed.');
             }
             if (file.size > maxBytes) {
+                clearLivePreview();
                 return setFieldError(avatarInput, avatarError, 'Image size must not exceed 2 MB.');
             }
-            return setFieldError(avatarInput, avatarError, '');
+
+            setFieldError(avatarInput, avatarError, '');
+            if (showPreview && previewImg) {
+                clearLivePreview();
+                currentObjectUrl = URL.createObjectURL(file);
+                previewImg.src = currentObjectUrl;
+                previewImg.classList.remove('d-none');
+                if (previewPlaceholder) previewPlaceholder.classList.add('d-none');
+                if (previewHint) previewHint.classList.remove('d-none');
+            }
+            return true;
         }
 
-        avatarInput?.addEventListener('change', validateAvatar);
+        avatarInput?.addEventListener('change', () => validateAvatar(true));
         avatarForm.addEventListener('submit', (e) => {
-            if (!validateAvatar()) {
+            if (!validateAvatar(false)) {
                 e.preventDefault();
                 e.stopPropagation();
             }
@@ -88,6 +119,7 @@
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+    // 2. Personal Info Form
     bindValidation(document.getElementById('profileForm'), {
         name: {
             input: document.getElementById('profileName'),
@@ -113,6 +145,7 @@
         },
     });
 
+    // 3. Change Password Form
     const newPwInput = document.getElementById('newPassword');
     bindValidation(document.getElementById('changePasswordForm'), {
         current_password: {
@@ -142,4 +175,50 @@
             },
         },
     });
+
+    // 4. Appearance Dark Mode Toggle Switch (synced with navbar toggle & saved via API)
+    const darkSwitch = document.getElementById('profileDarkModeSwitch');
+    const darkIcon = document.getElementById('profileDarkModeIcon');
+    const darkLabel = document.getElementById('profileDarkModeLabel');
+    const navDarkIcon = document.getElementById('darkModeIcon');
+
+    function syncAppearanceUI(theme) {
+        const isDark = theme === 'dark';
+        if (darkSwitch) darkSwitch.checked = isDark;
+        if (darkIcon) darkIcon.className = isDark ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+        if (darkLabel) darkLabel.textContent = isDark ? 'Dark mode on' : 'Dark mode off';
+        if (navDarkIcon) navDarkIcon.className = isDark ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+    }
+
+    if (darkSwitch) {
+        syncAppearanceUI(document.documentElement.getAttribute('data-bs-theme') || 'light');
+
+        darkSwitch.addEventListener('change', async () => {
+            const nextTheme = darkSwitch.checked ? 'dark' : 'light';
+            const prevTheme = nextTheme === 'dark' ? 'light' : 'dark';
+
+            document.documentElement.setAttribute('data-bs-theme', nextTheme);
+            syncAppearanceUI(nextTheme);
+
+            try {
+                await window.apiFetch('api/profile/dark-mode', {
+                    method: 'POST',
+                    body: JSON.stringify({ dark_mode: nextTheme === 'dark' }),
+                });
+            } catch (_) {
+                document.documentElement.setAttribute('data-bs-theme', prevTheme);
+                syncAppearanceUI(prevTheme);
+            }
+        });
+
+        // Keep switch in sync if user clicks the navbar dark mode toggle
+        const observer = new MutationObserver(() => {
+            const theme = document.documentElement.getAttribute('data-bs-theme') || 'light';
+            syncAppearanceUI(theme);
+        });
+        observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-bs-theme'],
+        });
+    }
 })();

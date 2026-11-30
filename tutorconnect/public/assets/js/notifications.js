@@ -1,5 +1,6 @@
 /**
- * In-app notifications bell dropdown with unread badge and 20-second Fetch polling.
+ * In-app notifications bell dropdown with unread badge, type icons, coral unread dot,
+ * relative timestamps ("5 min ago"), "Mark all as read", and 20-second Fetch polling.
  * Automatically pauses polling while document.hidden is true and resumes on visibilitychange.
  */
 
@@ -45,15 +46,17 @@
         return el;
     }
 
-    function formatTimestamp(createdAt) {
-        if (!createdAt) return '';
+    function parseUtcDate(createdAt) {
+        if (!createdAt) return null;
         const iso = String(createdAt).includes('T')
             ? String(createdAt)
             : String(createdAt).replace(' ', 'T') + 'Z';
         const d = new Date(iso);
-        if (Number.isNaN(d.getTime())) {
-            return String(createdAt);
-        }
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatExactTimestamp(d, fallback) {
+        if (!d) return String(fallback || '');
         return d.toLocaleString('en-US', {
             month: 'short',
             day: 'numeric',
@@ -61,6 +64,45 @@
             minute: '2-digit',
             timeZone: 'UTC',
         }) + ' UTC';
+    }
+
+    function formatRelativeTime(createdAt) {
+        const d = parseUtcDate(createdAt);
+        if (!d) return String(createdAt || '');
+
+        const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+        if (diffSec < 60) return 'Just now';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin} min ago`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${diffHr} ${diffHr === 1 ? 'hr' : 'hrs'} ago`;
+        const diffDays = Math.floor(diffHr / 24);
+        if (diffDays < 7) return `${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`;
+
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    }
+
+    function getNotificationMeta(item) {
+        const rawType = String(item.type || '').toLowerCase();
+        const rawMsg = String(item.message || '').toLowerCase();
+        const combined = `${rawType} ${rawMsg}`;
+
+        if (combined.includes('confirm') || combined.includes('approved') || combined.includes('verified')) {
+            return { icon: 'bi-check-circle-fill', tone: 'tc-notif-icon-success' };
+        }
+        if (combined.includes('reject') || combined.includes('cancel') || combined.includes('unverif')) {
+            return { icon: 'bi-x-circle-fill', tone: 'tc-notif-icon-coral' };
+        }
+        if (combined.includes('complet')) {
+            return { icon: 'bi-mortarboard-fill', tone: 'tc-notif-icon-teal' };
+        }
+        if (combined.includes('review') || combined.includes('rating')) {
+            return { icon: 'bi-star-fill', tone: 'tc-notif-icon-amber' };
+        }
+        if (combined.includes('book') || combined.includes('request') || combined.includes('slot')) {
+            return { icon: 'bi-calendar-plus-fill', tone: 'tc-notif-icon-teal' };
+        }
+        return { icon: 'bi-bell-fill', tone: 'tc-notif-icon-teal' };
     }
 
     function updateBadge(unreadCount) {
@@ -84,40 +126,49 @@
         currentItems = Array.isArray(items) ? items : [];
 
         if (currentItems.length === 0) {
-            const empty = createEl(
-                'div',
-                'px-3 py-4 text-center text-body-secondary small',
-                'You have no notifications yet.'
-            );
+            const empty = createEl('div', 'px-3 py-4 text-center');
+            const iconWrap = createEl('div', 'tc-notif-empty-icon mx-auto mb-2');
+            const icon = createEl('i', 'bi bi-bell-slash');
+            icon.setAttribute('aria-hidden', 'true');
+            iconWrap.appendChild(icon);
+            empty.appendChild(iconWrap);
+            empty.appendChild(createEl('div', 'fw-semibold small mb-1', 'All caught up'));
+            empty.appendChild(createEl('div', 'text-muted small', 'You have no notifications yet.'));
             listEl.replaceChildren(empty);
             return;
         }
 
         const nodes = currentItems.map((item) => {
             const isUnread = !item.is_read;
+            const meta = getNotificationMeta(item);
             const row = createEl(
                 'button',
-                `list-group-item list-group-item-action text-start px-3 py-2 border-0 border-bottom${isUnread ? ' bg-primary-subtle' : ''}`
+                `list-group-item list-group-item-action tc-notif-item text-start${isUnread ? ' is-unread' : ''}`
             );
             row.type = 'button';
             row.setAttribute('data-notification-id', String(item.id));
 
-            const top = createEl('div', 'd-flex align-items-start justify-content-between gap-2');
-            const msg = createEl('div', `small${isUnread ? ' fw-semibold' : ''}`, item.message || '');
-            top.appendChild(msg);
+            const iconBox = createEl('span', `tc-notif-icon ${meta.tone}`);
+            iconBox.setAttribute('aria-hidden', 'true');
+            iconBox.appendChild(createEl('i', `bi ${meta.icon}`));
+
+            const body = createEl('div', 'flex-grow-1 min-w-0');
+            const msg = createEl('div', `tc-notif-msg${isUnread ? ' fw-semibold' : ''}`, item.message || '');
+            const parsedDate = parseUtcDate(item.created_at);
+            const time = createEl('div', 'tc-notif-time', formatRelativeTime(item.created_at));
+            time.title = formatExactTimestamp(parsedDate, item.created_at);
+
+            body.appendChild(msg);
+            body.appendChild(time);
+
+            row.appendChild(iconBox);
+            row.appendChild(body);
 
             if (isUnread) {
-                const dot = createEl('span', 'badge bg-primary rounded-pill flex-shrink-0 mt-1', 'New');
-                top.appendChild(dot);
-            }
+                const dot = createEl('span', 'tc-notif-dot');
+                dot.setAttribute('aria-label', 'Unread');
+                row.appendChild(dot);
 
-            const time = createEl('div', 'text-body-secondary mt-1', formatTimestamp(item.created_at));
-            time.style.fontSize = '0.75rem';
-
-            row.appendChild(top);
-            row.appendChild(time);
-
-            if (isUnread) {
                 row.addEventListener('click', () => {
                     markRead(item.id);
                 });
@@ -207,7 +258,7 @@
         } finally {
             if (notificationId === null && markAllBtn) {
                 markAllBtn.disabled = false;
-                markAllBtn.textContent = 'Mark all read';
+                markAllBtn.textContent = 'Mark all as read';
             }
         }
     }

@@ -158,7 +158,7 @@ if ($currentUser && !empty($currentUser['name'])) {
                                 <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
                                     <span class="fw-semibold small">Notifications</span>
                                     <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
-                                        Mark all read
+                                        Mark all as read
                                     </button>
                                 </div>
                                 <div id="notificationsList" class="list-group list-group-flush tc-notifications-list">

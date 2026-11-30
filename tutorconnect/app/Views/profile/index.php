@@ -9,38 +9,85 @@ $dashboardPath = match ($user['role'] ?? '') {
     'tutor' => 'tutor/dashboard',
     default => 'student/dashboard',
 };
-$initial = strtoupper(mb_substr((string) ($user['name'] ?? '?'), 0, 1));
+
+$role = (string) ($user['role'] ?? 'student');
+$avatarToneClass = match ($role) {
+    'admin' => 'tc-avatar-ink',
+    'tutor' => 'tc-avatar-coral',
+    default => 'tc-avatar-teal',
+};
+
+$initials = '';
+foreach (preg_split('/\s+/', trim((string) ($user['name'] ?? ''))) ?: [] as $part) {
+    if ($part !== '') {
+        $initials .= mb_strtoupper(mb_substr($part, 0, 1));
+    }
+    if (mb_strlen($initials) >= 2) {
+        break;
+    }
+}
+if ($initials === '') {
+    $initials = 'U';
+}
+$isDark = !empty($user['dark_mode']);
+
+$headerEyebrow = 'Account settings';
+$headerTitle = 'My profile';
+$headerSubtitle = 'Manage your profile photo, personal information, password, and display theme.';
+$headerActionLabel = 'Back to dashboard';
+$headerActionUrl = url($dashboardPath);
+$headerActionClass = 'btn btn-outline-primary';
+$headerActionIcon = 'bi-arrow-left';
+require dirname(__DIR__) . '/partials/page-header.php';
 ?>
+
 <div class="row justify-content-center">
-    <div class="col-12 col-lg-9">
-        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-3 gap-2">
-            <div>
-                <h1 class="h3 fw-bold mb-1">My Profile</h1>
-                <p class="text-muted small mb-0">Update your photo, account details, and password.</p>
-            </div>
-            <a href="<?= e(url($dashboardPath)) ?>" class="btn btn-outline-secondary btn-sm align-self-start align-self-sm-center">Back to Dashboard</a>
-        </div>
-
-        <!-- Avatar Card -->
-        <div class="card shadow-sm border-0 mb-4">
+    <div class="col-12 col-lg-10">
+        <!-- 1. Avatar Card with Live Preview before Upload -->
+        <section class="card mb-4" aria-labelledby="avatarSectionHeading">
             <div class="card-body p-4">
-                <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3">
-                    <?php if (!empty($user['avatar'])): ?>
-                        <img src="<?= e(upload_url($user['avatar'])) ?>" alt="<?= e($user['name']) ?>" class="tc-avatar-lg rounded-circle object-fit-cover border">
-                    <?php else: ?>
-                        <div class="tc-avatar-lg-placeholder rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center fs-3">
-                            <?= e($initial) ?>
-                        </div>
-                    <?php endif; ?>
+                <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-4">
+                    <div class="tc-avatar-preview-wrap flex-shrink-0">
+                        <?php if (!empty($user['avatar'])): ?>
+                            <img
+                                id="avatarPreviewImg"
+                                src="<?= e(upload_url($user['avatar'])) ?>"
+                                alt="<?= e((string) $user['name']) ?>"
+                                class="tc-profile-avatar-88 rounded-circle object-fit-cover border"
+                            >
+                        <?php else: ?>
+                            <img
+                                id="avatarPreviewImg"
+                                src=""
+                                alt="<?= e((string) $user['name']) ?>"
+                                class="tc-profile-avatar-88 rounded-circle object-fit-cover border d-none"
+                            >
+                            <span
+                                id="avatarPreviewPlaceholder"
+                                class="tc-profile-avatar-88 <?= e($avatarToneClass) ?>"
+                                aria-hidden="true"
+                            ><?= e($initials) ?></span>
+                        <?php endif; ?>
+                    </div>
 
-                    <form method="POST" action="<?= e(url('profile/avatar')) ?>" enctype="multipart/form-data" id="avatarForm" class="flex-grow-1" novalidate>
+                    <form
+                        method="POST"
+                        action="<?= e(url('profile/avatar')) ?>"
+                        enctype="multipart/form-data"
+                        id="avatarForm"
+                        class="flex-grow-1 w-100"
+                        novalidate
+                    >
                         <?= csrf_field() ?>
-                        <label for="profileAvatar" class="form-label fw-semibold mb-1">Profile Photo</label>
-                        <div class="d-flex flex-column flex-sm-row gap-2">
+                        <h2 id="avatarSectionHeading" class="tc-section-serif h4 mb-1">Profile photo</h2>
+                        <p class="small text-muted mb-3">Choose a clear headshot. A live preview appears immediately before you upload.</p>
+
+                        <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch align-items-sm-start">
                             <div class="flex-grow-1">
+                                <label for="profileAvatar" class="visually-hidden">Choose profile photo</label>
                                 <input
                                     type="file"
-                                    class="form-control <?= isset($avatarErrors['avatar']) ? 'is-invalid' : '' ?>"
+                                    class="form-control<?= isset($avatarErrors['avatar']) ? ' is-invalid' : '' ?>"
                                     id="profileAvatar"
                                     name="avatar"
                                     accept="image/jpeg,image/png,image/webp"
@@ -48,24 +95,33 @@ $initial = strtoupper(mb_substr((string) ($user['name'] ?? '?'), 0, 1));
                                 >
                                 <div class="invalid-feedback" id="profileAvatarError"><?= e($avatarErrors['avatar'] ?? '') ?></div>
                             </div>
-                            <button type="submit" class="btn btn-primary flex-shrink-0 align-self-stretch align-self-sm-start">Upload</button>
+                            <button type="submit" class="btn btn-primary flex-shrink-0">
+                                <i class="bi bi-upload" aria-hidden="true"></i>
+                                <span>Upload photo</span>
+                            </button>
                         </div>
-                        <div class="form-text">JPG, PNG, or WEBP only. Maximum size 2 MB.</div>
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                            <span class="form-text mt-0">Accepted formats: JPG, PNG, or WEBP &middot; Max size 2 MB.</span>
+                            <span class="small fw-semibold text-primary d-none" id="avatarPreviewHint">
+                                <i class="bi bi-eye me-1" aria-hidden="true"></i>Preview ready — click Upload photo to save
+                            </span>
+                        </div>
                     </form>
                 </div>
             </div>
-        </div>
+        </section>
 
         <div class="row g-4">
-            <!-- Account Info Form -->
-            <div class="col-12 col-md-6">
-                <div class="card shadow-sm border-0 h-100">
+            <!-- 2. Personal Info Card -->
+            <div class="col-12 col-lg-6">
+                <section class="card h-100" aria-labelledby="personalInfoHeading">
                     <div class="card-body p-4">
-                        <div class="d-flex align-items-center justify-content-between mb-3">
-                            <h2 class="h5 fw-bold mb-0">Account Details</h2>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <h2 id="personalInfoHeading" class="tc-section-serif h4 mb-0">Personal info</h2>
                             <div class="d-flex gap-1">
-                                <span class="badge bg-primary-subtle text-primary text-capitalize"><?= e($user['role'] ?? 'user') ?></span>
-                                <span class="badge bg-success-subtle text-success text-capitalize"><?= e($user['status'] ?? 'active') ?></span>
+                                <span class="tc-chip-teal text-capitalize"><?= e($role) ?></span>
+                                <span class="badge tc-badge-completed text-capitalize"><?= e((string) ($user['status'] ?? 'active')) ?></span>
                             </div>
                         </div>
 
@@ -73,93 +129,155 @@ $initial = strtoupper(mb_substr((string) ($user['name'] ?? '?'), 0, 1));
                             <?= csrf_field() ?>
 
                             <div class="mb-3">
-                                <label for="profileName" class="form-label">Full Name</label>
-                                <input
-                                    type="text"
-                                    class="form-control <?= isset($errors['name']) ? 'is-invalid' : '' ?>"
-                                    id="profileName"
-                                    name="name"
-                                    value="<?= e($oldName) ?>"
-                                    required
-                                    minlength="2"
-                                    maxlength="100"
-                                >
-                                <div class="invalid-feedback" id="profileNameError"><?= e($errors['name'] ?? '') ?></div>
+                                <label for="profileName" class="form-label small fw-semibold">Full name</label>
+                                <div class="input-group tc-input-group<?= isset($errors['name']) ? ' tc-input-group-invalid' : '' ?>">
+                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                        <i class="bi bi-person"></i>
+                                    </span>
+                                    <input
+                                        type="text"
+                                        class="form-control<?= isset($errors['name']) ? ' is-invalid' : '' ?>"
+                                        id="profileName"
+                                        name="name"
+                                        value="<?= e($oldName) ?>"
+                                        required
+                                        minlength="2"
+                                        maxlength="100"
+                                    >
+                                </div>
+                                <div class="invalid-feedback tc-field-error" id="profileNameError"><?= e($errors['name'] ?? '') ?></div>
                             </div>
 
                             <div class="mb-4">
-                                <label for="profileEmail" class="form-label">Email Address</label>
-                                <input
-                                    type="email"
-                                    class="form-control <?= isset($errors['email']) ? 'is-invalid' : '' ?>"
-                                    id="profileEmail"
-                                    name="email"
-                                    value="<?= e($oldEmail) ?>"
-                                    required
-                                    maxlength="150"
-                                >
-                                <div class="invalid-feedback" id="profileEmailError"><?= e($errors['email'] ?? '') ?></div>
+                                <label for="profileEmail" class="form-label small fw-semibold">Email address</label>
+                                <div class="input-group tc-input-group<?= isset($errors['email']) ? ' tc-input-group-invalid' : '' ?>">
+                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                        <i class="bi bi-envelope"></i>
+                                    </span>
+                                    <input
+                                        type="email"
+                                        class="form-control<?= isset($errors['email']) ? ' is-invalid' : '' ?>"
+                                        id="profileEmail"
+                                        name="email"
+                                        value="<?= e($oldEmail) ?>"
+                                        required
+                                        maxlength="150"
+                                    >
+                                </div>
+                                <div class="invalid-feedback tc-field-error" id="profileEmailError"><?= e($errors['email'] ?? '') ?></div>
                             </div>
 
-                            <button type="submit" class="btn btn-primary w-100">Save Changes</button>
+                            <button type="submit" class="btn btn-primary w-100">Save changes</button>
                         </form>
                     </div>
-                </div>
+                </section>
             </div>
 
-            <!-- Change Password Form -->
-            <div class="col-12 col-md-6">
-                <div class="card shadow-sm border-0 h-100">
+            <!-- 3. Change Password Card -->
+            <div class="col-12 col-lg-6">
+                <section class="card h-100" aria-labelledby="changePasswordHeading">
                     <div class="card-body p-4">
-                        <h2 class="h5 fw-bold mb-3">Change Password</h2>
+                        <h2 id="changePasswordHeading" class="tc-section-serif h4 mb-3">Change password</h2>
 
                         <form method="POST" action="<?= e(url('profile/password')) ?>" id="changePasswordForm" novalidate>
                             <?= csrf_field() ?>
 
                             <div class="mb-3">
-                                <label for="currentPassword" class="form-label">Current Password</label>
-                                <input
-                                    type="password"
-                                    class="form-control <?= isset($passwordErrors['current_password']) ? 'is-invalid' : '' ?>"
-                                    id="currentPassword"
-                                    name="current_password"
-                                    required
-                                >
-                                <div class="invalid-feedback" id="currentPasswordError"><?= e($passwordErrors['current_password'] ?? '') ?></div>
+                                <label for="currentPassword" class="form-label small fw-semibold">Current password</label>
+                                <div class="input-group tc-input-group<?= isset($passwordErrors['current_password']) ? ' tc-input-group-invalid' : '' ?>">
+                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                        <i class="bi bi-lock"></i>
+                                    </span>
+                                    <input
+                                        type="password"
+                                        class="form-control<?= isset($passwordErrors['current_password']) ? ' is-invalid' : '' ?>"
+                                        id="currentPassword"
+                                        name="current_password"
+                                        required
+                                        autocomplete="current-password"
+                                    >
+                                </div>
+                                <div class="invalid-feedback tc-field-error" id="currentPasswordError"><?= e($passwordErrors['current_password'] ?? '') ?></div>
                             </div>
 
                             <div class="mb-3">
-                                <label for="newPassword" class="form-label">New Password</label>
-                                <input
-                                    type="password"
-                                    class="form-control <?= isset($passwordErrors['new_password']) ? 'is-invalid' : '' ?>"
-                                    id="newPassword"
-                                    name="new_password"
-                                    required
-                                    minlength="8"
-                                    placeholder="At least 8 characters"
-                                >
-                                <div class="invalid-feedback" id="newPasswordError"><?= e($passwordErrors['new_password'] ?? '') ?></div>
+                                <label for="newPassword" class="form-label small fw-semibold">New password</label>
+                                <div class="input-group tc-input-group<?= isset($passwordErrors['new_password']) ? ' tc-input-group-invalid' : '' ?>">
+                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                        <i class="bi bi-lock"></i>
+                                    </span>
+                                    <input
+                                        type="password"
+                                        class="form-control<?= isset($passwordErrors['new_password']) ? ' is-invalid' : '' ?>"
+                                        id="newPassword"
+                                        name="new_password"
+                                        required
+                                        minlength="8"
+                                        autocomplete="new-password"
+                                        placeholder="At least 8 characters"
+                                    >
+                                </div>
+                                <div class="invalid-feedback tc-field-error" id="newPasswordError"><?= e($passwordErrors['new_password'] ?? '') ?></div>
                             </div>
 
                             <div class="mb-4">
-                                <label for="newPasswordConfirm" class="form-label">Confirm New Password</label>
-                                <input
-                                    type="password"
-                                    class="form-control <?= isset($passwordErrors['new_password_confirm']) ? 'is-invalid' : '' ?>"
-                                    id="newPasswordConfirm"
-                                    name="new_password_confirm"
-                                    required
-                                    minlength="8"
-                                    placeholder="Re-enter new password"
-                                >
-                                <div class="invalid-feedback" id="newPasswordConfirmError"><?= e($passwordErrors['new_password_confirm'] ?? '') ?></div>
+                                <label for="newPasswordConfirm" class="form-label small fw-semibold">Confirm new password</label>
+                                <div class="input-group tc-input-group<?= isset($passwordErrors['new_password_confirm']) ? ' tc-input-group-invalid' : '' ?>">
+                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                        <i class="bi bi-lock"></i>
+                                    </span>
+                                    <input
+                                        type="password"
+                                        class="form-control<?= isset($passwordErrors['new_password_confirm']) ? ' is-invalid' : '' ?>"
+                                        id="newPasswordConfirm"
+                                        name="new_password_confirm"
+                                        required
+                                        minlength="8"
+                                        autocomplete="new-password"
+                                        placeholder="Re-enter new password"
+                                    >
+                                </div>
+                                <div class="invalid-feedback tc-field-error" id="newPasswordConfirmError"><?= e($passwordErrors['new_password_confirm'] ?? '') ?></div>
                             </div>
 
-                            <button type="submit" class="btn btn-outline-primary w-100">Update Password</button>
+                            <button type="submit" class="btn btn-outline-primary w-100">Update password</button>
                         </form>
                     </div>
-                </div>
+                </section>
+            </div>
+
+            <!-- 4. Appearance Card (Dark Mode Toggle Switch with Icon) -->
+            <div class="col-12">
+                <section class="card" aria-labelledby="appearanceHeading">
+                    <div class="card-body p-4">
+                        <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="tc-icon-square" aria-hidden="true">
+                                    <i id="profileDarkModeIcon" class="bi <?= $isDark ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?>"></i>
+                                </span>
+                                <div>
+                                    <h2 id="appearanceHeading" class="tc-section-serif h4 mb-1">Appearance</h2>
+                                    <p class="small text-muted mb-0">
+                                        Switch between warm Paper &amp; Ink light mode and deep teal dark mode. Saved to your account.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="form-check form-switch tc-appearance-switch mb-0">
+                                <input
+                                    class="form-check-input"
+                                    type="checkbox"
+                                    role="switch"
+                                    id="profileDarkModeSwitch"
+                                    <?= $isDark ? 'checked' : '' ?>
+                                >
+                                <label class="form-check-label fw-semibold small" for="profileDarkModeSwitch" id="profileDarkModeLabel">
+                                    <?= $isDark ? 'Dark mode on' : 'Dark mode off' ?>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
     </div>
