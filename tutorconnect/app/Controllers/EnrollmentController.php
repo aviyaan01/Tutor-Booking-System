@@ -43,7 +43,7 @@ class EnrollmentController extends Controller
             ], 422);
         }
 
-        $redirectUrl = url('courses/' . $courseId . '/learn');
+        $redirectUrl = url('learn/' . $courseId);
 
         try {
             $enrollmentModel = new Enrollment();

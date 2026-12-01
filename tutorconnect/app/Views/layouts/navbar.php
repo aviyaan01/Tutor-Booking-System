@@ -106,6 +106,13 @@ if ($currentUser && !empty($currentUser['name'])) {
                             <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>
                         >My bookings</a>
                     </li>
+                    <li class="nav-item">
+                        <a
+                            class="nav-link<?= $isNavActive('/student/courses') ? ' active' : '' ?>"
+                            href="<?= e(url('student/courses')) ?>"
+                            <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
+                        >My courses</a>
+                    </li>
                 <?php elseif ($userRole === 'tutor'): ?>
                     <li class="nav-item">
                         <a

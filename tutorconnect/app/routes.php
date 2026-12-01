@@ -37,6 +37,8 @@ $router->post('/profile', 'ProfileController@update');
 $router->post('/profile/password', 'ProfileController@changePassword');
 $router->post('/profile/avatar', 'ProfileController@uploadAvatar');
 $router->get('/student/dashboard', 'StudentDashboardController@index');
+$router->get('/student/courses', 'LearningController@myCourses');
+$router->get('/learn/{courseId}', 'LearningController@player');
 $router->get('/bookings', 'BookingController@studentIndex');
 $router->get('/tutor/dashboard', 'TutorDashboardController@index');
 $router->get('/tutor/profile', 'TutorDashboardController@showProfile');
@@ -51,6 +53,7 @@ $router->post('/tutor/courses/{id}/edit', 'TutorCourseController@update');
 $router->get('/tutor/courses/{id}/lessons', 'TutorLessonController@index');
 $router->get('/admin', 'AdminController@index');
 $router->get('/admin/tutors', 'AdminController@tutors');
+$router->get('/admin/courses', 'AdminCourseController@index');
 $router->get('/admin/users', 'AdminController@users');
 $router->get('/admin/subjects', 'AdminController@subjects');
 
@@ -62,6 +65,8 @@ $router->group('/api', function (Router $router): void {
     $router->get('/courses', 'Api\CourseApiController@index');
     $router->post('/courses/{id}/enroll', 'EnrollmentController@apiEnrollFree');
     $router->post('/checkout/{courseId}/pay', 'EnrollmentController@apiPay');
+    $router->post('/lessons/{id}/complete', 'LearningController@apiComplete');
+    $router->post('/lessons/{id}/uncomplete', 'LearningController@apiUncomplete');
 
     $router->get('/bookings/history', 'Api\BookingApiController@history');
     $router->post('/bookings', 'Api\BookingApiController@create');
@@ -104,4 +109,10 @@ $router->group('/api', function (Router $router): void {
     $router->post('/admin/subjects/{id}/update', 'AdminController@apiUpdateSubject');
     $router->post('/admin/subjects/{id}/toggle', 'AdminController@apiToggleSubject');
     $router->post('/admin/subjects/{id}/delete', 'AdminController@apiDeleteSubject');
+
+    $router->get('/admin/courses', 'AdminCourseController@apiList');
+    $router->get('/admin/courses/{id}', 'AdminCourseController@apiDetail');
+    $router->post('/admin/courses/{id}/approve', 'AdminCourseController@apiApprove');
+    $router->post('/admin/courses/{id}/reject', 'AdminCourseController@apiReject');
+    $router->post('/admin/courses/{id}/unpublish', 'AdminCourseController@apiUnpublish');
 });

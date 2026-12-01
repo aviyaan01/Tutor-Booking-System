@@ -84,6 +84,17 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
                     <div class="tc-stat-label">Completed revenue</div>
                 </div>
             </div>
+
+            <div class="col-6 col-md-4">
+                <a href="<?= e(url('admin/courses')) ?>" class="text-decoration-none d-block h-100">
+                    <div class="tc-stat tc-stat-warning h-100">
+                        <div class="tc-stat-value" id="statPendingCourses" data-stat-key="pending_courses">
+                            <span class="tc-skeleton tc-skeleton-stat"></span>
+                        </div>
+                        <div class="tc-stat-label">Pending courses</div>
+                    </div>
+                </a>
+            </div>
         </div>
 
         <!-- Charts Row -->

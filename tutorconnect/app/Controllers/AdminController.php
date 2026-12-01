@@ -8,6 +8,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Validator;
 use App\Models\Booking;
+use App\Models\Course;
 use App\Models\Subject;
 use App\Models\TutorProfile;
 use App\Models\User;
@@ -82,6 +83,11 @@ class AdminController extends Controller
 
         try {
             $stats = (new Booking())->getAdminStats();
+            try {
+                $stats['pending_courses'] = (new Course())->countPending();
+            } catch (\Throwable $ce) {
+                $stats['pending_courses'] = 0;
+            }
             $this->json(true, 'Stats loaded.', $stats, 200);
         } catch (\Throwable $e) {
             log_error('AdminController::apiStats failed', $e);

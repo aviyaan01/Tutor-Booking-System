@@ -297,6 +297,109 @@ class Course extends Model
     }
 
     /**
+     * Count courses currently awaiting admin review (status = 'pending').
+     */
+    public function countPending(): int
+    {
+        $stmt = $this->db()->prepare('SELECT COUNT(*) FROM courses WHERE status = ?');
+        $stmt->execute(['pending']);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Paginated admin moderation list filtered by status (pending|published|rejected) and search query (title or tutor).
+     *
+     * @return array{
+     *   items: array<int, array<string, mixed>>,
+     *   total: int,
+     *   page: int,
+     *   per_page: int,
+     *   total_pages: int,
+     *   counts: array{pending: int, published: int, rejected: int}
+     * }
+     */
+    public function listForAdmin(string $status = 'pending', string $q = '', int $page = 1, int $perPage = 10): array
+    {
+        $allowedStatuses = ['pending', 'published', 'rejected'];
+        $cleanStatus = in_array(strtolower(trim($status)), $allowedStatuses, true)
+            ? strtolower(trim($status))
+            : 'pending';
+        $perPage = max(1, min(50, $perPage));
+        $page = max(1, $page);
+
+        $where = ['c.status = ?'];
+        $params = [$cleanStatus];
+
+        $trimmedQ = trim($q);
+        if ($trimmedQ !== '') {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $trimmedQ);
+            $like = '%' . $escaped . '%';
+            $where[] = "(c.title LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!')";
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        $whereSql = implode(' AND ', $where);
+
+        $countSql = "SELECT COUNT(*)
+                     FROM courses c
+                     INNER JOIN users u ON u.id = c.tutor_id
+                     WHERE {$whereSql}";
+        $countStmt = $this->db()->prepare($countSql);
+        $this->bindParams($countStmt, $params);
+        $countStmt->execute();
+        $total = (int) $countStmt->fetchColumn();
+
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $totalPages));
+        $offset = ($page - 1) * $perPage;
+
+        $sql = "SELECT c.id, c.tutor_id, c.subject_id, c.title, c.description, c.thumbnail,
+                       c.price, c.status, c.reject_reason, c.created_at, c.updated_at,
+                       u.name AS tutor_name, u.avatar AS tutor_avatar,
+                       s.name AS subject_name,
+                       (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
+                       (SELECT COALESCE(SUM(l.duration_seconds), 0) FROM lessons l WHERE l.course_id = c.id) AS total_duration,
+                       (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
+                FROM courses c
+                INNER JOIN users u ON u.id = c.tutor_id
+                LEFT JOIN subjects s ON s.id = c.subject_id
+                WHERE {$whereSql}
+                ORDER BY c.updated_at DESC, c.id DESC
+                LIMIT ? OFFSET ?";
+
+        $stmt = $this->db()->prepare($sql);
+        $nextIndex = $this->bindParams($stmt, $params);
+        $stmt->bindValue($nextIndex, $perPage, PDO::PARAM_INT);
+        $stmt->bindValue($nextIndex + 1, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $tabCounts = ['pending' => 0, 'published' => 0, 'rejected' => 0];
+        $tabStmt = $this->db()->prepare(
+            "SELECT status, COUNT(*) AS cnt
+             FROM courses
+             WHERE status IN (?, ?, ?)
+             GROUP BY status"
+        );
+        $tabStmt->execute(['pending', 'published', 'rejected']);
+        foreach ($tabStmt->fetchAll() as $row) {
+            $st = (string) ($row['status'] ?? '');
+            if (array_key_exists($st, $tabCounts)) {
+                $tabCounts[$st] = (int) $row['cnt'];
+            }
+        }
+
+        return [
+            'items' => array_map([$this, 'normalizeRow'], $stmt->fetchAll()),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => $totalPages,
+            'counts' => $tabCounts,
+        ];
+    }
+
+    /**
      * Bind positional parameters with explicit types and return the next 1-based parameter index.
      */
     private function bindParams(\PDOStatement $stmt, array $params): int

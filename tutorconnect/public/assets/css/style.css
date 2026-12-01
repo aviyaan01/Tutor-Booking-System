@@ -3092,6 +3092,30 @@ h1, h2, h3, h4,
     top: 5.5rem;
 }
 
+.tc-player-lesson-item {
+    border-radius: 10px !important;
+    border: 1px solid transparent;
+    margin-bottom: 0.25rem;
+    background-color: transparent;
+    color: var(--tc-text);
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.tc-player-lesson-item:hover {
+    background-color: var(--tc-primary-tint);
+}
+
+.tc-player-lesson-item.is-active {
+    background-color: var(--tc-primary-tint);
+    border-color: var(--tc-primary);
+    color: var(--tc-text);
+}
+
+.tc-auto-advance-banner {
+    background-color: var(--tc-primary-tint);
+    border-bottom: 1px solid var(--tc-border);
+}
+
 /* ==========================================================================
    8. Responsive Breakpoints & Reduced Motion
    ========================================================================== */

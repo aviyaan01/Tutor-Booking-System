@@ -60,6 +60,70 @@ require dirname(__DIR__) . '/partials/page-header.php';
     </div>
 </section>
 
+<!-- 2b. Continue learning card -->
+<?php $enrolledCourses = $enrolledCourses ?? []; ?>
+<section class="tc-card p-4 mb-4" aria-labelledby="continueLearningHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h2 id="continueLearningHeading" class="h5 fw-bold mb-0">Continue learning</h2>
+            <p class="small text-body-secondary mb-0">Resume your self-paced recorded courses.</p>
+        </div>
+        <a href="<?= e(url(empty($enrolledCourses) ? 'courses' : 'student/courses')) ?>" class="btn btn-sm btn-outline-primary">
+            <?= empty($enrolledCourses) ? 'Browse courses' : 'View all my courses' ?>
+            <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+        </a>
+    </div>
+
+    <?php if (empty($enrolledCourses)): ?>
+        <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3 p-3 rounded-3 tc-video-meta-box">
+            <div class="small text-body-secondary">
+                You have not enrolled in any recorded course yet. Explore free and paid courses taught by verified tutors.
+            </div>
+            <a href="<?= e(url('courses')) ?>" class="btn btn-sm btn-primary text-nowrap">
+                <i class="bi bi-collection-play me-1" aria-hidden="true"></i>Browse courses
+            </a>
+        </div>
+    <?php else: ?>
+        <div class="row g-3">
+            <?php foreach ($enrolledCourses as $ec): ?>
+                <?php
+                $ecId = (int) ($ec['course_id'] ?? 0);
+                $ecPct = (int) ($ec['progress_percent'] ?? 0);
+                $ecDone = (int) ($ec['completed_lessons'] ?? 0);
+                $ecTotal = (int) ($ec['lesson_count'] ?? 0);
+                ?>
+                <div class="col-12 col-md-4">
+                    <div class="p-3 rounded-3 tc-video-meta-box h-100 d-flex flex-column">
+                        <div class="small text-body-secondary mb-1 text-truncate">
+                            <?= e((string) ($ec['tutor_name'] ?? 'Verified tutor')) ?>
+                        </div>
+                        <div class="fw-bold mb-2 text-truncate"><?= e((string) ($ec['title'] ?? '')) ?></div>
+                        <div class="mt-auto">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="text-body-secondary"><?= $ecDone ?>/<?= $ecTotal ?> lessons</span>
+                                <span class="fw-semibold"><?= $ecPct ?>%</span>
+                            </div>
+                            <div class="progress mb-3" style="height: 6px;">
+                                <div
+                                    class="progress-bar"
+                                    role="progressbar"
+                                    style="width: <?= $ecPct ?>%;"
+                                    aria-valuenow="<?= $ecPct ?>"
+                                    aria-valuemin="0"
+                                    aria-valuemax="100"
+                                ></div>
+                            </div>
+                            <a href="<?= e(url('learn/' . $ecId)) ?>" class="btn btn-sm btn-primary w-100">
+                                <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Continue
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</section>
+
 <!-- 3. Pill Tabs: Upcoming / Pending / Past -->
 <section class="mb-4" aria-label="Your sessions">
     <ul class="nav nav-pills tc-dash-pills tc-tabs-scroll mb-3" id="studentBookingsTabs" role="tablist">

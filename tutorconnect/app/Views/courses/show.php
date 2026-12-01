@@ -250,7 +250,7 @@ $formatLessonDuration = static function (?int $seconds): string {
                     </div>
                 </div>
 
-                <a href="<?= e(url('courses/' . $courseId . '/learn')) ?>" class="btn btn-primary btn-lg w-100 mb-3">
+                <a href="<?= e(url('learn/' . $courseId)) ?>" class="btn btn-primary btn-lg w-100 mb-3">
                     <i class="bi bi-play-circle me-1" aria-hidden="true"></i>Go to course
                 </a>
             <?php elseif ($isOwner): ?>

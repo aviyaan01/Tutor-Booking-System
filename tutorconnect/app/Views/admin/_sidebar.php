@@ -3,7 +3,8 @@
 $activeAdminNav = $activeAdminNav ?? 'dashboard';
 $navItems = [
     ['key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'href' => url('admin')],
-    ['key' => 'tutors', 'label' => 'Tutors', 'icon' => 'bi-patch-check', 'href' => url('admin/tutors'), 'hasPendingBadge' => true],
+    ['key' => 'tutors', 'label' => 'Tutors', 'icon' => 'bi-patch-check', 'href' => url('admin/tutors'), 'badgeId' => 'sidebarPendingBadge'],
+    ['key' => 'courses', 'label' => 'Courses', 'icon' => 'bi-collection-play', 'href' => url('admin/courses'), 'badgeId' => 'sidebarPendingCoursesBadge'],
     ['key' => 'users', 'label' => 'Users', 'icon' => 'bi-people', 'href' => url('admin/users')],
     ['key' => 'subjects', 'label' => 'Subjects', 'icon' => 'bi-book', 'href' => url('admin/subjects')],
 ];
@@ -67,8 +68,8 @@ $navItems = [
                                 <i class="bi <?= e($item['icon']) ?>" aria-hidden="true"></i>
                                 <span><?= e($item['label']) ?></span>
                             </span>
-                            <?php if (!empty($item['hasPendingBadge'])): ?>
-                                <span id="sidebarPendingBadge" class="badge rounded-pill tc-badge-coral d-none">0</span>
+                            <?php if (!empty($item['badgeId'])): ?>
+                                <span id="<?= e($item['badgeId']) ?>" class="badge rounded-pill tc-badge-coral d-none">0</span>
                             <?php endif; ?>
                         </a>
                     <?php endforeach; ?>

@@ -129,6 +129,32 @@ class Notifier
         }
     }
 
+    /**
+     * Notify the owning tutor that their course was approved and published.
+     */
+    public function courseApproved(int $tutorId, string $courseTitle): int
+    {
+        $title = trim($courseTitle) !== '' ? trim($courseTitle) : 'your course';
+        return $this->notify(
+            $tutorId,
+            "Your course \"{$title}\" has been approved and is now published!"
+        );
+    }
+
+    /**
+     * Notify the owning tutor that their course was rejected, including the admin's reason.
+     */
+    public function courseRejected(int $tutorId, string $courseTitle, string $reason): int
+    {
+        $title = trim($courseTitle) !== '' ? trim($courseTitle) : 'your course';
+        $cleanReason = trim($reason);
+        $msg = $cleanReason !== ''
+            ? "Your course \"{$title}\" was rejected: {$cleanReason}"
+            : "Your course \"{$title}\" was rejected. Please review and resubmit.";
+
+        return $this->notify($tutorId, $msg);
+    }
+
     private function formatSlotTime(array $booking): string
     {
         $startStr = (string) ($booking['start_time'] ?? '');

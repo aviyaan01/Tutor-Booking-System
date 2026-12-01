@@ -15,6 +15,7 @@
     const errorBox = document.getElementById('adminStatsError');
     const errorMsgEl = document.getElementById('adminStatsErrorMsg');
     const sidebarPendingBadge = document.getElementById('sidebarPendingBadge');
+    const sidebarPendingCoursesBadge = document.getElementById('sidebarPendingCoursesBadge');
 
     const dailyCanvas = document.getElementById('bookingsPerDayChart');
     const dailySkeleton = document.getElementById('dailyChartSkeleton');
@@ -32,6 +33,7 @@
         active_bookings: document.getElementById('statActiveBookings'),
         completed_bookings: document.getElementById('statCompletedBookings'),
         total_revenue: document.getElementById('statTotalRevenue'),
+        pending_courses: document.getElementById('statPendingCourses'),
     };
 
     let isLoading = false;
@@ -294,6 +296,17 @@
             } else {
                 sidebarPendingBadge.textContent = '0';
                 sidebarPendingBadge.classList.add('d-none');
+            }
+        }
+
+        if (sidebarPendingCoursesBadge) {
+            const pendingCourses = Number(data.pending_courses || 0);
+            if (pendingCourses > 0) {
+                sidebarPendingCoursesBadge.textContent = String(pendingCourses);
+                sidebarPendingCoursesBadge.classList.remove('d-none');
+            } else {
+                sidebarPendingCoursesBadge.textContent = '0';
+                sidebarPendingCoursesBadge.classList.add('d-none');
             }
         }
 

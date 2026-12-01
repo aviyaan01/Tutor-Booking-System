@@ -50,7 +50,7 @@ $paidDate = $paidDateRaw !== '' ? date('M j, Y \a\t g:i A', strtotime($paidDateR
             </div>
 
             <div class="d-grid gap-2">
-                <a href="<?= e(url('courses/' . $courseId . '/learn')) ?>" class="btn btn-primary btn-lg">
+                <a href="<?= e(url('learn/' . $courseId)) ?>" class="btn btn-primary btn-lg">
                     <i class="bi bi-play-circle me-1" aria-hidden="true"></i>Start learning
                 </a>
                 <a href="<?= e(url('courses/' . $courseId)) ?>" class="btn btn-outline-secondary">
