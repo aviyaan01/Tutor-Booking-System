@@ -27,6 +27,29 @@ class Enrollment extends Model
     }
 
     /**
+     * Find an existing enrollment row for a student and course.
+     */
+    public function findByStudentAndCourse(int $studentId, int $courseId): ?array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT id, student_id, course_id, price_paid, created_at
+             FROM enrollments
+             WHERE student_id = ? AND course_id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$studentId, $courseId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+        $row['id'] = (int) $row['id'];
+        $row['student_id'] = (int) $row['student_id'];
+        $row['course_id'] = (int) $row['course_id'];
+        $row['price_paid'] = (float) $row['price_paid'];
+        return $row;
+    }
+
+    /**
      * Enroll a student in a course and return the inserted enrollment ID.
      */
     public function create(int $studentId, int $courseId, float $pricePaid = 0.0): int

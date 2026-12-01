@@ -105,4 +105,30 @@ class Payment extends Model
         $row['amount'] = (float) $row['amount'];
         return $row;
     }
+
+    /**
+     * Find the most recent paid payment for a student and course.
+     */
+    public function findLatestForStudentCourse(int $studentId, int $courseId): ?array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT p.id, p.enrollment_id, p.student_id, p.course_id, p.amount,
+                    p.status, p.reference, p.created_at
+             FROM payments p
+             WHERE p.student_id = ? AND p.course_id = ? AND p.status = ?
+             ORDER BY p.id DESC
+             LIMIT 1'
+        );
+        $stmt->execute([$studentId, $courseId, 'paid']);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+        $row['id'] = (int) $row['id'];
+        $row['enrollment_id'] = $row['enrollment_id'] !== null ? (int) $row['enrollment_id'] : null;
+        $row['student_id'] = (int) $row['student_id'];
+        $row['course_id'] = (int) $row['course_id'];
+        $row['amount'] = (float) $row['amount'];
+        return $row;
+    }
 }

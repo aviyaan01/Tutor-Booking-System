@@ -115,6 +115,20 @@ class Notifier
         return $this->notify($tutorId, $msg);
     }
 
+    /**
+     * Notify both the owning tutor and the enrolled student when a course enrollment completes.
+     */
+    public function courseEnrolled(int $tutorId, int $studentId, string $courseTitle): void
+    {
+        $title = trim($courseTitle) !== '' ? trim($courseTitle) : 'your course';
+        if ($tutorId > 0) {
+            $this->notify($tutorId, "New student enrolled in {$title}");
+        }
+        if ($studentId > 0) {
+            $this->notify($studentId, "You are enrolled in {$title}");
+        }
+    }
+
     private function formatSlotTime(array $booking): string
     {
         $startStr = (string) ($booking['start_time'] ?? '');
