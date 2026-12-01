@@ -123,6 +123,76 @@ Tracks failed login attempts per `email + IP` for brute-force rate limiting.
 | `ip` | `VARCHAR(45)` | NO | — | — | Client IPv4 or IPv6 address |
 | `attempted_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | `INDEX (email, attempted_at)` | Timestamp of failed attempt |
 
+### 2.10 `courses`
+Recorded video courses created by verified tutors (`database/courses.sql`).
+
+| Column | Type | Null | Default | Key / Constraint | Description |
+|---|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Unique course ID |
+| `tutor_id` | `INT UNSIGNED` | NO | — | `INDEX (idx_courses_tutor)`, `FK -> users(id) ON DELETE CASCADE` | Owning tutor user ID |
+| `subject_id` | `INT UNSIGNED` | YES | `NULL` | `FK -> subjects(id) ON DELETE SET NULL` | Optional subject category |
+| `title` | `VARCHAR(150)` | NO | — | — | Course title (5–150 chars) |
+| `description` | `TEXT` | YES | `NULL` | — | Course overview and syllabus |
+| `thumbnail` | `VARCHAR(255)` | YES | `NULL` | — | Randomized filename in `public/uploads/courses/` |
+| `price` | `DECIMAL(8,2)` | NO | `0.00` | `INDEX (idx_courses_price)` | Course price (`0.00` = Free, up to `500.00`) |
+| `status` | `ENUM('draft','pending','published','rejected')` | NO | `'draft'` | `INDEX (idx_courses_status)` | Moderation & publication state |
+| `reject_reason` | `VARCHAR(255)` | YES | `NULL` | — | Admin rejection feedback (5–255 chars when rejected) |
+| `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Creation timestamp |
+| `updated_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Auto-updated modification timestamp |
+
+### 2.11 `lessons`
+Ordered MP4 video lessons belonging to a course (videos stored outside webroot in `storage/videos/<courseId>/`).
+
+| Column | Type | Null | Default | Key / Constraint | Description |
+|---|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Unique lesson ID |
+| `course_id` | `INT UNSIGNED` | NO | — | `FK -> courses(id) ON DELETE CASCADE`, `UNIQUE (course_id, position)` | Parent course ID |
+| `title` | `VARCHAR(150)` | NO | — | — | Lesson title (3–150 chars) |
+| `description` | `TEXT` | YES | `NULL` | — | Optional lesson summary |
+| `video_path` | `VARCHAR(255)` | NO | — | — | Relative path `<courseId>/<random>.mp4` inside `VIDEO_PATH` |
+| `duration_seconds` | `INT UNSIGNED` | YES | `NULL` | — | Video duration in seconds |
+| `width` | `SMALLINT UNSIGNED` | NO | — | — | Video width in pixels (max 2K orientation-aware) |
+| `height` | `SMALLINT UNSIGNED` | NO | — | — | Video height in pixels (max 2K orientation-aware) |
+| `file_size` | `BIGINT UNSIGNED` | NO | — | — | Video file size in bytes (max 300 MB) |
+| `position` | `INT UNSIGNED` | NO | — | `UNIQUE (course_id, position)` | 1-based display order |
+| `is_free_preview` | `TINYINT(1)` | NO | `0` | — | `1` allows public preview on published courses |
+| `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Creation timestamp |
+
+### 2.12 `enrollments`
+Student course enrollments (unique per student + course).
+
+| Column | Type | Null | Default | Key / Constraint | Description |
+|---|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Unique enrollment ID |
+| `student_id` | `INT UNSIGNED` | NO | — | `UNIQUE (student_id, course_id)`, `FK -> users(id) ON DELETE CASCADE` | Enrolled student ID |
+| `course_id` | `INT UNSIGNED` | NO | — | `INDEX (idx_enrollments_course)`, `FK -> courses(id) ON DELETE CASCADE` | Enrolled course ID |
+| `price_paid` | `DECIMAL(8,2)` | NO | `0.00` | — | DB-authoritative price paid at enrollment |
+| `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Enrollment timestamp |
+
+### 2.13 `payments`
+Simulated payment receipts for paid course enrollments.
+
+| Column | Type | Null | Default | Key / Constraint | Description |
+|---|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Unique payment ID |
+| `enrollment_id` | `INT UNSIGNED` | YES | `NULL` | `FK -> enrollments(id) ON DELETE SET NULL` | Linked enrollment record |
+| `student_id` | `INT UNSIGNED` | NO | — | `INDEX (student_id, course_id)`, `FK -> users(id) ON DELETE CASCADE` | Paying student ID |
+| `course_id` | `INT UNSIGNED` | NO | — | `FK -> courses(id) ON DELETE CASCADE` | Purchased course ID |
+| `amount` | `DECIMAL(8,2)` | NO | — | — | Gross payment amount (from DB `courses.price`) |
+| `status` | `ENUM('pending','paid','failed')` | NO | `'pending'` | — | Payment state |
+| `reference` | `VARCHAR(64)` | NO | — | `UNIQUE (uniq_payments_reference)` | Unique receipt reference (`SIM-...`) |
+| `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Payment timestamp |
+
+### 2.14 `lesson_progress`
+Per-student lesson completion records.
+
+| Column | Type | Null | Default | Key / Constraint | Description |
+|---|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Unique progress ID |
+| `student_id` | `INT UNSIGNED` | NO | — | `UNIQUE (student_id, lesson_id)`, `FK -> users(id) ON DELETE CASCADE` | Student user ID |
+| `lesson_id` | `INT UNSIGNED` | NO | — | `FK -> lessons(id) ON DELETE CASCADE` | Completed lesson ID |
+| `completed_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Completion timestamp |
+
 ---
 
 ## 3. Entity-Relationship (ER) Diagram

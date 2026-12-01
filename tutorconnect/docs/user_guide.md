@@ -40,6 +40,22 @@ This guide walks through every page in TutorConnect by role, describing what use
 - Register as either a **Student** or **Tutor** with client-side and server-side validation (name, unique email, password ≥8 chars).
 - Log in with email and password (demo accounts are listed on the login card for testing). After 5 failed login attempts within 15 minutes, the login form displays a temporary lockout timer.
 
+### 1.5 Browse Recorded Courses (`/courses`)
+`[screenshot here]`
+
+**What the user can do:**
+- Search published video courses by title, description, subject, or tutor (debounced search with URL sync).
+- Filter by **Subject**, **All / Free / Paid** segmented toggle, **Max Price**, and **Sort** (`Newest`, `Most popular`, `Price: low to high`, `Price: high to low`).
+- Browse course cards showing thumbnails, price or green `Free` pills, lesson counts, total duration, and enrolled counts, with pagination and empty/retry states.
+
+### 1.6 Course Detail & Free Preview (`/courses/{id}`)
+`[screenshot here]`
+
+**What the user can do:**
+- View the course thumbnail, tutor profile link, subject, total duration, last updated date, description, and ordered curriculum.
+- Click **Preview** on any free-preview lesson to watch it in an embedded modal player (`/video/{lessonId}`); locked lessons show a lock icon.
+- Use the sticky action card: **Enroll for free**, **Buy now**, **Go to course** (with progress bar if enrolled), **Log in to enroll** (guests), or **Edit course** (owning tutor).
+
 ---
 
 ## 2. Shared Account Features (All Logged-In Roles)
@@ -75,6 +91,21 @@ This guide walks through every page in TutorConnect by role, describing what use
   - **Pending:** Track requests awaiting tutor approval or cancel pending requests.
   - **Past:** View completed, cancelled, or rejected sessions; click **Leave review** on any unreviewed completed session to open the 1–5 star rating modal and submit a comment.
 - Scroll to **Booking History** to filter all personal bookings by status and paginate 10 per page.
+- Resume enrolled video courses directly from the **Continue learning** card.
+
+### 3.2 Simulated Checkout & Receipt (`/checkout/{courseId}`, `/checkout/{courseId}/success`)
+`[screenshot here]`
+
+**What the user can do:**
+- Review the DB-verified order summary (course, tutor, lesson count, price) and complete the clearly labeled **Simulated payment** form (no real charge; demo card inputs are never sent to the server).
+- View the confirmation receipt (unique `SIM-...` reference, amount paid, date) and click **Start learning**.
+
+### 3.3 My Courses (`/student/courses`) & Course Video Player (`/learn/{courseId}`)
+`[screenshot here]`
+
+**What the user can do:**
+- View all enrolled courses with progress bars, pagination, and **Continue** buttons.
+- Watch lessons on the two-column `/learn/{courseId}` player (`controlsList="nodownload"` with HTTP Range seeking), switch lessons via Previous/Next or the sidebar list, toggle **Mark as complete** (updating the progress bar in place), resume the last opened lesson automatically, and use the 3-second cancelable auto-advance countdown.
 
 ---
 
@@ -104,6 +135,21 @@ This guide walks through every page in TutorConnect by role, describing what use
 - Add new future availability slots (date, start time, end time in UTC; 30 min – 4 hr duration; overlapping slots blocked automatically).
 - View paginated upcoming slots and click **Block**, **Unblock**, or **Delete** (for open slots) with in-place updates and toasts.
 
+### 4.4 My Courses (`/tutor/courses`, `/tutor/courses/create`, `/tutor/courses/{id}/edit`)
+`[screenshot here]`
+
+**What the user can do:**
+- Create and edit recorded courses with title, subject, description, Free/Paid toggle (`$0.01–$500.00`), and thumbnail upload (JPG/PNG/WEBP, max 2 MB).
+- View status pills (`Draft`, `Pending review`, `Published`, `Rejected` with rejection reason), submit courses for admin review (requires verified account and at least 1 lesson), unpublish, or delete courses that have no paid enrollments.
+- Track course sales on `/tutor/dashboard` in the **Course earnings** section (Courses, Students, Gross Revenue, Net Earnings after 10% platform fee, 14-day Chart.js bar chart, and per-course sales table).
+
+### 4.5 Manage Course Lessons (`/tutor/courses/{id}/lessons`)
+`[screenshot here]`
+
+**What the user can do:**
+- Upload MP4 video lessons (max 2K `2560x1440`, max 300 MB) with client-side resolution/duration detection, live XHR progress bar, and Cancel button.
+- Drag-and-drop or click Up/Down arrows to reorder lessons, toggle **Free preview**, edit metadata or replace the video, and delete lessons (published courses must keep at least 1 lesson).
+
 ---
 
 ## 5. Administrator Pages
@@ -112,11 +158,18 @@ This guide walks through every page in TutorConnect by role, describing what use
 `[screenshot here]`
 
 **What the user can do:**
-- Navigate between **Dashboard**, **Tutors**, **Users**, and **Subjects** using the Admin Panel sidebar.
-- Monitor 6 live platform stat cards (**Total Students**, **Total Tutors**, **Pending Verifications**, **Active Bookings**, **Completed Bookings**, **Total Revenue**) with **Refresh Stats**.
+- Navigate between **Dashboard**, **Tutors**, **Courses**, **Users**, and **Subjects** using the Admin Panel sidebar.
+- Monitor live platform stat cards (**Total Students**, **Total Tutors**, **Pending Verifications**, **Active Bookings**, **Completed Bookings**, **Completed Revenue**, **Pending Courses**, and **Course Revenue / Enrollments**) with **Refresh Stats**.
 - Inspect two responsive, dark-mode-compatible Chart.js charts: **Bookings per Day (Last 14 Days)** and **Bookings by Status**.
 
-### 5.2 Tutor Verification (`/admin/tutors`)
+### 5.2 Course Moderation (`/admin/courses`)
+`[screenshot here]`
+
+**What the user can do:**
+- Switch between **Pending**, **Published**, and **Rejected** course tabs and search by course title or tutor name.
+- Open the **Review** modal to inspect course descriptions, stream any lesson directly via `/video/{id}`, **Approve & publish** or **Reject** (with a required 5–255 character reason sent to the tutor), or **Unpublish** live courses.
+
+### 5.3 Tutor Verification (`/admin/tutors`)
 `[screenshot here]`
 
 **What the user can do:**

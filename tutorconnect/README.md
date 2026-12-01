@@ -24,6 +24,10 @@ Students can discover verified tutors, book open time slots without double-booki
   - Unverified-account warning banner, stat cards (Pending Requests, Upcoming Sessions, Completed Sessions, Total Earnings), Accept/Reject pending requests, and Mark Completed (enabled only after session start time) with live meeting links.
   - Availability slot manager with overlap prevention (30 min – 4 hr slots, UTC) and in-place Block/Unblock/Delete Fetch actions.
   - Paginated **Booking History** section.
+- **Recorded Courses (`/courses`, `/courses/{id}`, `/learn/{courseId}`, `/tutor/courses`, `/admin/courses`):**
+  - Verified tutors create Free or Paid (`$0.01–$500.00`) video courses, upload 2K MP4 lessons, reorder lessons, and submit for admin review (`draft -> pending -> published | rejected`).
+  - Students browse published courses, preview free lessons in a modal player, enroll for free or via simulated checkout, track per-lesson completion with auto-advance, and resume from their dashboard.
+  - Admins review pending courses with embedded lesson playback, approve/reject with reasons, and monitor platform course revenue and enrollments.
 - **Light / Dark Theme & Mobile-First UI:**
   - Persistent light/dark theme toggle (saved in DB for authenticated users and `localStorage` for guests) with responsive layouts across 360px, 768px, and 1200px viewports and 44px mobile touch targets.
 
@@ -50,7 +54,13 @@ Students can discover verified tutors, book open time slots without double-booki
    - Live dark-mode reactivity via `MutationObserver` on `<html data-bs-theme>` for readable axis/legend/grid colors in both themes.
 6. **In-App Notifications (`Notification` + `Notifier` + `notifications.js`):**
    - Navbar bell with unread count badge and dropdown fetching `GET /api/notifications` (latest 10 + `unread_count`) every 20 seconds, automatically pausing when `document.hidden` is true and resuming on `visibilitychange`.
-   - Emits notifications on booking requested, confirmed, rejected, cancelled (to the other party), completed, and tutor verification decisions; supports marking individual items or all notifications read via `POST /api/notifications/read`.
+   - Emits notifications on booking requested, confirmed, rejected, cancelled (to the other party), completed, tutor verification decisions, course enrollments, and course moderation (approve/reject with reason); supports marking individual items or all notifications read via `POST /api/notifications/read`.
+7. **Recorded Courses Advanced Features:**
+   - **File Upload with Type, Size & Resolution Checks (`VideoUploader` + `lesson-upload.js`):** Client-side hidden `<video>` metadata inspection + server-side `finfo` (`video/mp4`), `<= 300 MB`, and orientation-aware 2K (`2560x1440`) checks via `ffprobe` (with safe fallback) plus XHR progress bar and Cancel support.
+   - **Secure HTTP Range Video Streaming (`VideoController` — `GET /video/{lessonId}`):** Streams MP4s stored outside `public/` (`storage/videos/`) with `206 Partial Content` / `416` seeking, 8 KB chunked `fread`, `session_write_close()`, and access control (free preview on published course, enrolled student, owning tutor, or admin).
+   - **Simulated Checkout & Idempotent Payments (`EnrollmentController`):** DB-authoritative pricing (never trusts client amounts), transactional payment + enrollment creation with `UNIQUE(student_id, course_id)` idempotency (`SQLSTATE 23000` handling), demo card inputs with no `name` attributes, and receipt page.
+   - **Per-Lesson Progress Tracking & Auto-Advance (`LearningController` + `course-player.js`):** Interactive completion toggles (`POST /api/lessons/{id}/{complete,uncomplete}`), live progress bars, `localStorage` last-lesson resume, and 3-second cancelable auto-advance.
+   - **Chart.js Course Earnings Analytics (`tutor-course-stats.js`):** Tutor 14-day gross revenue bar chart, per-course sales breakdown, configurable `COMMISSION_PERCENT` (default `10%`) net payout calculation, and admin dashboard course revenue/enrollment metrics.
 
 ---
 
@@ -184,6 +194,10 @@ Recorded Courses store lesson MP4 videos **outside** the public webroot in `stor
    C:\xampp\php\php.exe tutorconnect/tests/check_php_limits.php
    ```
 
+4. **Simulated Payment Note:**
+   - Paid course checkout (`/checkout/{courseId}`) is **simulated** for demonstration — no real payment gateway is called and no money is charged. Demo card fields have no `name` attributes and are never transmitted or stored; the server always reads the course price from MySQL and records a `SIM-...` receipt in `payments`.
+   - Platform commission defaults to `COMMISSION_PERCENT = 10` in `config/config.php` (displaying net tutor earnings separately without modifying stored payment amounts).
+
 ---
 
 ## Demo Accounts (Seeded)
@@ -211,6 +225,13 @@ Run all automated PHP unit and security tests from the repository root:
 
 ```powershell
 C:\xampp\php\php.exe tutorconnect/tests/run_tests.php
+```
+
+### 1b. Recorded Courses Access & Security Test (CLI)
+With the local server running (`http://localhost:8000` or XAMPP Apache), verify video access control, ownership checks, CSRF, price-tampering defense, double-enrollment idempotency, and upload validation:
+
+```powershell
+C:\xampp\php\php.exe tutorconnect/tests/course_access_test.php --base-url=http://localhost:8000
 ```
 
 ### 2. Concurrent Double-Booking Test (20 Simultaneous Students)
