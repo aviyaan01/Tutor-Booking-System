@@ -118,6 +118,29 @@ class Notifier
         );
     }
 
+    public function subjectRequestApproved(int $tutorId, string $subjectName, ?string $originalName = null): int
+    {
+        $cleanName = trim($subjectName);
+        if ($originalName !== null && strcasecmp(trim($originalName), $cleanName) !== 0) {
+            return $this->notify(
+                $tutorId,
+                'Your custom subject "' . trim($originalName) . '" was approved as "' . $cleanName . '" and is now visible on your public profile.'
+            );
+        }
+        return $this->notify(
+            $tutorId,
+            'Your custom subject "' . $cleanName . '" was approved and is now visible on your public profile.'
+        );
+    }
+
+    public function subjectRequestRejected(int $tutorId, string $subjectName): int
+    {
+        return $this->notify(
+            $tutorId,
+            'Your custom subject request "' . trim($subjectName) . '" was not approved and has been removed from your profile.'
+        );
+    }
+
     public function tutorVerificationRevoked(int $tutorId): int
     {
         return $this->notify(

@@ -84,6 +84,11 @@ class AdminController extends Controller
                 $stats['total_course_revenue'] = 0.0;
                 $stats['total_course_enrollments'] = 0;
             }
+            try {
+                $stats['pending_subjects'] = (new Subject())->countPending();
+            } catch (\Throwable $se) {
+                $stats['pending_subjects'] = 0;
+            }
             $this->json(true, 'Stats loaded.', $stats, 200);
         } catch (\Throwable $e) {
             log_error('AdminController::apiStats failed', $e);
@@ -285,10 +290,14 @@ class AdminController extends Controller
         $this->requireRole(['admin'], true);
 
         try {
-            $subjects = (new Subject())->all();
+            $subjectModel = new Subject();
+            $subjects = $subjectModel->all();
+            $requests = $subjectModel->pendingRequests();
             $this->json(true, 'Subjects loaded.', [
                 'items' => $subjects,
+                'requests' => $requests,
                 'total' => count($subjects),
+                'pending_count' => count($requests),
             ], 200);
         } catch (\Throwable $e) {
             log_error('AdminController::apiSubjects failed', $e);
@@ -459,6 +468,123 @@ class AdminController extends Controller
             $this->json(false, 'Something went wrong, please try again.', null, 500);
         } catch (\Throwable $e) {
             log_error('AdminController::apiDeleteSubject failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    public function apiApproveSubject(string $id): void
+    {
+        $this->requireRole(['admin'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid subject ID.', null, 422);
+        }
+
+        $subjectId = (int) $id;
+        $hasCustomName = array_key_exists('name', $body) && trim((string) $body['name']) !== '';
+        $newName = $hasCustomName ? preg_replace('/\s+/', ' ', trim((string) $body['name'])) : null;
+
+        if ($newName !== null) {
+            $validator = new Validator();
+            $validator->required(['name' => $newName], ['name' => 'Subject name'])
+                ->minLength('name', $newName, 2, 'Subject name')
+                ->maxLength('name', $newName, 100, 'Subject name');
+            if ($validator->fails()) {
+                $this->json(false, $validator->firstError(), null, 422);
+            }
+        }
+
+        try {
+            $subjectModel = new Subject();
+            $current = $subjectModel->findById($subjectId);
+            if (!$current) {
+                $this->json(false, 'Subject request not found.', null, 404);
+            }
+            if (($current['status'] ?? 'active') !== 'pending') {
+                $this->json(false, 'Only pending subject requests can be approved.', null, 422);
+            }
+
+            if ($newName !== null) {
+                $existing = $subjectModel->findByName($newName);
+                if ($existing && (int) $existing['id'] !== $subjectId) {
+                    $this->json(false, 'A subject with this name already exists.', null, 409);
+                }
+            }
+
+            $originalName = (string) $current['name'];
+            $result = $subjectModel->approveRequest($subjectId, $newName);
+            $approvedSubject = $result['subject'];
+
+            $notifier = new Notifier();
+            foreach ($result['notify_tutor_ids'] as $tutorId) {
+                try {
+                    $notifier->subjectRequestApproved(
+                        (int) $tutorId,
+                        (string) $approvedSubject['name'],
+                        $originalName
+                    );
+                } catch (\Throwable $ne) {
+                    log_error('AdminController::apiApproveSubject notify failed', $ne);
+                }
+            }
+
+            $this->json(true, 'Subject approved and added to the public catalog.', [
+                'subject' => $approvedSubject,
+                'pending_count' => $subjectModel->countPending(),
+            ], 200);
+        } catch (\PDOException $e) {
+            if ((string) ($e->errorInfo[0] ?? $e->getCode()) === '23000') {
+                $this->json(false, 'A subject with this name already exists.', null, 409);
+            }
+            log_error('AdminController::apiApproveSubject PDOException', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        } catch (\Throwable $e) {
+            log_error('AdminController::apiApproveSubject failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    public function apiRejectSubject(string $id): void
+    {
+        $this->requireRole(['admin'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid subject ID.', null, 422);
+        }
+
+        $subjectId = (int) $id;
+
+        try {
+            $subjectModel = new Subject();
+            $current = $subjectModel->findById($subjectId);
+            if (!$current) {
+                $this->json(false, 'Subject request not found.', null, 404);
+            }
+            if (($current['status'] ?? 'active') !== 'pending') {
+                $this->json(false, 'Only pending subject requests can be rejected.', null, 422);
+            }
+
+            $result = $subjectModel->rejectRequest($subjectId);
+
+            $notifier = new Notifier();
+            foreach ($result['notify_tutor_ids'] as $tutorId) {
+                try {
+                    $notifier->subjectRequestRejected((int) $tutorId, (string) $current['name']);
+                } catch (\Throwable $ne) {
+                    log_error('AdminController::apiRejectSubject notify failed', $ne);
+                }
+            }
+
+            $this->json(true, 'Subject request rejected and removed from tutor profiles.', [
+                'subject' => $result['subject'],
+                'pending_count' => $subjectModel->countPending(),
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('AdminController::apiRejectSubject failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
         }
     }

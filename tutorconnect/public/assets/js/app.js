@@ -8,7 +8,27 @@
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const baseUrl = document.querySelector('meta[name="base-url"]')?.getAttribute('content') || '';
+    const currencySymbol = document.querySelector('meta[name="currency-symbol"]')?.getAttribute('content') || '৳';
     const globalSpinner = document.getElementById('globalSpinner');
+
+    /**
+     * Format a monetary amount with CURRENCY_SYMBOL (default ৳), thousand separators,
+     * no decimals for whole numbers (৳1,200), and 2 decimals otherwise (৳1,250.50).
+     */
+    function formatMoney(amount) {
+        const num = Number(amount || 0);
+        if (!Number.isFinite(num)) return `${currencySymbol}0`;
+        const rounded = Math.round(num * 100) / 100;
+        const negative = rounded < 0;
+        const abs = Math.abs(rounded);
+        const formatted = Number.isInteger(abs)
+            ? abs.toLocaleString('en-US', { maximumFractionDigits: 0 })
+            : abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return `${negative ? '-' : ''}${currencySymbol}${formatted}`;
+    }
+
+    window.CURRENCY_SYMBOL = currencySymbol;
+    window.formatMoney = formatMoney;
     const toastContainer = document.getElementById('toastContainer');
     let activeRequests = 0;
 

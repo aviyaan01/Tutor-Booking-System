@@ -97,7 +97,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                         </div>
 
                         <div class="mb-3">
-                            <label for="filterMaxPrice" class="form-label small fw-semibold">Max price ($/hr)</label>
+                            <label for="filterMaxPrice" class="form-label small fw-semibold">Max price (<?= e(defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳') ?>/hr)</label>
                             <input
                                 type="number"
                                 class="form-control"
@@ -105,9 +105,9 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                 name="max_price"
                                 min="0"
                                 max="100000"
-                                step="1"
+                                step="50"
                                 value="<?= e($selectedMaxPrice) ?>"
-                                placeholder="e.g. 45"
+                                placeholder="e.g. 1000"
                             >
                         </div>
 

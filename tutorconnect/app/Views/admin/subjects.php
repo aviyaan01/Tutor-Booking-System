@@ -46,17 +46,93 @@ $activeAdminNav = $activeAdminNav ?? 'subjects';
             </div>
         </div>
 
-        <!-- Subjects Table Card -->
+        <!-- Subjects Tabs Card (All subjects / Requests) -->
         <div class="card">
             <div class="card-body p-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="tc-section-serif h4 mb-0">All subjects</h2>
-                    <span class="tc-chip-teal" id="adminSubjectsCountBadge">0</span>
+                <ul class="nav nav-pills tc-dash-pills mb-3" id="adminSubjectsTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link active d-inline-flex align-items-center gap-2"
+                            id="tabAllSubjectsBtn"
+                            data-bs-toggle="pill"
+                            data-bs-target="#tabAllSubjectsPane"
+                            type="button"
+                            role="tab"
+                            aria-controls="tabAllSubjectsPane"
+                            aria-selected="true"
+                        >
+                            <span>All subjects</span>
+                            <span class="tc-chip-teal" id="adminSubjectsCountBadge">0</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link d-inline-flex align-items-center gap-2"
+                            id="tabSubjectRequestsBtn"
+                            data-bs-toggle="pill"
+                            data-bs-target="#tabSubjectRequestsPane"
+                            type="button"
+                            role="tab"
+                            aria-controls="tabSubjectRequestsPane"
+                            aria-selected="false"
+                        >
+                            <span>Requests</span>
+                            <span class="badge rounded-pill tc-badge-coral d-none" id="adminSubjectRequestsTabBadge">0</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="adminSubjectsTabContent">
+                    <div
+                        class="tab-pane fade show active"
+                        id="tabAllSubjectsPane"
+                        role="tabpanel"
+                        aria-labelledby="tabAllSubjectsBtn"
+                    >
+                        <div id="adminSubjectsContent" aria-live="polite"></div>
+                    </div>
+                    <div
+                        class="tab-pane fade"
+                        id="tabSubjectRequestsPane"
+                        role="tabpanel"
+                        aria-labelledby="tabSubjectRequestsBtn"
+                    >
+                        <div id="adminSubjectRequestsContent" aria-live="polite"></div>
+                    </div>
                 </div>
-                <div id="adminSubjectsContent" aria-live="polite"></div>
             </div>
         </div>
     </section>
+</div>
+
+<!-- Rename & Approve Request Modal -->
+<div class="modal fade" id="renameApproveSubjectModal" tabindex="-1" aria-labelledby="renameApproveSubjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title tc-section-serif h5 mb-0" id="renameApproveSubjectModalLabel">Rename &amp; approve subject</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Edit the subject name if needed before approving it into the public catalog. The requesting tutor will be notified.
+                </p>
+                <div class="alert tc-alert tc-alert-danger small d-none mb-3" id="renameApproveError" role="alert"></div>
+                <label for="renameApproveInput" class="form-label small fw-semibold">Approved subject name</label>
+                <input
+                    type="text"
+                    id="renameApproveInput"
+                    class="form-control"
+                    maxlength="100"
+                    required
+                >
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmRenameApproveBtn">Approve subject</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Rename Subject Modal -->

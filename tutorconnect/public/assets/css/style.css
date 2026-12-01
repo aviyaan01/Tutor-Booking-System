@@ -2588,6 +2588,76 @@ h1, h2, h3, h4,
     outline-offset: 2px;
 }
 
+.tc-subject-chip-other {
+    border-style: dashed;
+    border-color: var(--tc-primary);
+    color: var(--tc-primary);
+    background-color: transparent;
+}
+
+.tc-subject-chip-other:hover,
+.tc-subject-chip-other.is-open {
+    border-style: solid;
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-subject-chip-pending {
+    border-color: var(--tc-status-pending-border, var(--tc-border));
+    background-color: var(--tc-status-pending-bg);
+    color: var(--tc-status-pending-text);
+    cursor: default;
+    padding-right: 0.45rem;
+}
+
+.tc-pending-chip-badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background-color: var(--tc-surface);
+    color: var(--tc-status-pending-text);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-custom-preview-chip {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+    cursor: default;
+    padding-right: 0.45rem;
+}
+
+.tc-chip-remove-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.tc-chip-remove-btn:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+[data-bs-theme="dark"] .tc-chip-remove-btn:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.tc-custom-subjects-box {
+    padding: 1rem;
+    border-radius: 14px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-bg);
+}
+
 .tc-state-icon-warn {
     background-color: var(--tc-status-pending-bg);
     color: var(--tc-status-pending-text);
@@ -3411,4 +3481,13 @@ h1, h2, h3, h4,
     border-radius: 12px;
     border: 1px solid var(--tc-border);
     background-color: var(--tc-surface);
+}
+
+/* Ensure Bangladeshi Taka glyph (৳) renders cleanly across all platforms */
+.tc-currency,
+.tc-stat-value,
+.tc-tutor-price-value,
+.tc-tutor-rate-amount,
+.tc-profile-price-value {
+    font-family: 'Inter', 'Noto Sans Bengali', 'Nirmala UI', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }

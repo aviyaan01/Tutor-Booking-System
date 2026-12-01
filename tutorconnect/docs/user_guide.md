@@ -139,7 +139,7 @@ This guide walks through every page in TutorConnect by role, describing what use
 `[screenshot here]`
 
 **What the user can do:**
-- Create and edit recorded courses with title, subject, description, Free/Paid toggle (`$0.01–$500.00`), and thumbnail upload (JPG/PNG/WEBP, max 2 MB).
+- Create and edit recorded courses with title, subject, description, Free/Paid toggle (`৳1–৳5,000`), and thumbnail upload (JPG/PNG/WEBP, max 2 MB).
 - View status pills (`Draft`, `Pending review`, `Published`, `Rejected` with rejection reason), submit courses for admin review (requires verified account and at least 1 lesson), unpublish, or delete courses that have no paid enrollments.
 - Track course sales on `/tutor/dashboard` in the **Course earnings** section (Courses, Students, Gross Revenue, Net Earnings after 10% platform fee, 14-day Chart.js bar chart, and per-course sales table).
 

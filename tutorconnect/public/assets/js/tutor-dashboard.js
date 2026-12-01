@@ -43,10 +43,14 @@
         const current = parseFloat(el.getAttribute('data-total-earnings') || '0');
         const next = Math.max(0, (Number.isNaN(current) ? 0 : current) + amount);
         el.setAttribute('data-total-earnings', next.toFixed(2));
-        const rounded = Math.round(next * 100) / 100;
-        el.textContent = '$' + (Number.isInteger(rounded)
-            ? rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })
-            : rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        if (window.formatMoney) {
+            el.textContent = window.formatMoney(next);
+        } else {
+            const rounded = Math.round(next * 100) / 100;
+            el.textContent = '৳' + (Number.isInteger(rounded)
+                ? rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })
+                : rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        }
     }
 
     function syncEmptyStates() {

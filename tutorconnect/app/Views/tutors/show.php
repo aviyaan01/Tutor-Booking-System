@@ -167,7 +167,7 @@ foreach ($slotsByDate as $dayGroup) {
                 <div class="tc-profile-price-box align-self-stretch align-self-md-start">
                     <span class="tc-eyebrow mb-1">1-on-1 rate</span>
                     <div class="d-flex align-items-baseline gap-1">
-                        <span class="tc-profile-price-value">$<?= e($hourlyRateFormatted) ?></span>
+                        <span class="tc-profile-price-value"><?= e(money($hourlyRate)) ?></span>
                         <span class="text-muted small fw-medium">/hr</span>
                     </div>
                 </div>
@@ -335,7 +335,7 @@ foreach ($slotsByDate as $dayGroup) {
                                 <?php else: ?>
                                     <div class="d-none d-lg-flex align-items-baseline justify-content-between gap-2 mb-1">
                                         <h2 class="tc-section-serif h4 mb-0">Book a session</h2>
-                                        <span class="small fw-semibold text-muted">$<?= e($hourlyRateFormatted) ?>/hr</span>
+                                        <span class="small fw-semibold text-muted"><?= e(money($hourlyRate)) ?>/hr</span>
                                     </div>
                                     <p class="small text-muted mb-3 d-none d-lg-block">Select an open time slot (all times in UTC).</p>
 
@@ -392,7 +392,7 @@ foreach ($slotsByDate as $dayGroup) {
                                                                     data-slot-date="<?= e($dateLabel) ?>"
                                                                     data-slot-time="<?= e($timeLabel) ?>"
                                                                     data-slot-duration="<?= e($durationLabel) ?>"
-                                                                    data-slot-price="<?= e($slotPriceFormatted) ?>"
+                                                                    data-slot-price="<?= e(number_format($slotPrice, 2, '.', '')) ?>"
                                                                     aria-pressed="false"
                                                                     <?= $isAvailable ? '' : 'disabled aria-disabled="true"' ?>
                                                                 ><?= e($chipTimeLabel) ?></button>
@@ -414,7 +414,7 @@ foreach ($slotsByDate as $dayGroup) {
                                             <hr class="tc-divider my-3">
                                             <div class="tc-booking-summary mb-3">
                                                 <div class="small text-muted" id="bookingSelectionSummary">Select a time slot above</div>
-                                                <div class="fw-bold" id="bookingSelectionPrice">$<?= e($hourlyRateFormatted) ?></div>
+                                                <div class="fw-bold" id="bookingSelectionPrice"><?= e(money($hourlyRate)) ?></div>
                                             </div>
                                             <button
                                                 type="button"
@@ -439,7 +439,7 @@ foreach ($slotsByDate as $dayGroup) {
     <div class="container tc-container d-flex align-items-center justify-content-between gap-3">
         <div>
             <div class="d-flex align-items-baseline gap-1">
-                <span class="fw-bold fs-5">$<?= e($hourlyRateFormatted) ?></span>
+                <span class="fw-bold fs-5"><?= e(money($hourlyRate)) ?></span>
                 <span class="small text-muted">/hr</span>
             </div>
             <div class="small text-muted">

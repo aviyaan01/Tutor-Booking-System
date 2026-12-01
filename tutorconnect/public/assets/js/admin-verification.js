@@ -355,7 +355,10 @@
         }
         if (studentValidText) studentValidText.textContent = tutor.student_valid_until || '—';
         if (adultText) adultText.textContent = tutor.is_adult_confirmed ? 'Yes (18+)' : 'No';
-        if (rateModeText) rateModeText.textContent = `$${Number(tutor.hourly_rate || 0).toFixed(0)}/hr · ${tutor.mode || 'online'}`;
+        if (rateModeText) {
+            const rateLabel = window.formatMoney ? window.formatMoney(tutor.hourly_rate || 0) : `৳${Number(tutor.hourly_rate || 0).toFixed(0)}`;
+            rateModeText.textContent = `${rateLabel}/hr · ${tutor.mode || 'online'}`;
+        }
         if (subjectsText) {
             const subNames = Array.isArray(tutor.subjects) ? tutor.subjects.map((s) => s.name).filter(Boolean) : [];
             subjectsText.textContent = subNames.length ? subNames.join(', ') : 'None listed';

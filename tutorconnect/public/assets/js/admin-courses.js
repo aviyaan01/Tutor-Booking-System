@@ -76,7 +76,7 @@
     function formatPrice(price) {
         const num = Number(price || 0);
         if (!Number.isFinite(num) || num <= 0) return 'Free';
-        return `$${Number.isInteger(num) ? num : num.toFixed(2)}`;
+        return window.formatMoney ? window.formatMoney(num) : `৳${Number.isInteger(num) ? num : num.toFixed(2)}`;
     }
 
     function formatDate(dateStr) {

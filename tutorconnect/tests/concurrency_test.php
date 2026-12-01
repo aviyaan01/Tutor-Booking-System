@@ -90,7 +90,7 @@ try {
     $pdo = Database::getConnection();
 } catch (Throwable $e) {
     fwrite(STDERR, "[ERROR] Database connection failed: " . $e->getMessage() . "\n");
-    fwrite(STDERR, "Ensure XAMPP MySQL is running and config/database.php points to the tutorconnect database.\n");
+    fwrite(STDERR, "Ensure XAMPP MySQL is running and .env DB_* settings point to the tutorconnect database.\n");
     exit(1);
 }
 

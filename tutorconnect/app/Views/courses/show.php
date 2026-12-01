@@ -24,7 +24,7 @@ $price = (float) ($course['price'] ?? 0);
 $isFree = ($price <= 0);
 $priceLabel = $isFree
     ? 'Free'
-    : '$' . (floor($price) == $price ? number_format($price, 0) : number_format($price, 2));
+    : money($price);
 
 $lessonCount = count($lessons);
 $totalDurationSec = (int) ($course['total_duration'] ?? 0);

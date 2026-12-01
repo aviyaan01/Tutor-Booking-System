@@ -66,8 +66,10 @@
         if (!Number.isFinite(num) || num <= 0) {
             return { label: 'Free', isFree: true };
         }
-        const formatted = Number.isInteger(num) ? String(num) : num.toFixed(2);
-        return { label: `$${formatted}`, isFree: false };
+        const label = window.formatMoney
+            ? window.formatMoney(num)
+            : `৳${Number.isInteger(num) ? String(num) : num.toFixed(2)}`;
+        return { label, isFree: false };
     }
 
     function getSelectedPriceType() {

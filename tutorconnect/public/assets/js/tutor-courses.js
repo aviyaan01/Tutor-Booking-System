@@ -295,10 +295,12 @@
             if (pricingPaid?.checked && priceInput) {
                 const raw = priceInput.value.trim();
                 const val = Number(raw);
-                if (raw === '' || Number.isNaN(val) || val <= 0 || val > 500) {
+                const maxPrice = Number(priceInput.getAttribute('max') || '5000');
+                if (raw === '' || Number.isNaN(val) || val <= 0 || val > maxPrice) {
                     priceInput.classList.add('is-invalid');
                     if (priceError) {
-                        priceError.textContent = 'Paid course price must be greater than $0.00 and at most $500.00.';
+                        const fmt = window.formatMoney ? window.formatMoney : (n) => `৳${n}`;
+                        priceError.textContent = `Paid course price must be greater than ${fmt(0)} and at most ${fmt(maxPrice)}.`;
                     }
                     valid = false;
                 } else {

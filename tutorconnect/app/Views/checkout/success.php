@@ -42,7 +42,7 @@ $paidDate = $paidDateRaw !== '' ? date('M j, Y \a\t g:i A', strtotime($paidDateR
                     <dd class="col-7 text-end mb-0"><?= e((string) ($course['tutor_name'] ?? 'Verified tutor')) ?></dd>
 
                     <dt class="col-5 text-body-secondary fw-normal">Amount paid</dt>
-                    <dd class="col-7 text-end fw-bold mb-0">$<?= e(number_format($amount, 2)) ?></dd>
+                    <dd class="col-7 text-end fw-bold mb-0"><?= e(money((float) $amount)) ?></dd>
 
                     <dt class="col-5 text-body-secondary fw-normal">Date</dt>
                     <dd class="col-7 text-end mb-0"><?= e($paidDate) ?></dd>

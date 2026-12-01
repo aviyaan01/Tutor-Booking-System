@@ -46,7 +46,7 @@ $statusMeta = static function (string $status): array {
     </div>
     <h2 class="h4 tc-serif-title mb-2">No courses yet</h2>
     <p class="text-body-secondary mb-4 mx-auto" style="max-width: 440px;">
-        Package your expertise into self-paced video lessons. Offer courses for free or set a price up to $500.
+        Package your expertise into self-paced video lessons. Offer courses for free or set a price up to <?= e(money(defined('MAX_COURSE_PRICE') ? (float) MAX_COURSE_PRICE : 5000.0)) ?>.
     </p>
     <a href="<?= e(url('tutor/courses/create')) ?>" class="btn btn-primary">
         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Create your first course
@@ -61,7 +61,7 @@ $statusMeta = static function (string $status): array {
         $status = (string) ($course['status'] ?? 'draft');
         $meta = $statusMeta($status);
         $price = (float) ($course['price'] ?? 0);
-        $priceLabel = $price > 0 ? '$' . number_format($price, 2) : 'Free';
+        $priceLabel = $price > 0 ? money($price) : 'Free';
         $lessonCount = (int) ($course['lesson_count'] ?? 0);
         $canSubmit = in_array($status, ['draft', 'rejected'], true);
         $canUnpublish = ($status === 'published');

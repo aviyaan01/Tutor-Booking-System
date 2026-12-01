@@ -96,7 +96,9 @@ class TutorDashboardController extends Controller
                 $profile = $profileModel->findByUserId((int) $tutor['id']);
             }
 
-            $subjects = (new Subject())->allActive();
+            $subjectModel = new Subject();
+            $subjects = $subjectModel->allActive();
+            $pendingSubjects = $subjectModel->pendingForTutor((int) $tutor['id']);
             $institutions = [];
             $verifDetails = [];
             $badges = [];
@@ -127,6 +129,7 @@ class TutorDashboardController extends Controller
                 'pageTitle' => 'Tutor Profile Setup',
                 'profile' => $profile,
                 'subjects' => $subjects,
+                'pendingSubjects' => $pendingSubjects,
                 'institutions' => $institutions,
                 'badges' => $badges,
                 'savedAreas' => $savedAreas,
@@ -154,6 +157,11 @@ class TutorDashboardController extends Controller
         if (!is_array($rawSubjectIds)) {
             $rawSubjectIds = [];
         }
+        $rawKeepPendingIds = $_POST['keep_pending_subject_ids'] ?? [];
+        if (!is_array($rawKeepPendingIds)) {
+            $rawKeepPendingIds = [];
+        }
+        $rawCustomSubjects = trim((string) ($_POST['custom_subjects'] ?? ''));
 
         $validator = new Validator();
         $validator->validate([
@@ -172,8 +180,10 @@ class TutorDashboardController extends Controller
 
         if ($hourlyRate !== '' && is_numeric($hourlyRate)) {
             $rateNum = (float) $hourlyRate;
-            if ($rateNum <= 0 || $rateNum > 1000) {
-                $validator->addError('hourly_rate', 'Hourly rate must be greater than 0 and at most 1000.');
+            $minRate = defined('MIN_HOURLY_RATE') ? (float) MIN_HOURLY_RATE : 100.0;
+            $maxRate = defined('MAX_HOURLY_RATE') ? (float) MAX_HOURLY_RATE : 20000.0;
+            if ($rateNum < $minRate || $rateNum > $maxRate) {
+                $validator->addError('hourly_rate', 'Hourly rate must be between ' . money($minRate) . ' and ' . money($maxRate) . '.');
             }
         }
 
@@ -187,14 +197,21 @@ class TutorDashboardController extends Controller
             'mode' => $mode,
             'education' => $education,
             'experience_years' => $experienceYears,
+            'custom_subjects' => $rawCustomSubjects,
         ];
 
         try {
             $subjectModel = new Subject();
             $validSubjectIds = $subjectModel->filterValidActiveIds($rawSubjectIds);
+            $keptPendingIds = $subjectModel->filterOwnedPendingIds((int) $tutor['id'], $rawKeepPendingIds);
+            $parsedCustom = Subject::parseCustomSubjects($rawCustomSubjects);
 
-            if (empty($validSubjectIds)) {
-                $validator->addError('subject_ids', 'Please select at least one active subject.');
+            if (!empty($parsedCustom['errors'])) {
+                $validator->addError('custom_subjects', $parsedCustom['errors'][0]);
+            }
+
+            if (empty($validSubjectIds) && empty($keptPendingIds) && empty($parsedCustom['names'])) {
+                $validator->addError('subject_ids', 'Please select at least one subject or add a custom subject.');
             }
 
             if ($validator->fails()) {
@@ -202,16 +219,22 @@ class TutorDashboardController extends Controller
             }
 
             $profileModel = new TutorProfile();
-            $profileModel->saveTutorProfile((int) $tutor['id'], [
+            $saveResult = $profileModel->saveTutorProfile((int) $tutor['id'], [
                 'bio' => $bio,
                 'hourly_rate' => (float) $hourlyRate,
                 'mode' => $mode,
                 'education' => $education,
                 'experience_years' => (int) $experienceYears,
-            ], $validSubjectIds);
+            ], $validSubjectIds, $parsedCustom['names'], $keptPendingIds);
 
-            flash('success', 'Tutor profile updated successfully.');
+            if (!empty($saveResult['created_pending'])) {
+                flash('success', 'Tutor profile updated. Your custom subject(s) have been submitted for admin review.');
+            } else {
+                flash('success', 'Tutor profile updated successfully.');
+            }
             $this->redirect('tutor/profile');
+        } catch (\InvalidArgumentException $ie) {
+            $this->failTutorProfile(['custom_subjects' => $ie->getMessage()], $oldInput, $rawSubjectIds);
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::updateProfile failed', $e);
             $this->failTutorProfile(['general' => 'Something went wrong, please try again.'], $oldInput, $rawSubjectIds);
@@ -368,6 +391,11 @@ class TutorDashboardController extends Controller
         if (!is_array($rawSubjectIds)) {
             $rawSubjectIds = [];
         }
+        $rawKeepPendingIds = $_POST['keep_pending_subject_ids'] ?? [];
+        if (!is_array($rawKeepPendingIds)) {
+            $rawKeepPendingIds = [];
+        }
+        $rawCustomSubjects = trim((string) ($_POST['custom_subjects'] ?? ''));
 
         $validator = new Validator();
         $validator->validate([
@@ -386,8 +414,10 @@ class TutorDashboardController extends Controller
 
         if ($hourlyRate !== '' && is_numeric($hourlyRate)) {
             $rateNum = (float) $hourlyRate;
-            if ($rateNum <= 0 || $rateNum > 1000) {
-                $validator->addError('hourly_rate', 'Hourly rate must be greater than 0 and at most 1000.');
+            $minRate = defined('MIN_HOURLY_RATE') ? (float) MIN_HOURLY_RATE : 100.0;
+            $maxRate = defined('MAX_HOURLY_RATE') ? (float) MAX_HOURLY_RATE : 20000.0;
+            if ($rateNum < $minRate || $rateNum > $maxRate) {
+                $validator->addError('hourly_rate', 'Hourly rate must be between ' . money($minRate) . ' and ' . money($maxRate) . '.');
             }
         }
         if ($experienceYears !== '') {
@@ -399,9 +429,21 @@ class TutorDashboardController extends Controller
         }
 
         try {
-            $selectedIds = (new Subject())->filterValidActiveIds($rawSubjectIds);
-            if (empty($selectedIds)) {
-                $this->json(false, 'Please select at least one valid active subject.', null, 422);
+            $subjectModel = new Subject();
+            $rawKeepPendingIds = $_POST['keep_pending_subject_ids'] ?? [];
+            if (!is_array($rawKeepPendingIds)) {
+                $rawKeepPendingIds = [];
+            }
+            $rawCustomSubjects = $_POST['custom_subjects'] ?? '';
+            $parsedCustom = Subject::parseCustomSubjects($rawCustomSubjects);
+            if (!empty($parsedCustom['errors'])) {
+                $this->json(false, $parsedCustom['errors'][0], ['errors' => ['custom_subjects' => $parsedCustom['errors'][0]]], 422);
+            }
+
+            $selectedIds = $subjectModel->filterValidActiveIds($rawSubjectIds);
+            $keptPendingIds = $subjectModel->filterOwnedPendingIds((int) $tutor['id'], $rawKeepPendingIds);
+            if (empty($selectedIds) && empty($keptPendingIds) && empty($parsedCustom['names'])) {
+                $this->json(false, 'Please select at least one subject or add a custom subject.', null, 422);
             }
 
             if (!empty($_FILES['avatar']) && ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
@@ -424,10 +466,13 @@ class TutorDashboardController extends Controller
                 'mode' => $mode,
                 'education' => $education,
                 'experience_years' => (int) $experienceYears,
-            ], $selectedIds);
+            ], $selectedIds, $parsedCustom['names'], $keptPendingIds);
 
             $updated = $profileModel->findByUserId((int) $tutor['id']);
+            $updated['pending_subjects'] = $subjectModel->pendingForTutor((int) $tutor['id']);
             $this->json(true, 'Profile updated successfully.', ['profile' => $updated], 200);
+        } catch (\InvalidArgumentException $ie) {
+            $this->json(false, $ie->getMessage(), ['errors' => ['custom_subjects' => $ie->getMessage()]], 422);
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::apiUpdateProfile failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);

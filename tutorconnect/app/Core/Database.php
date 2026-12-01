@@ -1,6 +1,7 @@
 <?php
 /**
  * PDO singleton database connection manager.
+ * Reads DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASS from .env via App\Core\Env.
  */
 
 namespace App\Core;
@@ -25,22 +26,29 @@ class Database
             return self::$instance;
         }
 
-        $configFile = dirname(__DIR__, 2) . '/config/database.php';
-        if (!file_exists($configFile)) {
-            throw new RuntimeException('Database config missing. Copy config/database.example.php to config/database.php.');
+        if (!Env::isLoaded()) {
+            $envPath = dirname(__DIR__, 2) . '/.env';
+            if (!Env::load($envPath)) {
+                throw new RuntimeException('Environment configuration missing. Copy .env.example to .env and fill in your database settings.');
+            }
         }
 
-        $cfg = require $configFile;
-        $dsn = sprintf(
-            'mysql:host=%s;port=%s;dbname=%s;charset=%s',
-            $cfg['host'],
-            $cfg['port'] ?? '3306',
-            $cfg['dbname'],
-            $cfg['charset'] ?? 'utf8mb4'
-        );
+        $host = trim((string) Env::get('DB_HOST', '127.0.0.1'));
+        $port = trim((string) Env::get('DB_PORT', '3306'));
+        $dbName = trim((string) Env::get('DB_NAME', 'tutorconnect'));
+        $user = (string) Env::get('DB_USER', 'root');
+        $pass = (string) Env::get('DB_PASS', '');
 
-        $user = $cfg['user'] ?? ($cfg['username'] ?? '');
-        $pass = $cfg['pass'] ?? ($cfg['password'] ?? '');
+        if ($host === '' || $dbName === '') {
+            throw new RuntimeException('Database settings (DB_HOST / DB_NAME) are missing in .env.');
+        }
+
+        $dsn = sprintf(
+            'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+            $host,
+            $port !== '' ? $port : '3306',
+            $dbName
+        );
 
         self::$instance = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

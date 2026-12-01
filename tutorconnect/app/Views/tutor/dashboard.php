@@ -22,7 +22,7 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good
 $displayName = (string) ($user['name'] ?? 'Tutor');
 
 $formatMoney = static function (float $amount): string {
-    return '$' . (fmod($amount, 1.0) === 0.0 ? number_format($amount, 0) : number_format($amount, 2));
+    return money($amount);
 };
 $venueLabels = [
     'student_home' => "Student's home",
@@ -113,7 +113,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                 class="tc-stat-value"
                 id="statTotalEarnings"
                 data-total-earnings="<?= e(number_format($totalEarnings, 2, '.', '')) ?>"
-            >$<?= e($totalEarningsFormatted) ?></div>
+            ><?= e(money($totalEarnings)) ?></div>
             <div class="tc-stat-label">Total earnings</div>
         </div>
     </div>

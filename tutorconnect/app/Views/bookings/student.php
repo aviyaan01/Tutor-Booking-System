@@ -3,7 +3,7 @@
 $bookings = $bookings ?? [];
 
 $formatMoney = static function (float $amount): string {
-    return '$' . (fmod($amount, 1.0) === 0.0 ? number_format($amount, 0) : number_format($amount, 2));
+    return money($amount);
 };
 
 $headerEyebrow = 'Student schedule';

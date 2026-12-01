@@ -4,7 +4,39 @@
  */
 
 use App\Core\Csrf;
+use App\Core\Env;
 use App\Core\Session;
+
+if (!function_exists('env')) {
+    /**
+     * Read an environment value loaded from .env via App\Core\Env.
+     */
+    function env(string $key, mixed $default = null): mixed
+    {
+        return Env::get($key, $default);
+    }
+}
+
+if (!function_exists('money')) {
+    /**
+     * Format a monetary amount using CURRENCY_SYMBOL (default ৳), thousand separators,
+     * no decimals when whole (৳1,200), or 2 decimals otherwise (৳1,250.50).
+     */
+    function money(float $amount): string
+    {
+        $symbol = defined('CURRENCY_SYMBOL')
+            ? (string) CURRENCY_SYMBOL
+            : (string) env('CURRENCY_SYMBOL', '৳');
+        $rounded = round($amount, 2);
+        $negative = $rounded < 0;
+        $abs = abs($rounded);
+        $formatted = (fmod($abs, 1.0) === 0.0)
+            ? number_format($abs, 0, '.', ',')
+            : number_format($abs, 2, '.', ',');
+
+        return ($negative ? '-' : '') . $symbol . $formatted;
+    }
+}
 
 if (!function_exists('e')) {
     /**
@@ -298,14 +330,11 @@ if (!function_exists('maskEmail')) {
 
 if (!function_exists('isDev')) {
     /**
-     * Return true when APP_ENV is set to 'development'.
+     * Return true ONLY when APP_ENV is 'development'.
      */
     function isDev(): bool
     {
-        $env = defined('APP_ENV')
-            ? (string) APP_ENV
-            : (string) app_config('env', 'development');
-
-        return strtolower(trim($env)) === 'development';
+        $envVal = env('APP_ENV', defined('APP_ENV') ? (string) APP_ENV : 'development');
+        return strtolower(trim((string) $envVal)) === 'development';
     }
 }

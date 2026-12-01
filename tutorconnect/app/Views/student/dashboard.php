@@ -19,7 +19,7 @@ $totalSpentFormatted = fmod($totalSpent, 1.0) === 0.0
     : number_format($totalSpent, 2);
 
 $formatMoney = static function (float $amount): string {
-    return '$' . (fmod($amount, 1.0) === 0.0 ? number_format($amount, 0) : number_format($amount, 2));
+    return money($amount);
 };
 
 $headerEyebrow = 'Student dashboard';
@@ -54,7 +54,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
     </div>
     <div class="col-6 col-lg-3">
         <div class="tc-stat tc-stat-coral h-100">
-            <div class="tc-stat-value" id="statTotalSpent">$<?= e($totalSpentFormatted) ?></div>
+            <div class="tc-stat-value" id="statTotalSpent"><?= e(money($totalSpent)) ?></div>
             <div class="tc-stat-label">Total spent</div>
         </div>
     </div>

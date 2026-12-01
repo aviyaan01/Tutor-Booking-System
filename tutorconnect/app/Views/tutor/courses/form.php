@@ -182,29 +182,34 @@ $rejectReason = $isEdit ? trim((string) ($course['reject_reason'] ?? '')) : '';
                     </div>
                 </div>
 
+                <?php
+                $currSym = defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳';
+                $currCode = defined('CURRENCY_CODE') ? CURRENCY_CODE : 'BDT';
+                $maxCoursePrice = defined('MAX_COURSE_PRICE') ? (float) MAX_COURSE_PRICE : 5000.0;
+                ?>
                 <div class="mb-0" style="max-width: 280px;">
-                    <label for="coursePrice" class="form-label fw-medium">Price (USD)</label>
+                    <label for="coursePrice" class="form-label fw-medium">Price (<?= e($currCode) ?>)</label>
                     <div class="input-group">
-                        <span class="input-group-text">$</span>
+                        <span class="input-group-text tc-currency"><?= e($currSym) ?></span>
                         <input
                             type="number"
                             id="coursePrice"
                             name="price"
                             class="form-control<?= isset($errors['price']) ? ' is-invalid' : '' ?>"
-                            value="<?= e($isFree ? '0.00' : $priceVal) ?>"
+                            value="<?= e($isFree ? '0' : $priceVal) ?>"
                             min="0"
-                            max="500"
-                            step="0.01"
-                            placeholder="29.00"
+                            max="<?= (int) $maxCoursePrice ?>"
+                            step="1"
+                            placeholder="1200"
                             <?= $isFree ? 'disabled' : 'required' ?>
                             aria-describedby="coursePriceHelp coursePriceError"
                         >
                         <div id="coursePriceError" class="invalid-feedback">
-                            <?= e((string) ($errors['price'] ?? 'Enter a valid price between $0.01 and $500.00.')) ?>
+                            <?= e((string) ($errors['price'] ?? ('Enter a valid price between ' . money(1) . ' and ' . money($maxCoursePrice) . '.'))) ?>
                         </div>
                     </div>
                     <div id="coursePriceHelp" class="form-text">
-                        Set between $0.01 and $500.00 for paid courses, or switch to Free ($0.00).
+                        Set between <?= e(money(1)) ?> and <?= e(money($maxCoursePrice)) ?> for paid courses, or switch to Free (<?= e(money(0)) ?>).
                     </div>
                 </div>
             </div>

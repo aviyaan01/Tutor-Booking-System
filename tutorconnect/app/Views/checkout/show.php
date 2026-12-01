@@ -7,7 +7,7 @@
 $course = $course ?? [];
 $courseId = (int) ($course['id'] ?? 0);
 $price = (float) ($course['price'] ?? 0);
-$priceFormatted = '$' . number_format($price, 2);
+$priceFormatted = money($price);
 $thumbUrl = !empty($course['thumbnail']) ? course_thumb_url((string) $course['thumbnail']) : '';
 $lessonCount = (int) ($course['lesson_count'] ?? 0);
 ?>
@@ -151,7 +151,7 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
             </div>
             <div class="d-flex justify-content-between align-items-center mb-3 small text-body-secondary">
                 <span>Platform fee</span>
-                <span>$0.00</span>
+                <span><?= e(money(0)) ?></span>
             </div>
 
             <div class="d-flex justify-content-between align-items-baseline pt-3 border-top">

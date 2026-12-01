@@ -24,6 +24,17 @@
     const eduErr = document.getElementById('tutorEducationError');
     const subjectsGroup = document.getElementById('tutorSubjectsGroup');
     const subjectsErr = document.getElementById('tutorSubjectsError');
+    const toggleOtherBtn = document.getElementById('toggleOtherSubjectsBtn');
+    const customSubjectsWrap = document.getElementById('customSubjectsWrap');
+    const customSubjectsInput = document.getElementById('customSubjectsInput');
+    const customSubjectsError = document.getElementById('customSubjectsError');
+    const customSubjectsPreview = document.getElementById('customSubjectsPreview');
+    const customSubjectsCounter = document.getElementById('customSubjectsCounter');
+    const pendingList = document.getElementById('pendingCustomSubjectsList');
+    const pendingSection = document.getElementById('pendingCustomSubjectsSection');
+
+    const CUSTOM_SUBJECT_RE = /^[\p{L}\p{N} &\-\(\)]+$/u;
+    const MAX_CUSTOM_SUBJECTS = 3;
 
     function setError(inputEl, errEl, msg) {
         if (!inputEl || !errEl) return true;
@@ -52,8 +63,11 @@
         const raw = (rateInput?.value || '').trim();
         if (!raw) return setError(rateInput, rateErr, "Hourly rate can't be empty.");
         const num = Number(raw);
-        if (Number.isNaN(num) || num <= 0 || num > 1000) {
-            return setError(rateInput, rateErr, 'Hourly rate must be greater than 0 and at most 1000.');
+        const minRate = Number(rateInput?.getAttribute('min') || '100');
+        const maxRate = Number(rateInput?.getAttribute('max') || '20000');
+        if (Number.isNaN(num) || num < minRate || num > maxRate) {
+            const fmt = window.formatMoney ? window.formatMoney : (n) => `৳${n}`;
+            return setError(rateInput, rateErr, `Hourly rate must be between ${fmt(minRate)} and ${fmt(maxRate)}.`);
         }
         return setError(rateInput, rateErr, '');
     }
@@ -84,12 +98,117 @@
         return setError(eduInput, eduErr, '');
     }
 
+    function parseCustomSubjectsRaw(raw) {
+        const parts = String(raw || '').split(',');
+        const names = [];
+        const seen = new Set();
+        const errors = [];
+
+        parts.forEach((part) => {
+            const clean = part.trim().replace(/\s+/g, ' ');
+            if (!clean) return;
+            if (clean.length < 2 || clean.length > 40) {
+                errors.push(`Custom subject "${clean}" must be between 2 and 40 characters.`);
+                return;
+            }
+            if (!CUSTOM_SUBJECT_RE.test(clean)) {
+                errors.push(`Custom subject "${clean}" may only contain letters, numbers, spaces, &, -, and parentheses.`);
+                return;
+            }
+            const lower = clean.toLowerCase();
+            if (!seen.has(lower)) {
+                seen.add(lower);
+                names.push(clean);
+            }
+        });
+
+        if (names.length > MAX_CUSTOM_SUBJECTS) {
+            errors.push(`You can add at most ${MAX_CUSTOM_SUBJECTS} custom subjects at a time.`);
+        }
+        return { names, errors };
+    }
+
+    function getPendingCount() {
+        return form.querySelectorAll('.js-pending-subject-chip').length;
+    }
+
+    function renderCustomPreview() {
+        if (!customSubjectsInput || !customSubjectsPreview) return;
+        const parsed = parseCustomSubjectsRaw(customSubjectsInput.value);
+        const count = parsed.names.length;
+
+        if (customSubjectsCounter) {
+            customSubjectsCounter.textContent = `${count} of ${MAX_CUSTOM_SUBJECTS}`;
+        }
+
+        customSubjectsPreview.replaceChildren();
+        if (count === 0) {
+            customSubjectsPreview.classList.add('d-none');
+            return;
+        }
+
+        parsed.names.forEach((name, idx) => {
+            const chip = document.createElement('span');
+            chip.className = 'tc-subject-chip tc-custom-preview-chip';
+
+            const checkIcon = document.createElement('i');
+            checkIcon.className = 'bi bi-check-lg';
+            checkIcon.setAttribute('aria-hidden', 'true');
+            chip.appendChild(checkIcon);
+
+            const label = document.createElement('span');
+            label.textContent = name;
+            chip.appendChild(label);
+
+            const rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.className = 'tc-chip-remove-btn';
+            rmBtn.setAttribute('aria-label', `Remove ${name}`);
+            rmBtn.setAttribute('data-remove-custom-idx', String(idx));
+            const xIcon = document.createElement('i');
+            xIcon.className = 'bi bi-x';
+            xIcon.setAttribute('aria-hidden', 'true');
+            rmBtn.appendChild(xIcon);
+            chip.appendChild(rmBtn);
+
+            customSubjectsPreview.appendChild(chip);
+        });
+        customSubjectsPreview.classList.remove('d-none');
+    }
+
+    function validateCustomSubjects() {
+        if (!customSubjectsInput) return true;
+        const raw = customSubjectsInput.value.trim();
+        if (!raw) {
+            setError(customSubjectsInput, customSubjectsError, '');
+            return true;
+        }
+        const parsed = parseCustomSubjectsRaw(raw);
+        if (parsed.errors.length > 0) {
+            return setError(customSubjectsInput, customSubjectsError, parsed.errors[0]);
+        }
+        const pendingTotal = getPendingCount() + parsed.names.length;
+        if (pendingTotal > MAX_CUSTOM_SUBJECTS) {
+            return setError(
+                customSubjectsInput,
+                customSubjectsError,
+                `You can have at most ${MAX_CUSTOM_SUBJECTS} pending custom subjects at a time (currently ${getPendingCount()} pending).`
+            );
+        }
+        return setError(customSubjectsInput, customSubjectsError, '');
+    }
+
     function validateSubjects() {
+        const customOk = validateCustomSubjects();
         const checkedCount = form.querySelectorAll('.js-tutor-subject-cb:checked').length;
-        if (checkedCount === 0) {
+        const pendingCount = getPendingCount();
+        const customParsed = customSubjectsInput ? parseCustomSubjectsRaw(customSubjectsInput.value) : { names: [], errors: [] };
+        const validCustomCount = customParsed.errors.length === 0 ? customParsed.names.length : 0;
+
+        if (checkedCount === 0 && pendingCount === 0 && validCustomCount === 0) {
             if (subjectsGroup) subjectsGroup.classList.add('border-danger');
             if (subjectsErr) {
-                subjectsErr.textContent = 'Please select at least one active subject.';
+                subjectsErr.textContent = 'Please select at least one subject or add a custom subject.';
                 subjectsErr.classList.remove('d-none');
             }
             return false;
@@ -99,7 +218,56 @@
             subjectsErr.textContent = '';
             subjectsErr.classList.add('d-none');
         }
-        return true;
+        return customOk;
+    }
+
+    if (toggleOtherBtn && customSubjectsWrap) {
+        toggleOtherBtn.addEventListener('click', () => {
+            const isHidden = customSubjectsWrap.classList.toggle('d-none');
+            toggleOtherBtn.classList.toggle('is-open', !isHidden);
+            toggleOtherBtn.setAttribute('aria-expanded', String(!isHidden));
+            if (!isHidden && customSubjectsInput) {
+                customSubjectsInput.focus();
+            }
+        });
+    }
+
+    if (customSubjectsInput) {
+        customSubjectsInput.addEventListener('input', () => {
+            renderCustomPreview();
+            if (customSubjectsInput.classList.contains('is-invalid') || (subjectsErr && !subjectsErr.classList.contains('d-none'))) {
+                validateSubjects();
+            }
+        });
+        customSubjectsInput.addEventListener('blur', validateSubjects);
+        renderCustomPreview();
+    }
+
+    if (customSubjectsPreview && customSubjectsInput) {
+        customSubjectsPreview.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-remove-custom-idx]');
+            if (!btn) return;
+            const idx = Number(btn.getAttribute('data-remove-custom-idx'));
+            const parsed = parseCustomSubjectsRaw(customSubjectsInput.value);
+            if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.names.length) return;
+            parsed.names.splice(idx, 1);
+            customSubjectsInput.value = parsed.names.join(', ');
+            renderCustomPreview();
+            validateSubjects();
+        });
+    }
+
+    if (pendingList) {
+        pendingList.addEventListener('click', (e) => {
+            const rmBtn = e.target.closest('.js-remove-pending-subject');
+            if (!rmBtn) return;
+            const chip = rmBtn.closest('.js-pending-subject-chip');
+            if (chip) chip.remove();
+            if (pendingSection && pendingList.querySelectorAll('.js-pending-subject-chip').length === 0) {
+                pendingSection.classList.add('d-none');
+            }
+            validateSubjects();
+        });
     }
 
     bioInput?.addEventListener('blur', validateBio);

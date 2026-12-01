@@ -373,32 +373,33 @@ class TutorCourseController extends Controller
             }
         }
 
+        $maxCoursePrice = defined('MAX_COURSE_PRICE') ? (float) MAX_COURSE_PRICE : 5000.0;
         $price = 0.00;
         if ($pricingType === 'free') {
             $price = 0.00;
         } elseif ($pricingType === 'paid') {
             if ($priceRaw === '' || !is_numeric($priceRaw)) {
-                $errors['price'] = 'Please enter a valid price between $0.01 and $500.00.';
+                $errors['price'] = 'Please enter a valid price between ' . money(1) . ' and ' . money($maxCoursePrice) . '.';
             } else {
                 $numPrice = (float) $priceRaw;
-                if ($numPrice <= 0 || $numPrice > 500) {
-                    $errors['price'] = 'Paid course price must be greater than $0.00 and at most $500.00.';
+                if ($numPrice <= 0 || $numPrice > $maxCoursePrice) {
+                    $errors['price'] = 'Paid course price must be greater than ' . money(0) . ' and at most ' . money($maxCoursePrice) . '.';
                 } else {
                     $price = round($numPrice, 2);
                 }
             }
         } else {
-            // Fallback if pricing_type toggle was omitted: accept numeric 0..500
+            // Fallback if pricing_type toggle was omitted: accept numeric 0..MAX_COURSE_PRICE
             if ($priceRaw === '') {
                 $price = 0.00;
                 $pricingType = 'free';
             } elseif (!is_numeric($priceRaw)) {
-                $errors['price'] = 'Price must be a valid number between 0 and 500.';
+                $errors['price'] = 'Price must be a valid number between 0 and ' . number_format($maxCoursePrice, 0) . '.';
                 $pricingType = 'paid';
             } else {
                 $numPrice = (float) $priceRaw;
-                if ($numPrice < 0 || $numPrice > 500) {
-                    $errors['price'] = 'Price must be between $0.00 and $500.00.';
+                if ($numPrice < 0 || $numPrice > $maxCoursePrice) {
+                    $errors['price'] = 'Price must be between ' . money(0) . ' and ' . money($maxCoursePrice) . '.';
                 } else {
                     $price = round($numPrice, 2);
                 }

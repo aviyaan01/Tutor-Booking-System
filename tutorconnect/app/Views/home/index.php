@@ -183,7 +183,7 @@ $makeInitials = static function (string $name): string {
                             </div>
 
                             <div class="tc-tutor-rate text-end">
-                                <span class="tc-tutor-rate-amount">$<?= e(number_format($hourlyRate, 0)) ?></span>
+                                <span class="tc-tutor-rate-amount"><?= e(money($hourlyRate)) ?></span>
                                 <span class="tc-tutor-rate-unit">/hr</span>
                             </div>
                         </div>
@@ -234,7 +234,7 @@ $makeInitials = static function (string $name): string {
             $isFree = $price <= 0;
             $priceLabel = $isFree
                 ? 'Free'
-                : '$' . (floor($price) == $price ? number_format($price, 0) : number_format($price, 2));
+                : money($price);
             $lessonCount = (int) ($course['lesson_count'] ?? 0);
             $enrolledCount = (int) ($course['enrollment_count'] ?? 0);
             $durSec = (int) ($course['total_duration'] ?? 0);

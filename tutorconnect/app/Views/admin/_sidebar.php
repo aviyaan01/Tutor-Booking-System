@@ -1,12 +1,18 @@
 <?php
 /** @var string $activeAdminNav */
 $activeAdminNav = $activeAdminNav ?? 'dashboard';
+$pendingSubjectsCount = 0;
+try {
+    $pendingSubjectsCount = (new \App\Models\Subject())->countPending();
+} catch (\Throwable $se) {
+    $pendingSubjectsCount = 0;
+}
 $navItems = [
     ['key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'href' => url('admin')],
     ['key' => 'verification', 'label' => 'Verification', 'icon' => 'bi-patch-check', 'href' => url('admin/verification'), 'badgeId' => 'sidebarPendingBadge'],
     ['key' => 'courses', 'label' => 'Courses', 'icon' => 'bi-collection-play', 'href' => url('admin/courses'), 'badgeId' => 'sidebarPendingCoursesBadge'],
     ['key' => 'users', 'label' => 'Users', 'icon' => 'bi-people', 'href' => url('admin/users')],
-    ['key' => 'subjects', 'label' => 'Subjects', 'icon' => 'bi-book', 'href' => url('admin/subjects')],
+    ['key' => 'subjects', 'label' => 'Subjects', 'icon' => 'bi-book', 'href' => url('admin/subjects'), 'badgeId' => 'sidebarPendingSubjectsBadge', 'initialCount' => $pendingSubjectsCount],
     ['key' => 'institutions', 'label' => 'Institutions', 'icon' => 'bi-building', 'href' => url('admin/institutions')],
     ['key' => 'locations', 'label' => 'Locations', 'icon' => 'bi-geo-alt', 'href' => url('admin/locations')],
     ['key' => 'audit_log', 'label' => 'Audit log', 'icon' => 'bi-journal-text', 'href' => url('admin/audit-log')],
@@ -72,7 +78,11 @@ $navItems = [
                                 <span><?= e($item['label']) ?></span>
                             </span>
                             <?php if (!empty($item['badgeId'])): ?>
-                                <span id="<?= e($item['badgeId']) ?>" class="badge rounded-pill tc-badge-coral d-none">0</span>
+                                <?php $initCnt = (int) ($item['initialCount'] ?? 0); ?>
+                                <span
+                                    id="<?= e($item['badgeId']) ?>"
+                                    class="badge rounded-pill tc-badge-coral<?= $initCnt > 0 ? '' : ' d-none' ?>"
+                                ><?= $initCnt ?></span>
                             <?php endif; ?>
                         </a>
                     <?php endforeach; ?>

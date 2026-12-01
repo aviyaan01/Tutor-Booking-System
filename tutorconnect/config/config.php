@@ -1,20 +1,62 @@
 <?php
 /**
  * Application configuration for TutorConnect.
+ * Reads all environment-specific and secret settings from .env via env() with safe defaults.
  */
 
 date_default_timezone_set('UTC');
 
+// Ensure Env and env() are available even when config.php is required directly by CLI/tests.
+if (!class_exists(\App\Core\Env::class)) {
+    require_once dirname(__DIR__) . '/app/Core/Env.php';
+}
+if (!function_exists('env')) {
+    require_once dirname(__DIR__) . '/app/Core/helpers.php';
+}
+if (!\App\Core\Env::isLoaded()) {
+    \App\Core\Env::load(dirname(__DIR__) . '/.env');
+}
+
 if (!defined('APP_NAME')) {
-    define('APP_NAME', 'TutorConnect');
+    define('APP_NAME', (string) env('APP_NAME', 'TutorConnect'));
 }
 if (!defined('APP_ENV')) {
-    define('APP_ENV', 'development'); // Set to 'production' in live deployments
+    $rawEnv = strtolower(trim((string) env('APP_ENV', 'development')));
+    define('APP_ENV', $rawEnv !== '' ? $rawEnv : 'development');
+}
+if (!defined('APP_DEBUG')) {
+    // Production never enables debug output even if APP_DEBUG=true was left in .env
+    $rawDebug = env('APP_DEBUG', false);
+    $debugBool = (APP_ENV !== 'production') && ($rawDebug === true || $rawDebug === '1' || $rawDebug === 1);
+    define('APP_DEBUG', $debugBool);
 }
 if (!defined('BASE_URL')) {
-    $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
-    $baseDir = rtrim(dirname($scriptName), '/');
-    define('BASE_URL', $baseDir === '/' ? '' : $baseDir);
+    $envBase = trim((string) env('BASE_URL', ''));
+    if ($envBase !== '') {
+        define('BASE_URL', rtrim($envBase, '/'));
+    } else {
+        $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
+        $baseDir = rtrim(dirname($scriptName), '/');
+        define('BASE_URL', $baseDir === '/' ? '' : $baseDir);
+    }
+}
+if (!defined('MAIL_DRIVER')) {
+    define('MAIL_DRIVER', strtolower(trim((string) env('MAIL_DRIVER', 'log'))));
+}
+if (!defined('CURRENCY_SYMBOL')) {
+    define('CURRENCY_SYMBOL', (string) env('CURRENCY_SYMBOL', '৳'));
+}
+if (!defined('CURRENCY_CODE')) {
+    define('CURRENCY_CODE', (string) env('CURRENCY_CODE', 'BDT'));
+}
+if (!defined('MIN_HOURLY_RATE')) {
+    define('MIN_HOURLY_RATE', (float) env('MIN_HOURLY_RATE', 100));
+}
+if (!defined('MAX_HOURLY_RATE')) {
+    define('MAX_HOURLY_RATE', (float) env('MAX_HOURLY_RATE', 20000));
+}
+if (!defined('MAX_COURSE_PRICE')) {
+    define('MAX_COURSE_PRICE', (float) env('MAX_COURSE_PRICE', 5000));
 }
 if (!defined('UPLOAD_PATH')) {
     define('UPLOAD_PATH', dirname(__DIR__) . '/public/uploads/avatars');
@@ -23,58 +65,62 @@ if (!defined('VIDEO_PATH')) {
     define('VIDEO_PATH', dirname(__DIR__) . '/storage/videos');
 }
 if (!defined('MAX_VIDEO_BYTES')) {
-    define('MAX_VIDEO_BYTES', 300 * 1024 * 1024); // 300 MB
+    define('MAX_VIDEO_BYTES', (int) env('MAX_VIDEO_BYTES', 300 * 1024 * 1024));
 }
 if (!defined('MAX_VIDEO_WIDTH')) {
-    define('MAX_VIDEO_WIDTH', 2560); // 2K max long edge
+    define('MAX_VIDEO_WIDTH', (int) env('MAX_VIDEO_WIDTH', 2560));
 }
 if (!defined('MAX_VIDEO_HEIGHT')) {
-    define('MAX_VIDEO_HEIGHT', 1440); // 2K max short edge
+    define('MAX_VIDEO_HEIGHT', (int) env('MAX_VIDEO_HEIGHT', 1440));
 }
 if (!defined('MAX_THUMB_BYTES')) {
-    define('MAX_THUMB_BYTES', 2 * 1024 * 1024); // 2 MB
+    define('MAX_THUMB_BYTES', (int) env('MAX_THUMB_BYTES', 2 * 1024 * 1024));
 }
 if (!defined('COMMISSION_PERCENT')) {
-    define('COMMISSION_PERCENT', 10); // Default platform fee % on course sales
+    define('COMMISSION_PERCENT', (int) env('COMMISSION_PERCENT', 10));
 }
 if (!defined('VERIFICATION_STORAGE_PATH')) {
     define('VERIFICATION_STORAGE_PATH', dirname(__DIR__) . '/storage/verification');
 }
 if (!defined('MAX_VERIFICATION_BYTES')) {
-    define('MAX_VERIFICATION_BYTES', 5 * 1024 * 1024); // 5 MB
+    define('MAX_VERIFICATION_BYTES', (int) env('MAX_VERIFICATION_BYTES', 5 * 1024 * 1024));
 }
 if (!defined('VERIFICATION_RETENTION_DAYS')) {
-    define('VERIFICATION_RETENTION_DAYS', 30); // Delete ID files N days after review
+    define('VERIFICATION_RETENTION_DAYS', (int) env('VERIFICATION_RETENTION_DAYS', 30));
 }
 if (!defined('ID_HASH_SALT')) {
-    // IMPORTANT: Replace this placeholder with a long random secret string in production.
-    define('ID_HASH_SALT', 'tc-dev-id-hash-salt-replace-in-production-9f8e7d6c5b4a');
+    define('ID_HASH_SALT', (string) env('ID_HASH_SALT', 'change-me'));
 }
 if (!defined('OTP_TTL_SECONDS')) {
-    define('OTP_TTL_SECONDS', 300); // 5 minutes
+    define('OTP_TTL_SECONDS', (int) env('OTP_TTL_SECONDS', 300));
 }
 if (!defined('OTP_MAX_ATTEMPTS')) {
-    define('OTP_MAX_ATTEMPTS', 3);
+    define('OTP_MAX_ATTEMPTS', (int) env('OTP_MAX_ATTEMPTS', 3));
 }
 if (!defined('EMAIL_TOKEN_TTL_HOURS')) {
-    define('EMAIL_TOKEN_TTL_HOURS', 24);
+    define('EMAIL_TOKEN_TTL_HOURS', (int) env('EMAIL_TOKEN_TTL_HOURS', 24));
 }
 if (!defined('MAX_TUTOR_AREAS')) {
-    define('MAX_TUTOR_AREAS', 5);
+    define('MAX_TUTOR_AREAS', (int) env('MAX_TUTOR_AREAS', 5));
 }
 if (!defined('STUDENT_MAX_YEARS')) {
-    define('STUDENT_MAX_YEARS', 6);
+    define('STUDENT_MAX_YEARS', (int) env('STUDENT_MAX_YEARS', 6));
 }
 if (!defined('SESSION_TIMEOUT')) {
-    define('SESSION_TIMEOUT', 1800); // 30 minutes
+    define('SESSION_TIMEOUT', (int) env('SESSION_TIMEOUT', 1800));
 }
 if (!defined('ITEMS_PER_PAGE')) {
-    define('ITEMS_PER_PAGE', 10);
+    define('ITEMS_PER_PAGE', (int) env('ITEMS_PER_PAGE', 10));
 }
 
 return [
     'APP_NAME' => APP_NAME,
+    'APP_ENV' => APP_ENV,
+    'APP_DEBUG' => APP_DEBUG,
     'BASE_URL' => BASE_URL,
+    'MAIL_DRIVER' => MAIL_DRIVER,
+    'CURRENCY_SYMBOL' => CURRENCY_SYMBOL,
+    'CURRENCY_CODE' => CURRENCY_CODE,
     'UPLOAD_PATH' => UPLOAD_PATH,
     'VIDEO_PATH' => VIDEO_PATH,
     'MAX_VIDEO_BYTES' => MAX_VIDEO_BYTES,
@@ -83,7 +129,6 @@ return [
     'MAX_THUMB_BYTES' => MAX_THUMB_BYTES,
     'COMMISSION_PERCENT' => COMMISSION_PERCENT,
     'commission_percent' => COMMISSION_PERCENT,
-    'APP_ENV' => APP_ENV,
     'VERIFICATION_STORAGE_PATH' => VERIFICATION_STORAGE_PATH,
     'MAX_VERIFICATION_BYTES' => MAX_VERIFICATION_BYTES,
     'VERIFICATION_RETENTION_DAYS' => VERIFICATION_RETENTION_DAYS,
@@ -97,11 +142,9 @@ return [
     'ITEMS_PER_PAGE' => ITEMS_PER_PAGE,
     'app_name' => APP_NAME,
     'env' => APP_ENV,
-    // Slot duration in minutes used to split weekly availability into bookable slots.
     'slot_minutes' => 60,
-    // Upload settings for tutor profile photos & course thumbnails.
     'upload_dir' => UPLOAD_PATH,
     'course_thumb_dir' => dirname(__DIR__) . '/public/uploads/courses',
-    'max_upload_bytes' => 2 * 1024 * 1024, // 2 MB
+    'max_upload_bytes' => 2 * 1024 * 1024,
     'log_file' => dirname(__DIR__) . '/storage/logs/app.log',
 ];

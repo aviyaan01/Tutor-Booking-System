@@ -248,11 +248,12 @@ Per-student lesson completion records.
 
 1. **Install XAMPP** (PHP 8.1+ and MariaDB/MySQL) and start **Apache** and **MySQL** in the XAMPP Control Panel.
 2. **Place the codebase** in `C:\xampp\htdocs\Tutor-Booking-System`.
-3. **Configure database credentials:**
+3. **Configure environment variables (`.env`):**
    ```powershell
-   Copy-Item C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\config\database.example.php C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\config\database.php
+   Copy-Item C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\.env.example C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\.env
+   C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\generate_salt.php
    ```
-   Verify `host` (`127.0.0.1`), `dbname` (`tutorconnect`), `user` (`root`), and `pass` (`''` by default on XAMPP).
+   Verify `DB_HOST` (`127.0.0.1`), `DB_PORT` (`3306`), `DB_NAME` (`tutorconnect`), `DB_USER` (`root`), `DB_PASS` (`''` by default on XAMPP), `ID_HASH_SALT`, and `BASE_URL` in `tutorconnect/.env`.
 4. **Create schema and seed demo data:**
    ```powershell
    cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\schema.sql"

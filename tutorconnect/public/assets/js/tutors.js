@@ -79,10 +79,11 @@
     }
 
     function formatPrice(hourlyRate) {
+        if (window.formatMoney) return window.formatMoney(hourlyRate);
         const num = Number(hourlyRate || 0);
         const rounded = Math.round(num * 100) / 100;
         const formatted = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-        return `$${formatted}`;
+        return `৳${formatted}`;
     }
 
     function createStarRating(rating) {
@@ -240,7 +241,7 @@
         // 1px divider
         body.appendChild(createEl('hr', 'tc-tutor-card-divider'));
 
-        // Footer: Price ($45/hr) + coral-tint mode chip + small primary "View profile" stretched-link
+        // Footer: Price (৳1,200/hr) + coral-tint mode chip + small primary "View profile" stretched-link
         const footer = createEl('div', 'tc-tutor-card-footer mt-auto');
 
         const priceWrap = createEl('div', 'tc-tutor-price');
@@ -430,7 +431,7 @@
         const maxPriceVal = (maxPriceInput?.value || '').trim();
         if (maxPriceVal !== '') {
             chips.push({
-                label: `Max: $${maxPriceVal}/hr`,
+                label: `Max: ${formatPrice(maxPriceVal)}/hr`,
                 remove: () => {
                     if (maxPriceInput) maxPriceInput.value = '';
                 },

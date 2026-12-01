@@ -16,6 +16,7 @@
     const errorMsgEl = document.getElementById('adminStatsErrorMsg');
     const sidebarPendingBadge = document.getElementById('sidebarPendingBadge');
     const sidebarPendingCoursesBadge = document.getElementById('sidebarPendingCoursesBadge');
+    const sidebarPendingSubjectsBadge = document.getElementById('sidebarPendingSubjectsBadge');
 
     const dailyCanvas = document.getElementById('bookingsPerDayChart');
     const dailySkeleton = document.getElementById('dailyChartSkeleton');
@@ -122,13 +123,14 @@
     }
 
     function formatCurrency(val) {
+        if (window.formatMoney) return window.formatMoney(val);
         const num = Number(val || 0);
-        if (!Number.isFinite(num)) return '$0';
+        if (!Number.isFinite(num)) return '৳0';
         const rounded = Math.round(num * 100) / 100;
         const formatted = Number.isInteger(rounded)
             ? rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })
             : rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        return `$${formatted}`;
+        return `৳${formatted}`;
     }
 
     function formatShortDay(dateStr) {
@@ -314,6 +316,17 @@
             } else {
                 sidebarPendingCoursesBadge.textContent = '0';
                 sidebarPendingCoursesBadge.classList.add('d-none');
+            }
+        }
+
+        if (sidebarPendingSubjectsBadge && data.pending_subjects !== undefined) {
+            const pendingSubjects = Number(data.pending_subjects || 0);
+            if (pendingSubjects > 0) {
+                sidebarPendingSubjectsBadge.textContent = String(pendingSubjects);
+                sidebarPendingSubjectsBadge.classList.remove('d-none');
+            } else {
+                sidebarPendingSubjectsBadge.textContent = '0';
+                sidebarPendingSubjectsBadge.classList.add('d-none');
             }
         }
 

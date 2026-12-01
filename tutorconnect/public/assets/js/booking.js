@@ -115,16 +115,17 @@
         const slotDate = btn.dataset.slotDate || '';
         const slotTime = btn.dataset.slotTime || '';
         const slotPrice = btn.dataset.slotPrice || '0';
+        const formattedPrice = window.formatMoney ? window.formatMoney(slotPrice) : `৳${slotPrice}`;
 
         if (summaryEl) {
             summaryEl.textContent = `${slotDate} · ${slotTime}`;
         }
         if (summaryPriceEl) {
-            summaryPriceEl.textContent = `$${slotPrice}`;
+            summaryPriceEl.textContent = formattedPrice;
         }
         if (requestBtn) {
             requestBtn.disabled = false;
-            requestBtn.textContent = `Request booking - $${slotPrice}`;
+            requestBtn.textContent = `Request booking - ${formattedPrice}`;
         }
     }
 
@@ -135,7 +136,9 @@
         if (timeEl) timeEl.textContent = selectedSlotBtn.dataset.slotTime || '—';
         if (durationEl) durationEl.textContent = selectedSlotBtn.dataset.slotDuration || '—';
         if (priceEl) {
-            priceEl.textContent = selectedSlotBtn.dataset.slotPrice ? `$${selectedSlotBtn.dataset.slotPrice}` : '—';
+            priceEl.textContent = selectedSlotBtn.dataset.slotPrice
+                ? (window.formatMoney ? window.formatMoney(selectedSlotBtn.dataset.slotPrice) : `৳${selectedSlotBtn.dataset.slotPrice}`)
+                : '—';
         }
 
         hideOffcanvasIfOpen();

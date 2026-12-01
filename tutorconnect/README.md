@@ -25,7 +25,7 @@ Students can discover verified tutors, book open time slots without double-booki
   - Availability slot manager with overlap prevention (30 min – 4 hr slots, UTC) and in-place Block/Unblock/Delete Fetch actions.
   - Paginated **Booking History** section.
 - **Recorded Courses (`/courses`, `/courses/{id}`, `/learn/{courseId}`, `/tutor/courses`, `/admin/courses`):**
-  - Verified tutors create Free or Paid (`$0.01–$500.00`) video courses, upload 2K MP4 lessons, reorder lessons, and submit for admin review (`draft -> pending -> published | rejected`).
+  - Verified tutors create Free or Paid (`৳1–৳5,000`) video courses, upload 2K MP4 lessons, reorder lessons, and submit for admin review (`draft -> pending -> published | rejected`).
   - Students browse published courses, preview free lessons in a modal player, enroll for free or via simulated checkout, track per-lesson completion with auto-advance, and resume from their dashboard.
   - Admins review pending courses with embedded lesson playback, approve/reject with reasons, and monitor platform course revenue and enrollments.
 - **Light / Dark Theme & Mobile-First UI:**
@@ -109,10 +109,10 @@ tutorconnect/
 │       ├── student/              # dashboard
 │       ├── tutor/                # dashboard, profile, availability
 │       └── tutors/               # index, show
+├── .env.example                  # Committed environment template
+├── .env                          # Local secrets & DB config (gitignored)
 ├── config/
-│   ├── config.php                # App constants & defaults
-│   ├── database.example.php      # Template DB config
-│   └── database.php              # Local DB credentials (gitignored)
+│   └── config.php                # App constants read from .env via env()
 ├── database/
 │   ├── schema.sql                # MySQL schema (9 InnoDB tables & constraints)
 │   ├── seed.sql                  # Demo users, subjects, profiles, slots, reviews
@@ -147,11 +147,16 @@ tutorconnect/
 
 2. **Start Apache and MySQL** in the **XAMPP Control Panel**.
 
-3. **Create the local database configuration file:**
+3. **Create your `.env` file and generate `ID_HASH_SALT`:**
    ```powershell
-   Copy-Item C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\config\database.example.php C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\config\database.php
+   Copy-Item C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\.env.example C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\.env
+   C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\generate_salt.php
    ```
-   Default XAMPP settings (`host: 127.0.0.1`, `dbname: tutorconnect`, `user: root`, `pass: ''`) work out of the box. Edit `config/database.php` if your MySQL password differs.
+   Open `tutorconnect/.env` and:
+   - Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` (default XAMPP `root` with blank password works out of the box).
+   - Paste the 64-character hex string printed by `cli/generate_salt.php` into `ID_HASH_SALT`.
+   - Set `BASE_URL` to match your local URL (e.g. `http://localhost/Tutor-Booking-System/tutorconnect/public`).
+   - **Restart Apache** in the XAMPP Control Panel after any Apache/PHP config changes.
 
 4. **Import the database schema and seed data:**
    ```powershell

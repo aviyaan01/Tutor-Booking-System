@@ -134,6 +134,8 @@ $router->group('/api', function (Router $router): void {
     $router->post('/admin/subjects/{id}/update', 'AdminController@apiUpdateSubject');
     $router->post('/admin/subjects/{id}/toggle', 'AdminController@apiToggleSubject');
     $router->post('/admin/subjects/{id}/delete', 'AdminController@apiDeleteSubject');
+    $router->post('/admin/subjects/{id}/approve', 'AdminController@apiApproveSubject');
+    $router->post('/admin/subjects/{id}/reject', 'AdminController@apiRejectSubject');
 
     $router->get('/admin/institutions', 'AdminDirectoryController@apiInstitutions');
     $router->post('/admin/institutions', 'AdminDirectoryController@apiCreateInstitution');

@@ -13,11 +13,19 @@
     const addBtn = document.getElementById('addSubjectBtn');
     const countBadge = document.getElementById('adminSubjectsCountBadge');
     const contentEl = document.getElementById('adminSubjectsContent');
+    const requestsContentEl = document.getElementById('adminSubjectRequestsContent');
+    const requestsTabBadge = document.getElementById('adminSubjectRequestsTabBadge');
+    const sidebarSubjectsBadge = document.getElementById('sidebarPendingSubjectsBadge');
 
     const renameModalEl = document.getElementById('renameSubjectModal');
     const renameInput = document.getElementById('renameSubjectInput');
     const renameErrorEl = document.getElementById('renameSubjectError');
     const confirmRenameBtn = document.getElementById('confirmRenameSubjectBtn');
+
+    const renameApproveModalEl = document.getElementById('renameApproveSubjectModal');
+    const renameApproveInput = document.getElementById('renameApproveInput');
+    const renameApproveErrorEl = document.getElementById('renameApproveError');
+    const confirmRenameApproveBtn = document.getElementById('confirmRenameApproveBtn');
 
     const deleteModalEl = document.getElementById('deleteSubjectModal');
     const deleteNameEl = document.getElementById('deleteSubjectName');
@@ -26,10 +34,13 @@
     if (!contentEl) return;
 
     let subjectsList = [];
+    let requestsList = [];
     let renameTargetId = null;
+    let renameApproveTargetId = null;
     let deleteTargetId = null;
     let isAdding = false;
     let isRenaming = false;
+    let isRenameApproving = false;
     let isDeleting = false;
 
     function getBaseUrl() {
@@ -281,6 +292,133 @@
         initTooltips(contentEl);
     }
 
+    function syncPendingBadges(count) {
+        const n = Math.max(0, Number(count || 0));
+        [requestsTabBadge, sidebarSubjectsBadge].forEach((badge) => {
+            if (!badge) return;
+            badge.textContent = String(n);
+            badge.classList.toggle('d-none', n === 0);
+        });
+    }
+
+    function formatShortDate(dateStr) {
+        if (!dateStr) return '—';
+        const d = new Date(String(dateStr).replace(' ', 'T') + 'Z');
+        if (Number.isNaN(d.getTime())) return String(dateStr);
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function buildRequestActions(req) {
+        const group = createEl('div', 'd-inline-flex flex-wrap align-items-center justify-content-end gap-1');
+
+        const approveBtn = createEl('button', 'btn btn-primary btn-sm js-approve-request-btn', 'Approve');
+        approveBtn.type = 'button';
+        approveBtn.setAttribute('data-subject-id', String(req.id));
+        approveBtn.setAttribute('data-subject-name', String(req.name));
+
+        const renameApproveBtn = createEl('button', 'btn btn-outline-primary btn-sm js-rename-approve-request-btn', 'Rename & approve');
+        renameApproveBtn.type = 'button';
+        renameApproveBtn.setAttribute('data-subject-id', String(req.id));
+        renameApproveBtn.setAttribute('data-subject-name', String(req.name));
+
+        const rejectBtn = createEl('button', 'btn btn-outline-secondary btn-sm tc-btn-danger-outline js-reject-request-btn', 'Reject');
+        rejectBtn.type = 'button';
+        rejectBtn.setAttribute('data-subject-id', String(req.id));
+        rejectBtn.setAttribute('data-subject-name', String(req.name));
+
+        group.appendChild(approveBtn);
+        group.appendChild(renameApproveBtn);
+        group.appendChild(rejectBtn);
+        return group;
+    }
+
+    function renderRequests() {
+        syncPendingBadges(requestsList.length);
+        if (!requestsContentEl) return;
+
+        if (requestsList.length === 0) {
+            const box = createEl('div', 'tc-review-empty text-center py-5 px-3');
+            const iconWrap = createEl('div', 'tc-state-icon mx-auto mb-3');
+            const icon = createEl('i', 'bi bi-check2-circle');
+            icon.setAttribute('aria-hidden', 'true');
+            iconWrap.appendChild(icon);
+            box.appendChild(iconWrap);
+            box.appendChild(createEl('h3', 'tc-state-title h5 mb-1', 'No pending subject requests'));
+            box.appendChild(createEl('p', 'small text-muted mb-0', 'When tutors request custom subjects via "+ Other", they will appear here for review.'));
+            requestsContentEl.replaceChildren(box);
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+
+        // Desktop table
+        const desktopWrap = createEl('div', 'd-none d-md-block table-responsive tc-admin-table-wrap');
+        const table = createEl('table', 'table table-hover align-middle mb-0 tc-admin-table');
+        const thead = createEl('thead');
+        const headRow = createEl('tr');
+        ['Requested subject', 'Requested by', 'Requested on', 'Actions'].forEach((label, idx) => {
+            headRow.appendChild(createEl('th', idx === 3 ? 'text-end' : '', label));
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = createEl('tbody');
+        requestsList.forEach((req) => {
+            const tr = createEl('tr');
+            tr.setAttribute('data-request-id', String(req.id));
+
+            const nameTd = createEl('td');
+            nameTd.appendChild(createEl('div', 'fw-semibold', req.name));
+            const tutorCount = Number(req.tutor_count || 0);
+            if (tutorCount > 1) {
+                nameTd.appendChild(createEl('div', 'small text-muted', `${tutorCount} tutors linked`));
+            }
+            tr.appendChild(nameTd);
+
+            const reqTd = createEl('td');
+            reqTd.appendChild(createEl('div', 'fw-medium', req.requester_name || 'Tutor'));
+            if (req.requester_email) {
+                reqTd.appendChild(createEl('div', 'small text-muted', req.requester_email));
+            }
+            tr.appendChild(reqTd);
+
+            tr.appendChild(createEl('td', 'small text-muted', formatShortDate(req.created_at)));
+
+            const actTd = createEl('td', 'text-end');
+            actTd.appendChild(buildRequestActions(req));
+            tr.appendChild(actTd);
+
+            tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        desktopWrap.appendChild(table);
+        frag.appendChild(desktopWrap);
+
+        // Mobile stacked cards
+        const mobileWrap = createEl('div', 'd-md-none vstack gap-3');
+        requestsList.forEach((req) => {
+            const card = createEl('article', 'tc-admin-mobile-card');
+            card.setAttribute('data-request-id', String(req.id));
+
+            const top = createEl('div', 'd-flex align-items-start justify-content-between gap-2 mb-2');
+            const titleCol = createEl('div', 'min-w-0');
+            titleCol.appendChild(createEl('div', 'fw-bold text-truncate', req.name));
+            titleCol.appendChild(createEl('div', 'small text-muted', `By ${req.requester_name || 'Tutor'} · ${formatShortDate(req.created_at)}`));
+            top.appendChild(titleCol);
+            top.appendChild(createEl('span', 'badge tc-badge-pending flex-shrink-0', 'Pending'));
+            card.appendChild(top);
+
+            const bottom = createEl('div', 'pt-2 border-top');
+            bottom.appendChild(buildRequestActions(req));
+            card.appendChild(bottom);
+
+            mobileWrap.appendChild(card);
+        });
+        frag.appendChild(mobileWrap);
+
+        requestsContentEl.replaceChildren(frag);
+    }
+
     async function loadSubjects() {
         renderLoading();
 
@@ -299,7 +437,9 @@
             }
 
             subjectsList = Array.isArray(payload.data.items) ? payload.data.items : [];
+            requestsList = Array.isArray(payload.data.requests) ? payload.data.requests : [];
             renderSubjects();
+            renderRequests();
         } catch (err) {
             renderErrorState(err?.message || 'Unable to load subjects.');
         }
@@ -484,6 +624,121 @@
             } finally {
                 setBtnLoading(confirmDeleteBtn, false, 'Deleting...', 'Delete subject');
                 isDeleting = false;
+            }
+        });
+    }
+
+    if (requestsContentEl) {
+        requestsContentEl.addEventListener('click', async (e) => {
+            const approveBtn = e.target.closest('.js-approve-request-btn');
+            if (approveBtn) {
+                const subjectId = Number(approveBtn.getAttribute('data-subject-id'));
+                setBtnLoading(approveBtn, true, 'Approving...', 'Approve');
+                try {
+                    const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(String(subjectId))}/approve`, {
+                        method: 'POST',
+                        body: JSON.stringify({}),
+                        suppressErrorToast: true,
+                    });
+                    const approved = res?.data?.subject;
+                    requestsList = requestsList.filter((item) => Number(item.id) !== subjectId);
+                    if (approved) {
+                        subjectsList.unshift(approved);
+                    }
+                    renderSubjects();
+                    renderRequests();
+                    notify(res?.message || 'Subject approved.', 'success');
+                } catch (err) {
+                    setBtnLoading(approveBtn, false, 'Approving...', 'Approve');
+                    notify(err?.message || 'Unable to approve subject.', 'danger');
+                }
+                return;
+            }
+
+            const renameApproveBtn = e.target.closest('.js-rename-approve-request-btn');
+            if (renameApproveBtn) {
+                renameApproveTargetId = Number(renameApproveBtn.getAttribute('data-subject-id'));
+                if (renameApproveInput) {
+                    renameApproveInput.value = renameApproveBtn.getAttribute('data-subject-name') || '';
+                }
+                if (renameApproveErrorEl) {
+                    renameApproveErrorEl.textContent = '';
+                    renameApproveErrorEl.classList.add('d-none');
+                }
+                getModal(renameApproveModalEl)?.show();
+                return;
+            }
+
+            const rejectBtn = e.target.closest('.js-reject-request-btn');
+            if (rejectBtn) {
+                const subjectId = Number(rejectBtn.getAttribute('data-subject-id'));
+                setBtnLoading(rejectBtn, true, 'Rejecting...', 'Reject');
+                try {
+                    const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(String(subjectId))}/reject`, {
+                        method: 'POST',
+                        body: JSON.stringify({}),
+                        suppressErrorToast: true,
+                    });
+                    requestsList = requestsList.filter((item) => Number(item.id) !== subjectId);
+                    renderRequests();
+                    notify(res?.message || 'Subject request rejected.', 'success');
+                } catch (err) {
+                    setBtnLoading(rejectBtn, false, 'Rejecting...', 'Reject');
+                    notify(err?.message || 'Unable to reject subject request.', 'danger');
+                }
+            }
+        });
+    }
+
+    if (confirmRenameApproveBtn) {
+        confirmRenameApproveBtn.addEventListener('click', async () => {
+            if (isRenameApproving || !renameApproveTargetId) return;
+
+            const newName = renameApproveInput ? renameApproveInput.value.trim() : '';
+            if (newName.length < 2 || newName.length > 100) {
+                if (renameApproveErrorEl) {
+                    renameApproveErrorEl.textContent = 'Subject name must be between 2 and 100 characters.';
+                    renameApproveErrorEl.classList.remove('d-none');
+                }
+                return;
+            }
+
+            if (renameApproveErrorEl) {
+                renameApproveErrorEl.textContent = '';
+                renameApproveErrorEl.classList.add('d-none');
+            }
+
+            isRenameApproving = true;
+            setBtnLoading(confirmRenameApproveBtn, true, 'Approving...', 'Approve subject');
+            const subjectId = renameApproveTargetId;
+
+            try {
+                const res = await window.apiFetch(`api/admin/subjects/${encodeURIComponent(String(subjectId))}/approve`, {
+                    method: 'POST',
+                    body: JSON.stringify({ name: newName }),
+                    suppressErrorToast: true,
+                });
+
+                getModal(renameApproveModalEl)?.hide();
+                const approved = res?.data?.subject;
+                requestsList = requestsList.filter((item) => Number(item.id) !== subjectId);
+                if (approved) {
+                    subjectsList.unshift(approved);
+                }
+                renderSubjects();
+                renderRequests();
+                notify(res?.message || 'Subject renamed and approved.', 'success');
+                renameApproveTargetId = null;
+            } catch (err) {
+                const msg = err?.message || 'Unable to approve subject.';
+                if (renameApproveErrorEl) {
+                    renameApproveErrorEl.textContent = msg;
+                    renameApproveErrorEl.classList.remove('d-none');
+                }
+                notify(msg, 'danger');
+            } finally {
+                setBtnLoading(confirmRenameApproveBtn, false, 'Approving...', 'Approve subject');
+                isRenameApproving = false;
             }
         });
     }

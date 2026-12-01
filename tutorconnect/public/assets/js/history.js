@@ -41,9 +41,10 @@
     }
 
     function formatMoney(price) {
+        if (window.formatMoney) return window.formatMoney(price);
         const num = Number(price || 0);
         const rounded = Math.round(num * 100) / 100;
-        return `$${Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2)}`;
+        return `৳${Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2)}`;
     }
 
     function parseUtcDateParts(startStr, endStr) {

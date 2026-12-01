@@ -39,9 +39,10 @@
     }
 
     function formatCurrency(val) {
+        if (window.formatMoney) return window.formatMoney(val);
         const num = Number(val || 0);
-        if (!Number.isFinite(num)) return '$0.00';
-        return `$${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (!Number.isFinite(num)) return '৳0';
+        return `৳${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
 
     function formatShortDate(isoDate) {
@@ -94,7 +95,7 @@
                 labels,
                 datasets: [
                     {
-                        label: 'Gross revenue ($)',
+                        label: `Gross revenue (${window.CURRENCY_SYMBOL || '৳'})`,
                         data: values,
                         backgroundColor: palette.teal,
                         hoverBackgroundColor: palette.coral,
@@ -134,7 +135,7 @@
                         ticks: {
                             color: palette.mutedColor,
                             font: { size: 11 },
-                            callback: (v) => `$${v}`,
+                            callback: (v) => formatCurrency(v),
                         },
                         border: { display: false },
                     },

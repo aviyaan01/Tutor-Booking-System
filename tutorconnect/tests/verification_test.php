@@ -90,19 +90,9 @@ function loginAs(string $baseUrl, string $email, string $password, string $cooki
     return $m2[1];
 }
 
-// Connect to DB for controlled test fixtures and cleanup
-$dbConfig = require $rootDir . '/config/database.php';
-$dsn = sprintf(
-    'mysql:host=%s;port=%d;dbname=%s;charset=%s',
-    $dbConfig['host'] ?? '127.0.0.1',
-    (int) ($dbConfig['port'] ?? 3306),
-    $dbConfig['dbname'] ?? 'tutorconnect',
-    $dbConfig['charset'] ?? 'utf8mb4'
-);
-$pdo = new PDO($dsn, (string) ($dbConfig['user'] ?? 'root'), (string) ($dbConfig['pass'] ?? ''), [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-]);
+// Connect to DB via App\Core\Database (reads DB_* from .env)
+require_once $rootDir . '/app/Core/Database.php';
+$pdo = \App\Core\Database::getConnection();
 
 $tmpDir = sys_get_temp_dir() . '/tc_verif_suite_' . bin2hex(random_bytes(4));
 mkdir($tmpDir, 0755, true);

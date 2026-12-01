@@ -46,23 +46,40 @@ class TutorProfile extends Model
 
     public function getSubjects(int $tutorId): array
     {
+        $hasStatus = $this->hasSubjectStatusSchema();
+        $where = $hasStatus
+            ? "WHERE ts.tutor_id = ? AND s.is_active = 1 AND s.status = 'active'"
+            : 'WHERE ts.tutor_id = ? AND s.is_active = 1';
+
         $stmt = $this->db()->prepare(
-            'SELECT s.id, s.name
+            "SELECT s.id, s.name
              FROM subjects s
              INNER JOIN tutor_subjects ts ON ts.subject_id = s.id
-             WHERE ts.tutor_id = ? AND s.is_active = 1
-             ORDER BY s.name ASC'
+             {$where}
+             ORDER BY s.name ASC"
         );
         $stmt->execute([$tutorId]);
         return $stmt->fetchAll();
     }
 
     /**
-     * Save tutor profile fields and replace the tutor's subject set atomically in a transaction.
+     * Save tutor profile fields, resolve/create custom subjects, and replace tutor_subjects atomically.
+     *
+     * @param int[]    $activeSubjectIds   Valid active subject IDs
+     * @param string[] $customSubjectNames Normalized custom subject names (2-40 chars, max 3)
+     * @param int[]    $keepPendingIds     Existing pending subject IDs kept by this tutor
+     * @return array{subject_ids: int[], created_pending: string[], linked_existing: string[]}
+     * @throws \InvalidArgumentException   When custom subject limit (max 3 pending per tutor) is exceeded
      */
-    public function saveTutorProfile(int $userId, array $data, array $subjectIds): void
-    {
+    public function saveTutorProfile(
+        int $userId,
+        array $data,
+        array $activeSubjectIds,
+        array $customSubjectNames = [],
+        array $keepPendingIds = []
+    ): array {
         $pdo = $this->db();
+        $hasSubjectStatus = $this->hasSubjectStatusSchema();
         $pdo->beginTransaction();
 
         try {
@@ -98,16 +115,109 @@ class TutorProfile extends Model
                 ]);
             }
 
+            $finalActiveIds = array_values(array_unique(array_filter(
+                array_map('intval', $activeSubjectIds),
+                static fn(int $id): bool => $id > 0
+            )));
+            $finalPendingIds = array_values(array_unique(array_filter(
+                array_map('intval', $keepPendingIds),
+                static fn(int $id): bool => $id > 0
+            )));
+            $createdPending = [];
+            $linkedExisting = [];
+
+            if ($hasSubjectStatus && !empty($customSubjectNames)) {
+                $findStmt = $pdo->prepare(
+                    'SELECT id, name, is_active, status
+                     FROM subjects
+                     WHERE LOWER(name) = LOWER(?)
+                     LIMIT 1'
+                );
+                $insSubStmt = $pdo->prepare(
+                    'INSERT INTO subjects (name, is_active, status, requested_by)
+                     VALUES (?, 0, ?, ?)'
+                );
+                $reopenStmt = $pdo->prepare(
+                    'UPDATE subjects SET status = ?, is_active = 0, requested_by = ? WHERE id = ?'
+                );
+
+                foreach ($customSubjectNames as $customName) {
+                    $findStmt->execute([$customName]);
+                    $existing = $findStmt->fetch();
+
+                    if ($existing) {
+                        $exId = (int) $existing['id'];
+                        $exStatus = (string) ($existing['status'] ?? 'active');
+                        $exActive = (int) ($existing['is_active'] ?? 0) === 1;
+
+                        if ($exStatus === 'active' && $exActive) {
+                            if (!in_array($exId, $finalActiveIds, true)) {
+                                $finalActiveIds[] = $exId;
+                                $linkedExisting[] = (string) $existing['name'];
+                            }
+                        } elseif ($exStatus === 'pending') {
+                            if (!in_array($exId, $finalPendingIds, true)) {
+                                if (count($finalPendingIds) >= Subject::MAX_PENDING_PER_TUTOR) {
+                                    throw new InvalidArgumentException(
+                                        'You can have at most ' . Subject::MAX_PENDING_PER_TUTOR . ' pending custom subjects at a time.'
+                                    );
+                                }
+                                $finalPendingIds[] = $exId;
+                                $linkedExisting[] = (string) $existing['name'];
+                            }
+                        } else {
+                            // Previously rejected or disabled: re-queue as pending for admin review
+                            if (!in_array($exId, $finalPendingIds, true)) {
+                                if (count($finalPendingIds) >= Subject::MAX_PENDING_PER_TUTOR) {
+                                    throw new InvalidArgumentException(
+                                        'You can have at most ' . Subject::MAX_PENDING_PER_TUTOR . ' pending custom subjects at a time.'
+                                    );
+                                }
+                                $reopenStmt->execute(['pending', $userId, $exId]);
+                                $finalPendingIds[] = $exId;
+                                $createdPending[] = (string) $existing['name'];
+                            }
+                        }
+                    } else {
+                        if (count($finalPendingIds) >= Subject::MAX_PENDING_PER_TUTOR) {
+                            throw new InvalidArgumentException(
+                                'You can have at most ' . Subject::MAX_PENDING_PER_TUTOR . ' pending custom subjects at a time.'
+                            );
+                        }
+                        $insSubStmt->execute([$customName, 'pending', $userId]);
+                        $newSubId = (int) $pdo->lastInsertId();
+                        $finalPendingIds[] = $newSubId;
+                        $createdPending[] = $customName;
+                    }
+                }
+            }
+
+            if (count($finalPendingIds) > Subject::MAX_PENDING_PER_TUTOR) {
+                throw new InvalidArgumentException(
+                    'You can have at most ' . Subject::MAX_PENDING_PER_TUTOR . ' pending custom subjects at a time.'
+                );
+            }
+
+            $allSubjectIds = array_values(array_unique(array_merge($finalActiveIds, $finalPendingIds)));
+            if (empty($allSubjectIds)) {
+                throw new InvalidArgumentException('Please select at least one subject or add a custom subject.');
+            }
+
             // Replace tutor_subjects set inside the same transaction.
             $delStmt = $pdo->prepare('DELETE FROM tutor_subjects WHERE tutor_id = ?');
             $delStmt->execute([$userId]);
 
             $insStmt = $pdo->prepare('INSERT INTO tutor_subjects (tutor_id, subject_id) VALUES (?, ?)');
-            foreach ($subjectIds as $subjectId) {
+            foreach ($allSubjectIds as $subjectId) {
                 $insStmt->execute([$userId, (int) $subjectId]);
             }
 
             $pdo->commit();
+            return [
+                'subject_ids' => $allSubjectIds,
+                'created_pending' => $createdPending,
+                'linked_existing' => $linkedExisting,
+            ];
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -121,15 +231,19 @@ class TutorProfile extends Model
      */
     public function search(array $filters): array
     {
+        $hasSubStatus = $this->hasSubjectStatusSchema();
+        $subActiveCond = $hasSubStatus ? "s_f.is_active = 1 AND s_f.status = 'active'" : 's_f.is_active = 1';
+        $subJoinCond = $hasSubStatus ? "s.is_active = 1 AND s.status = 'active'" : 's.is_active = 1';
+
         $where = ['u.role = ?', 'u.status = ?', 'tp.verified = ?'];
         $params = ['tutor', 'active', 1];
 
         if (!empty($filters['subject_id'])) {
-            $where[] = 'EXISTS (
+            $where[] = "EXISTS (
                 SELECT 1 FROM tutor_subjects ts_f
-                INNER JOIN subjects s_f ON s_f.id = ts_f.subject_id AND s_f.is_active = 1
+                INNER JOIN subjects s_f ON s_f.id = ts_f.subject_id AND {$subActiveCond}
                 WHERE ts_f.tutor_id = u.id AND ts_f.subject_id = ?
-            )';
+            )";
             $params[] = (int) $filters['subject_id'];
         }
 
@@ -175,7 +289,7 @@ class TutorProfile extends Model
                 FROM users u
                 INNER JOIN tutor_profiles tp ON tp.user_id = u.id
                 LEFT JOIN tutor_subjects ts ON ts.tutor_id = u.id
-                LEFT JOIN subjects s ON s.id = ts.subject_id AND s.is_active = 1
+                LEFT JOIN subjects s ON s.id = ts.subject_id AND ' . $subJoinCond . '
                 WHERE ' . implode(' AND ', $where) . '
                 GROUP BY u.id, u.name, u.avatar, tp.bio, tp.hourly_rate, tp.mode,
                          tp.education, tp.experience_years, tp.verified, tp.avg_rating, tp.review_count
@@ -216,11 +330,13 @@ class TutorProfile extends Model
         }
 
         if (!empty($filters['subject']) && (int) $filters['subject'] > 0) {
-            $where[] = 'EXISTS (
+            $hasSubStatus = $this->hasSubjectStatusSchema();
+            $subStatusCond = $hasSubStatus ? " AND s_f.status = 'active'" : '';
+            $where[] = "EXISTS (
                 SELECT 1 FROM tutor_subjects ts_f
-                INNER JOIN subjects s_f ON s_f.id = ts_f.subject_id AND s_f.is_active = ?
+                INNER JOIN subjects s_f ON s_f.id = ts_f.subject_id AND s_f.is_active = ?{$subStatusCond}
                 WHERE ts_f.tutor_id = u.id AND ts_f.subject_id = ?
-            )';
+            )";
             $params[] = 1;
             $params[] = (int) $filters['subject'];
         }
@@ -345,10 +461,12 @@ class TutorProfile extends Model
         if (!empty($rows)) {
             $tutorIds = array_map(static fn(array $r): int => (int) $r['user_id'], $rows);
             $placeholders = implode(', ', array_fill(0, count($tutorIds), '?'));
+            $hasSubStatus = $this->hasSubjectStatusSchema();
+            $subStatusCond = $hasSubStatus ? " AND s.status = 'active'" : '';
             $subSql = "SELECT ts.tutor_id, s.id, s.name
                        FROM tutor_subjects ts
                        INNER JOIN subjects s ON s.id = ts.subject_id
-                       WHERE s.is_active = ? AND ts.tutor_id IN ({$placeholders})
+                       WHERE s.is_active = ?{$subStatusCond} AND ts.tutor_id IN ({$placeholders})
                        ORDER BY s.name ASC";
             $subStmt = $this->db()->prepare($subSql);
             $subStmt->bindValue(1, 1, \PDO::PARAM_INT);
@@ -442,6 +560,17 @@ class TutorProfile extends Model
     {
         try {
             $stmt = $this->db()->prepare('SELECT verification_status FROM tutor_profiles LIMIT 1');
+            $stmt->execute();
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function hasSubjectStatusSchema(): bool
+    {
+        try {
+            $stmt = $this->db()->prepare('SELECT status FROM subjects LIMIT 1');
             $stmt->execute();
             return true;
         } catch (\Throwable $e) {

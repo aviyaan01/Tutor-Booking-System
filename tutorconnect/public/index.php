@@ -50,11 +50,53 @@ if (!headers_sent()) {
     );
 }
 
+use App\Core\Env;
 use App\Core\Router;
 use App\Core\Session;
 
-require_once dirname(__DIR__) . '/config/config.php';
+require_once dirname(__DIR__) . '/app/Core/Env.php';
 require_once dirname(__DIR__) . '/app/Core/helpers.php';
+
+// Load .env before config.php; if missing, render a clear friendly setup page instead of a fatal error.
+$envPath = dirname(__DIR__) . '/.env';
+if (!Env::load($envPath)) {
+    http_response_code(503);
+    $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
+    $reqPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    if (str_contains($accept, 'application/json') || str_contains($reqPath, '/api/')) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => false,
+            'message' => 'Application not configured. Copy .env.example to .env and fill in your database settings.',
+            'data' => null,
+        ]);
+        exit;
+    }
+
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<title>TutorConnect — Setup Required</title>'
+        . '<style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8f9fa;color:#1f2937;margin:0;padding:2rem;display:flex;align-items:center;justify-content:center;min-height:100vh}'
+        . '.card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;max-width:560px;width:100%;padding:2rem;box-shadow:0 10px 25px rgba(0,0,0,.05)}'
+        . 'h1{margin:0 0 .75rem;font-size:1.45rem;color:#0f766e}p{line-height:1.6;margin:.5rem 0}code{background:#f1f5f9;padding:.15rem .4rem;border-radius:6px;font-size:.92em}'
+        . 'ol{padding-left:1.25rem;line-height:1.7}</style></head><body><main class="card">'
+        . '<h1>TutorConnect Setup Required</h1>'
+        . '<p>The environment configuration file (<code>.env</code>) was not found.</p>'
+        . '<p><strong>Copy <code>.env.example</code> to <code>.env</code> and fill in your database settings</strong>, then reload this page:</p>'
+        . '<ol><li>Copy <code>tutorconnect/.env.example</code> to <code>tutorconnect/.env</code>.</li>'
+        . '<li>Set <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_NAME</code>, <code>DB_USER</code>, and <code>DB_PASS</code>.</li>'
+        . '<li>Run <code>php tutorconnect/cli/generate_salt.php</code> and paste the value into <code>ID_HASH_SALT</code>.</li>'
+        . '<li>Set <code>BASE_URL</code> for your server and restart Apache if needed.</li></ol>'
+        . '</main></body></html>';
+    exit;
+}
+
+require_once dirname(__DIR__) . '/config/config.php';
+
+// Enforce strict production / non-debug error hiding (never display stack traces)
+if (!isDev() || !APP_DEBUG) {
+    ini_set('display_errors', '0');
+}
 
 // Simple PSR-4-style autoloader for App\* classes.
 spl_autoload_register(static function (string $class): void {

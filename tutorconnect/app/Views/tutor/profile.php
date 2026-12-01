@@ -4,11 +4,13 @@ $typeErrors = $typeErrors ?? [];
 $institutions = $institutions ?? [];
 $badges = $badges ?? [];
 $oldBio = old('bio', (string) ($profile['bio'] ?? ''));
-$oldRate = old('hourly_rate', (string) ($profile['hourly_rate'] ?? '25.00'));
+$oldRate = old('hourly_rate', (string) ($profile['hourly_rate'] ?? '500'));
 $oldMode = old('mode', (string) ($profile['mode'] ?? 'online'));
 $oldEducation = old('education', (string) ($profile['education'] ?? ''));
 $oldExperience = old('experience_years', (string) ($profile['experience_years'] ?? '0'));
+$oldCustomSubjects = old('custom_subjects', '');
 $selectedSubjectIds = $selectedSubjectIds ?? [];
+$pendingSubjects = $pendingSubjects ?? [];
 $isVerified = (int) ($profile['verified'] ?? 0) === 1;
 $verificationStatus = (string) ($profile['verification_status'] ?? ($isVerified ? 'verified' : 'unverified'));
 
@@ -300,37 +302,100 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     <div class="card-body p-4">
                         <span class="tc-eyebrow mb-1">Step 3</span>
                         <h2 id="tpSubjectsHeading" class="tc-section-serif h4 mb-1">Subjects</h2>
-                        <p class="small text-muted mb-3">Select one or more subjects you teach.</p>
+                        <p class="small text-muted mb-3">Select one or more subjects you teach, or click <strong>+ Other</strong> to request a custom subject.</p>
 
-                        <?php if (empty($subjects)): ?>
-                            <p class="small text-muted mb-0">No active subjects found.</p>
-                        <?php else: ?>
-                            <div
-                                class="tc-subject-chips-wrap<?= isset($errors['subject_ids']) ? ' border-danger' : '' ?>"
-                                id="tutorSubjectsGroup"
-                            >
-                                <?php foreach ($subjects as $subject): ?>
-                                    <?php
-                                    $subId = (int) $subject['id'];
-                                    $isChecked = in_array($subId, $selectedSubjectIds, true);
-                                    ?>
-                                    <div class="tc-subject-chip-item">
-                                        <input
-                                            class="visually-hidden tc-subject-chip-input js-tutor-subject-cb"
-                                            type="checkbox"
-                                            name="subject_ids[]"
-                                            value="<?= $subId ?>"
-                                            id="tutorSubj_<?= $subId ?>"
-                                            <?= $isChecked ? 'checked' : '' ?>
-                                        >
-                                        <label class="tc-subject-chip" for="tutorSubj_<?= $subId ?>">
-                                            <i class="bi bi-check-lg tc-subject-chip-check" aria-hidden="true"></i>
-                                            <span><?= e((string) $subject['name']) ?></span>
-                                        </label>
-                                    </div>
-                                <?php endforeach; ?>
+                        <?php
+                        $hasCustomOpen = $oldCustomSubjects !== '' || isset($errors['custom_subjects']);
+                        ?>
+                        <div
+                            class="tc-subject-chips-wrap<?= (isset($errors['subject_ids']) || isset($errors['custom_subjects'])) ? ' border-danger' : '' ?>"
+                            id="tutorSubjectsGroup"
+                        >
+                            <?php foreach ($subjects as $subject): ?>
+                                <?php
+                                $subId = (int) $subject['id'];
+                                $isChecked = in_array($subId, $selectedSubjectIds, true);
+                                ?>
+                                <div class="tc-subject-chip-item">
+                                    <input
+                                        class="visually-hidden tc-subject-chip-input js-tutor-subject-cb"
+                                        type="checkbox"
+                                        name="subject_ids[]"
+                                        value="<?= $subId ?>"
+                                        id="tutorSubj_<?= $subId ?>"
+                                        <?= $isChecked ? 'checked' : '' ?>
+                                    >
+                                    <label class="tc-subject-chip" for="tutorSubj_<?= $subId ?>">
+                                        <i class="bi bi-check-lg tc-subject-chip-check" aria-hidden="true"></i>
+                                        <span><?= e((string) $subject['name']) ?></span>
+                                    </label>
+                                </div>
+                            <?php endforeach; ?>
+
+                            <!-- "+ Other" toggle chip -->
+                            <div class="tc-subject-chip-item">
+                                <button
+                                    type="button"
+                                    id="toggleOtherSubjectsBtn"
+                                    class="tc-subject-chip tc-subject-chip-other<?= $hasCustomOpen ? ' is-open' : '' ?>"
+                                    aria-expanded="<?= $hasCustomOpen ? 'true' : 'false' ?>"
+                                    aria-controls="customSubjectsWrap"
+                                >
+                                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                    <span>Other</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <?php if (!empty($pendingSubjects)): ?>
+                            <div class="mt-3" id="pendingCustomSubjectsSection">
+                                <div class="small fw-semibold text-muted mb-2">Your custom subjects awaiting review</div>
+                                <div class="d-flex flex-wrap gap-2" id="pendingCustomSubjectsList">
+                                    <?php foreach ($pendingSubjects as $pSub): ?>
+                                        <?php $pId = (int) $pSub['id']; ?>
+                                        <span class="tc-subject-chip tc-subject-chip-pending js-pending-subject-chip" data-pending-subject-id="<?= $pId ?>">
+                                            <input type="hidden" name="keep_pending_subject_ids[]" value="<?= $pId ?>">
+                                            <span><?= e((string) $pSub['name']) ?></span>
+                                            <span class="tc-pending-chip-badge">Pending review</span>
+                                            <button
+                                                type="button"
+                                                class="tc-chip-remove-btn js-remove-pending-subject"
+                                                aria-label="Remove <?= e((string) $pSub['name']) ?>"
+                                                title="Remove custom subject"
+                                            >
+                                                <i class="bi bi-x" aria-hidden="true"></i>
+                                            </button>
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
                             </div>
                         <?php endif; ?>
+
+                        <!-- Custom ("Other") Subjects Drawer -->
+                        <div class="tc-custom-subjects-box mt-3<?= $hasCustomOpen ? '' : ' d-none' ?>" id="customSubjectsWrap">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <label for="customSubjectsInput" class="form-label small fw-semibold mb-0">
+                                    Custom subjects (comma separated)
+                                </label>
+                                <span class="small text-muted" id="customSubjectsCounter">0 of 3</span>
+                            </div>
+                            <input
+                                type="text"
+                                class="form-control<?= isset($errors['custom_subjects']) ? ' is-invalid' : '' ?>"
+                                id="customSubjectsInput"
+                                name="custom_subjects"
+                                value="<?= e($oldCustomSubjects) ?>"
+                                maxlength="150"
+                                placeholder="e.g. Robotics, IELTS Speaking, Linear Algebra"
+                                aria-describedby="customSubjectsHelp customSubjectsError"
+                            >
+                            <div class="invalid-feedback" id="customSubjectsError"><?= e($errors['custom_subjects'] ?? '') ?></div>
+                            <div class="d-flex flex-wrap gap-2 mt-2 d-none" id="customSubjectsPreview" aria-live="polite"></div>
+                            <div class="form-text mt-2" id="customSubjectsHelp">
+                                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                                These will be reviewed by an admin before they appear publicly. Up to 3 custom subjects (2–40 characters each; letters, numbers, spaces, &amp;, -, and parentheses).
+                            </div>
+                        </div>
 
                         <div
                             class="invalid-feedback d-block mt-2 <?= isset($errors['subject_ids']) ? '' : 'd-none' ?>"
@@ -347,23 +412,29 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
                         <div class="row g-3 align-items-end">
                             <div class="col-12 col-sm-6">
-                                <label for="tutorRate" class="form-label small fw-semibold">Hourly rate ($/hr)</label>
+                                <?php
+                                $currSym = defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳';
+                                $minRate = defined('MIN_HOURLY_RATE') ? (int) MIN_HOURLY_RATE : 100;
+                                $maxRate = defined('MAX_HOURLY_RATE') ? (int) MAX_HOURLY_RATE : 20000;
+                                ?>
+                                <label for="tutorRate" class="form-label small fw-semibold">Hourly rate (<?= e($currSym) ?>/hr)</label>
                                 <div class="input-group tc-input-group">
-                                    <span class="input-group-text tc-input-icon" aria-hidden="true">$</span>
+                                    <span class="input-group-text tc-input-icon tc-currency" aria-hidden="true"><?= e($currSym) ?></span>
                                     <input
                                         type="number"
                                         class="form-control<?= isset($errors['hourly_rate']) ? ' is-invalid' : '' ?>"
                                         id="tutorRate"
                                         name="hourly_rate"
                                         value="<?= e($oldRate) ?>"
-                                        min="0.01"
-                                        max="1000"
-                                        step="0.01"
+                                        min="<?= $minRate ?>"
+                                        max="<?= $maxRate ?>"
+                                        step="50"
+                                        placeholder="e.g. 500"
                                         required
                                     >
                                 </div>
                                 <div class="invalid-feedback tc-field-error" id="tutorRateError"><?= e($errors['hourly_rate'] ?? '') ?></div>
-                                <div class="form-text">Used to calculate session totals based on slot duration.</div>
+                                <div class="form-text">Between <?= e(money($minRate)) ?> and <?= e(money($maxRate)) ?>/hr. Used to calculate session totals based on slot duration.</div>
                             </div>
                         </div>
                     </div>

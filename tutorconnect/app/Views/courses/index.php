@@ -131,17 +131,17 @@ require dirname(__DIR__) . '/partials/page-header.php';
                         </div>
 
                         <div class="mb-3">
-                            <label for="courseFilterMaxPrice" class="form-label small fw-semibold">Max price ($)</label>
+                            <label for="courseFilterMaxPrice" class="form-label small fw-semibold">Max price (<?= e(defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳') ?>)</label>
                             <input
                                 type="number"
                                 class="form-control"
                                 id="courseFilterMaxPrice"
                                 name="max_price"
                                 min="0"
-                                max="500"
-                                step="1"
+                                max="<?= (int) (defined('MAX_COURSE_PRICE') ? MAX_COURSE_PRICE : 5000) ?>"
+                                step="50"
                                 value="<?= e($selectedMaxPrice) ?>"
-                                placeholder="e.g. 50"
+                                placeholder="e.g. 1500"
                                 <?= $selectedPriceType === 'free' ? 'disabled' : '' ?>
                             >
                         </div>

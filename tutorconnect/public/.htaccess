@@ -1,7 +1,22 @@
 Options -Indexes
 
+# Deny web access to environment, log, and SQL files
+<FilesMatch "(^\.env(\..*)?|\.log|\.sql)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Block direct requests to .env, *.log, and *.sql
+    RewriteRule (^|/)\.env(\.|$) - [F,L]
+    RewriteRule \.(log|sql)$ - [F,L,NC]
 
     # Route all non-file and non-directory requests through index.php
     RewriteCond %{REQUEST_FILENAME} !-f
