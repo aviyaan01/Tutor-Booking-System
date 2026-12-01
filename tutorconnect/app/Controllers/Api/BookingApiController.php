@@ -6,10 +6,12 @@
 namespace App\Controllers\Api;
 
 use App\Core\Controller;
+use App\Core\Database;
 use App\Exceptions\InvalidTransitionException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Booking;
 use App\Services\BookingService;
+use App\Services\Notifier;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -58,7 +60,8 @@ class BookingApiController extends Controller
 
     public function create(): void
     {
-        $this->requireCsrf(true, $this->jsonBody());
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
         $student = $this->requireRole(['student'], true);
 
         $rawSlotId = $this->input('slot_id');
@@ -67,8 +70,26 @@ class BookingApiController extends Controller
             $this->json(false, 'Please provide a valid slot_id.', null, 422);
         }
 
-        $this->executeAction(function () use ($student, $slotId): void {
-            $booking = (new BookingService())->book((int) $student['id'], $slotId);
+        $sessionMode = strtolower(trim((string) ($this->input('session_mode') ?? '')));
+        $venueType = null;
+        $locationId = null;
+
+        if ($sessionMode !== 'online') {
+            $rawVenue = trim((string) ($this->input('venue_type') ?? ''));
+            $rawLoc = $this->input('location_id');
+            if ($rawVenue !== '') {
+                $venueType = $rawVenue;
+            }
+            if ($rawLoc !== null && $rawLoc !== '') {
+                $locationId = $this->parsePositiveInt($rawLoc);
+                if ($locationId === null) {
+                    $this->json(false, 'Please select a valid teaching area.', null, 422);
+                }
+            }
+        }
+
+        $this->executeAction(function () use ($student, $slotId, $venueType, $locationId): void {
+            $booking = (new BookingService())->book((int) $student['id'], $slotId, null, $venueType, $locationId);
             $this->json(true, 'Booking request sent successfully.', ['booking' => $booking], 201);
         }, 'BookingApiController::create');
     }
@@ -76,6 +97,74 @@ class BookingApiController extends Controller
     public function confirm(string $id): void
     {
         $this->handleTutorTransition($id, 'confirm', 'Booking confirmed.');
+    }
+
+    /**
+     * POST /api/bookings/{id}/report — report an issue/safety concern on a booking (student or tutor of that booking).
+     */
+    public function report(string $id): void
+    {
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+        $user = $this->requireRole(['student', 'tutor'], true);
+
+        $bookingId = $this->parsePositiveInt($id);
+        if ($bookingId === null) {
+            $this->json(false, 'Invalid booking ID.', null, 422);
+        }
+
+        $reason = trim((string) ($body['reason'] ?? ($_POST['reason'] ?? '')));
+        $details = trim((string) ($body['details'] ?? ($_POST['details'] ?? '')));
+
+        if (mb_strlen($reason) < 3 || mb_strlen($reason) > 100) {
+            $this->json(false, 'Please choose or enter a report reason (3 to 100 characters).', null, 422);
+        }
+        if (mb_strlen($details) > 1000) {
+            $this->json(false, 'Report details must not exceed 1000 characters.', null, 422);
+        }
+
+        try {
+            $pdo = Database::getConnection();
+            $booking = (new Booking($pdo))->findById($bookingId);
+            if (!$booking) {
+                $this->json(false, 'Booking not found.', null, 404);
+            }
+
+            $reporterId = (int) $user['id'];
+            $studentId = (int) $booking['student_id'];
+            $tutorId = (int) $booking['tutor_id'];
+            if ($reporterId !== $studentId && $reporterId !== $tutorId) {
+                $this->json(false, 'You are not authorized to report this booking.', null, 403);
+            }
+
+            $targetUserId = $reporterId === $studentId ? $tutorId : $studentId;
+
+            $stmt = $pdo->prepare(
+                'INSERT INTO reports (reporter_id, booking_id, target_user_id, reason, details, status)
+                 VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $reporterId,
+                $bookingId,
+                $targetUserId,
+                $reason,
+                $details !== '' ? $details : null,
+                'open',
+            ]);
+            $reportId = (int) $pdo->lastInsertId();
+
+            (new Notifier($pdo))->notifyAdmins(
+                "New safety report #{$reportId} filed on booking #{$bookingId} ({$reason})."
+            );
+
+            $this->json(true, 'Report submitted. Our administrators have been notified.', [
+                'report_id' => $reportId,
+                'booking_id' => $bookingId,
+            ], 201);
+        } catch (\Throwable $e) {
+            log_error('BookingApiController::report failed', $e);
+            $this->json(false, 'Could not submit report. Please try again.', null, 500);
+        }
     }
 
     public function reject(string $id): void
@@ -116,8 +205,9 @@ class BookingApiController extends Controller
 
         $this->executeAction(function () use ($bookingId, $tutor, $method, $successMessage): void {
             $service = new BookingService();
+            $meetingPlace = $method === 'confirm' ? (string) ($this->input('meeting_place') ?? '') : null;
             $booking = match ($method) {
-                'confirm' => $service->confirm($bookingId, (int) $tutor['id']),
+                'confirm' => $service->confirm($bookingId, (int) $tutor['id'], $meetingPlace),
                 'reject' => $service->reject($bookingId, (int) $tutor['id']),
                 'complete' => $service->complete($bookingId, (int) $tutor['id']),
                 default => throw new RuntimeException('Unsupported booking action.', 422),

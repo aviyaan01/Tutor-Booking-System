@@ -24,6 +24,12 @@ $displayName = (string) ($user['name'] ?? 'Tutor');
 $formatMoney = static function (float $amount): string {
     return '$' . (fmod($amount, 1.0) === 0.0 ? number_format($amount, 0) : number_format($amount, 2));
 };
+$venueLabels = [
+    'student_home' => "Student's home",
+    'tutor_place' => "Tutor's place",
+    'public_place' => 'Public place',
+    'campus' => 'Campus',
+];
 ?>
 
 <?php if (!$isVerified): ?>
@@ -53,6 +59,21 @@ $formatMoney = static function (float $amount): string {
         </div>
         <a href="<?= e(url('tutor/verification')) ?>" class="btn btn-primary btn-sm flex-shrink-0">
             <i class="bi bi-patch-check me-1" aria-hidden="true"></i>Verification Center
+        </a>
+    </div>
+<?php elseif (isset($studentExpiryDaysLeft) && $studentExpiryDaysLeft !== null): ?>
+    <div class="alert tc-alert tc-alert-warning align-items-center justify-content-between flex-wrap gap-3 mb-4" role="alert" id="studentExpiryWarningBanner">
+        <div class="d-flex align-items-start gap-2 flex-grow-1">
+            <i class="bi bi-calendar-exclamation tc-alert-icon" aria-hidden="true"></i>
+            <div class="tc-alert-body">
+                <strong>Student verification expiring soon:</strong>
+                Your student tutor status expires in
+                <strong><?= (int) $studentExpiryDaysLeft ?> <?= (int) $studentExpiryDaysLeft === 1 ? 'day' : 'days' ?></strong>
+                (<?= e((string) ($studentValidUntil ?? '')) ?>). Renew your student validity date and re-verify so your profile stays visible to students.
+            </div>
+        </div>
+        <a href="<?= e(url('tutor/verification')) ?>" class="btn btn-primary btn-sm flex-shrink-0">
+            <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Renew verification
         </a>
     </div>
 <?php endif; ?>
@@ -197,6 +218,25 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                     <span class="tc-meta-sep" aria-hidden="true">|</span>
                                     <span class="fw-semibold text-body"><?= e($formatMoney($price)) ?></span>
                                 </div>
+                                <?php
+                                $bVenue = (string) ($booking['venue_type'] ?? '');
+                                $bArea = (string) ($booking['area_path'] ?? '');
+                                $bPlace = (string) ($booking['meeting_place'] ?? '');
+                                ?>
+                                <?php if ($bVenue !== '' || $bArea !== '' || $bPlace !== ''): ?>
+                                    <div class="small text-body-secondary mt-1 js-location-meta">
+                                        <i class="bi bi-geo-alt-fill text-primary me-1" aria-hidden="true"></i>
+                                        <?php if ($bVenue !== '' && isset($venueLabels[$bVenue])): ?>
+                                            <span class="fw-semibold"><?= e($venueLabels[$bVenue]) ?></span>
+                                        <?php endif; ?>
+                                        <?php if ($bArea !== ''): ?>
+                                            <span><?= $bVenue !== '' ? ' · ' : '' ?><?= e($bArea) ?></span>
+                                        <?php endif; ?>
+                                        <?php if ($bPlace !== ''): ?>
+                                            <div class="mt-1"><strong>Meeting place:</strong> <?= e($bPlace) ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
                             </div>
 
                             <div class="tc-booking-right">
@@ -248,6 +288,16 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                             </span>
                                         <?php endif; ?>
                                     </span>
+
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-secondary btn-sm js-report-booking-btn"
+                                        data-booking-id="<?= $bookingId ?>"
+                                        title="Report an issue"
+                                    >
+                                        <i class="bi bi-flag" aria-hidden="true"></i>
+                                        <span>Report</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -279,12 +329,15 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     $startTs = strtotime((string) ($booking['start_time'] ?? 'now')) ?: $nowTs;
                     $endTs = strtotime((string) ($booking['end_time'] ?? 'now')) ?: $nowTs;
                     $price = (float) ($booking['price'] ?? 0);
+                    $isInPersonReq = !empty($booking['location_id']) || !empty($booking['venue_type']);
+                    $pendingArea = (string) ($booking['area_path'] ?? '');
                     ?>
                     <article
                         class="card tc-booking-row-card"
                         data-booking-id="<?= $bookingId ?>"
                         data-price="<?= e(number_format($price, 2, '.', '')) ?>"
                         data-start-ts="<?= (int) $startTs ?>"
+                        data-is-in-person="<?= $isInPersonReq ? '1' : '0' ?>"
                     >
                         <div class="card-body tc-booking-row-body">
                             <div class="tc-date-block" aria-hidden="true">
@@ -297,10 +350,15 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                 <div class="tc-booking-meta js-datetime-cell">
                                     <span><?= e(date('H:i', $startTs) . '–' . date('H:i', $endTs) . ' UTC') ?></span>
                                     <span class="tc-meta-sep" aria-hidden="true">|</span>
-                                    <span class="js-mode-label">1-on-1 session</span>
+                                    <span class="js-mode-label"><?= $isInPersonReq ? 'In-person' : '1-on-1 session' ?></span>
                                     <span class="tc-meta-sep" aria-hidden="true">|</span>
                                     <span class="fw-semibold text-body"><?= e($formatMoney($price)) ?></span>
                                 </div>
+                                <?php if ($pendingArea !== ''): ?>
+                                    <div class="small text-body-secondary mt-1 js-location-meta">
+                                        <i class="bi bi-geo-alt me-1" aria-hidden="true"></i><?= e($pendingArea) ?>
+                                    </div>
+                                <?php endif; ?>
                             </div>
 
                             <div class="tc-booking-right">
@@ -504,6 +562,45 @@ require dirname(__DIR__) . '/partials/page-header.php';
     </div>
 </section>
 
+<!-- Confirm In-Person Booking Modal (requires meeting_place 3–255 chars) -->
+<div class="modal fade" id="confirmInPersonModal" tabindex="-1" aria-labelledby="confirmInPersonModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content tc-modal">
+            <div class="modal-header">
+                <h2 class="modal-title tc-section-serif h5 mb-0" id="confirmInPersonModalLabel">Confirm in-person session</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="confirmInPersonForm" novalidate>
+                <div class="modal-body">
+                    <p class="small text-body-secondary mb-3">
+                        Enter the exact meeting place (visible only to you and the student once confirmed).
+                    </p>
+                    <div id="confirmInPersonError" class="alert tc-alert tc-alert-danger small d-none mb-3" role="alert"></div>
+                    <label for="meetingPlaceInput" class="form-label small fw-semibold">
+                        Meeting place <span class="text-danger">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="meetingPlaceInput"
+                        class="form-control"
+                        minlength="3"
+                        maxlength="255"
+                        placeholder="e.g. Central Library, 2nd floor"
+                        required
+                    >
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="confirmInPersonSubmitBtn" class="btn btn-primary">Confirm &amp; share place</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<?php require dirname(__DIR__) . '/partials/report_booking_modal.php'; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="<?= e(url('assets/js/tutor-dashboard.js')) ?>"></script>
 <script src="<?= e(asset('js/tutor-course-stats.js')) ?>" defer></script>
+<script src="<?= e(asset('js/booking-report.js')) ?>" defer></script>

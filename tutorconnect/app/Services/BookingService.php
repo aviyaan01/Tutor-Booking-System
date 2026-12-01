@@ -27,17 +27,72 @@ class BookingService
 
     /**
      * Atomically book an open future availability slot for a student.
+     * Validates optional in-person venue_type & location_id BEFORE locking the slot.
      *
      * @throws SlotUnavailableException
      * @throws InvalidArgumentException
      * @throws RuntimeException
      */
-    public function book(int $studentId, int $slotId, ?string $nowStr = null): array
-    {
+    public function book(
+        int $studentId,
+        int $slotId,
+        ?string $nowStr = null,
+        ?string $venueType = null,
+        ?int $locationId = null
+    ): array {
         $now = $nowStr ?? date('Y-m-d H:i:s');
         $nowTs = strtotime($now);
         $driver = (string) $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
         $forUpdate = $driver === 'sqlite' ? '' : ' FOR UPDATE';
+
+        // Validate optional in-person venue_type & location_id BEFORE locking the slot
+        $cleanVenueType = null;
+        $cleanLocationId = null;
+        $rawVenue = $venueType !== null ? strtolower(trim($venueType)) : '';
+        $hasInPersonInput = ($rawVenue !== '' || ($locationId !== null && $locationId > 0));
+
+        if ($hasInPersonInput && $this->hasBookingLocationColumns()) {
+            $preStmt = $this->db->prepare(
+                'SELECT s.tutor_id, tp.mode, tp.teaching_venues
+                 FROM availability_slots s
+                 INNER JOIN tutor_profiles tp ON tp.user_id = s.tutor_id
+                 WHERE s.id = ?
+                 LIMIT 1'
+            );
+            $preStmt->execute([$slotId]);
+            $preRow = $preStmt->fetch();
+            if ($preRow) {
+                $tutorMode = strtolower(trim((string) ($preRow['mode'] ?? 'online')));
+                // Online-only tutors ignore venue_type and location_id
+                if (in_array($tutorMode, ['offline', 'both'], true)) {
+                    $allowedVenues = ['student_home', 'tutor_place', 'public_place', 'campus'];
+                    if ($rawVenue === '' || !in_array($rawVenue, $allowedVenues, true)) {
+                        throw new InvalidArgumentException('Please select a valid meeting venue for this in-person session.', 422);
+                    }
+                    $tutorVenuesRaw = trim((string) ($preRow['teaching_venues'] ?? ''));
+                    $tutorVenues = $tutorVenuesRaw !== '' ? array_map('trim', explode(',', $tutorVenuesRaw)) : [];
+                    if (!in_array($rawVenue, $tutorVenues, true)) {
+                        throw new InvalidArgumentException('This tutor does not accept the selected meeting venue.', 422);
+                    }
+                    if ($locationId === null || $locationId <= 0) {
+                        throw new InvalidArgumentException('Please select a teaching area for this in-person session.', 422);
+                    }
+                    $areaStmt = $this->db->prepare(
+                        'SELECT 1
+                         FROM tutor_locations tl
+                         INNER JOIN locations l ON l.id = tl.location_id AND l.level = ?
+                         WHERE tl.tutor_id = ? AND tl.location_id = ?
+                         LIMIT 1'
+                    );
+                    $areaStmt->execute(['area', (int) $preRow['tutor_id'], $locationId]);
+                    if (!$areaStmt->fetchColumn()) {
+                        throw new InvalidArgumentException('This tutor does not teach in the selected area.', 422);
+                    }
+                    $cleanVenueType = $rawVenue;
+                    $cleanLocationId = $locationId;
+                }
+            }
+        }
 
         try {
             $this->db->beginTransaction();
@@ -90,11 +145,19 @@ class BookingService
             $price = round(((float) $slot['hourly_rate']) * $durationHours, 2);
 
             try {
-                $insStmt = $this->db->prepare(
-                    'INSERT INTO bookings (student_id, tutor_id, slot_id, status, price, active_slot_id)
-                     VALUES (?, ?, ?, ?, ?, ?)'
-                );
-                $insStmt->execute([$studentId, $tutorId, $slotId, 'pending', $price, $slotId]);
+                if ($cleanVenueType !== null && $cleanLocationId !== null) {
+                    $insStmt = $this->db->prepare(
+                        'INSERT INTO bookings (student_id, tutor_id, slot_id, status, price, active_slot_id, venue_type, location_id)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                    );
+                    $insStmt->execute([$studentId, $tutorId, $slotId, 'pending', $price, $slotId, $cleanVenueType, $cleanLocationId]);
+                } else {
+                    $insStmt = $this->db->prepare(
+                        'INSERT INTO bookings (student_id, tutor_id, slot_id, status, price, active_slot_id)
+                         VALUES (?, ?, ?, ?, ?, ?)'
+                    );
+                    $insStmt->execute([$studentId, $tutorId, $slotId, 'pending', $price, $slotId]);
+                }
             } catch (PDOException $e) {
                 if ((string) $e->getCode() === '23000') {
                     throw new SlotUnavailableException(
@@ -182,13 +245,14 @@ class BookingService
 
     /**
      * Confirm a pending booking (tutor only).
-     * Generates and persists a Jitsi meeting_link inside the same transaction
-     * when the tutor's teaching mode is online or both.
+     * For in-person bookings (venue_type/location_id set), requires meeting_place (3–255 chars).
+     * Online bookings keep the exact Jitsi meeting_link generation logic unchanged.
      *
      * @throws InvalidTransitionException
+     * @throws InvalidArgumentException
      * @throws RuntimeException
      */
-    public function confirm(int $bookingId, int $tutorId): array
+    public function confirm(int $bookingId, int $tutorId, ?string $meetingPlace = null): array
     {
         $bookingModel = new Booking($this->db);
 
@@ -204,16 +268,35 @@ class BookingService
                 throw new RuntimeException('You are not authorized to confirm this booking.', 403);
             }
 
+            $isInPersonBooking = !empty($booking['location_id']) || !empty($booking['venue_type']);
+            $cleanMeetingPlace = null;
+
+            if ($isInPersonBooking) {
+                $cleanMeetingPlace = trim((string) ($meetingPlace ?? ''));
+                $len = mb_strlen($cleanMeetingPlace);
+                if ($len < 3 || $len > 255) {
+                    throw new InvalidArgumentException(
+                        'Please enter a meeting place (3 to 255 characters, e.g. "Central Library, 2nd floor") to confirm this in-person booking.',
+                        422
+                    );
+                }
+            }
+
             $updated = $bookingModel->transition($bookingId, 'confirmed');
 
-            $modeStmt = $this->db->prepare('SELECT mode FROM tutor_profiles WHERE user_id = ? LIMIT 1');
-            $modeStmt->execute([$tutorId]);
-            $mode = (string) ($modeStmt->fetchColumn() ?: '');
+            if ($isInPersonBooking) {
+                $mpStmt = $this->db->prepare('UPDATE bookings SET meeting_place = ? WHERE id = ?');
+                $mpStmt->execute([$cleanMeetingPlace, $bookingId]);
+            } else {
+                $modeStmt = $this->db->prepare('SELECT mode FROM tutor_profiles WHERE user_id = ? LIMIT 1');
+                $modeStmt->execute([$tutorId]);
+                $mode = (string) ($modeStmt->fetchColumn() ?: '');
 
-            if (in_array($mode, ['online', 'both'], true)) {
-                $meetingLink = 'https://meet.jit.si/TutorConnect-' . bin2hex(random_bytes(6));
-                $linkStmt = $this->db->prepare('UPDATE bookings SET meeting_link = ? WHERE id = ?');
-                $linkStmt->execute([$meetingLink, $bookingId]);
+                if (in_array($mode, ['online', 'both'], true)) {
+                    $meetingLink = 'https://meet.jit.si/TutorConnect-' . bin2hex(random_bytes(6));
+                    $linkStmt = $this->db->prepare('UPDATE bookings SET meeting_link = ? WHERE id = ?');
+                    $linkStmt->execute([$meetingLink, $bookingId]);
+                }
             }
 
             $this->db->commit();
@@ -339,6 +422,17 @@ class BookingService
             if (function_exists('log_error')) {
                 log_error('BookingService notification dispatch failed', $e);
             }
+        }
+    }
+
+    private function hasBookingLocationColumns(): bool
+    {
+        try {
+            $stmt = $this->db->prepare('SELECT venue_type, location_id, meeting_place FROM bookings LIMIT 1');
+            $stmt->execute();
+            return true;
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 

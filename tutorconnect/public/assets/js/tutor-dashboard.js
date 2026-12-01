@@ -169,9 +169,26 @@
         }
 
         const meetingLink = data && data.booking && data.booking.meeting_link ? String(data.booking.meeting_link) : '';
+        const meetingPlace = data && data.booking && data.booking.meeting_place ? String(data.booking.meeting_place) : '';
         const modeLabel = card.querySelector('.js-mode-label');
         if (modeLabel) {
             modeLabel.textContent = meetingLink ? 'Online' : 'In-person';
+        }
+
+        if (meetingPlace) {
+            let locEl = card.querySelector('.js-location-meta');
+            if (!locEl) {
+                locEl = document.createElement('div');
+                locEl.className = 'small text-body-secondary mt-1 js-location-meta';
+                card.querySelector('.tc-booking-info')?.appendChild(locEl);
+            }
+            const placeDiv = document.createElement('div');
+            placeDiv.className = 'mt-1';
+            const strong = document.createElement('strong');
+            strong.textContent = 'Meeting place: ';
+            placeDiv.appendChild(strong);
+            placeDiv.appendChild(document.createTextNode(meetingPlace));
+            locEl.appendChild(placeDiv);
         }
 
         const meetingCell = card.querySelector('.js-meeting-cell');
@@ -259,7 +276,43 @@
         syncEmptyStates();
     }
 
-    async function performBookingAction(btn, action) {
+    // In-person confirmation modal (requires meeting_place 3–255 chars)
+    const confirmInPersonModalEl = document.getElementById('confirmInPersonModal');
+    const confirmInPersonForm = document.getElementById('confirmInPersonForm');
+    const meetingPlaceInput = document.getElementById('meetingPlaceInput');
+    const confirmInPersonError = document.getElementById('confirmInPersonError');
+    const confirmInPersonSubmitBtn = document.getElementById('confirmInPersonSubmitBtn');
+    let pendingInPersonBtn = null;
+    let bsInPersonModal = null;
+
+    function getInPersonModal() {
+        if (!bsInPersonModal && confirmInPersonModalEl && window.bootstrap && window.bootstrap.Modal) {
+            bsInPersonModal = window.bootstrap.Modal.getOrCreateInstance(confirmInPersonModalEl);
+        }
+        return bsInPersonModal;
+    }
+
+    confirmInPersonForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!pendingInPersonBtn || !meetingPlaceInput) return;
+
+        const place = meetingPlaceInput.value.trim();
+        if (place.length < 3 || place.length > 255) {
+            if (confirmInPersonError) {
+                confirmInPersonError.textContent = 'Please enter a meeting place between 3 and 255 characters.';
+                confirmInPersonError.classList.remove('d-none');
+            }
+            meetingPlaceInput.focus();
+            return;
+        }
+        confirmInPersonError?.classList.add('d-none');
+        const btnRef = pendingInPersonBtn;
+        pendingInPersonBtn = null;
+        getInPersonModal()?.hide();
+        await performBookingAction(btnRef, 'confirm', { meeting_place: place });
+    });
+
+    async function performBookingAction(btn, action, extraBody = {}) {
         const card = btn.closest('[data-booking-id]');
         if (!card || card.dataset.busy === '1') return;
 
@@ -279,7 +332,7 @@
         try {
             const res = await window.apiFetch(config.endpoint, {
                 method: 'POST',
-                body: JSON.stringify({}),
+                body: JSON.stringify(extraBody),
             });
 
             if (action === 'confirm') {
@@ -301,6 +354,15 @@
     document.addEventListener('click', (event) => {
         const acceptBtn = event.target.closest('.js-accept-booking-btn');
         if (acceptBtn) {
+            const card = acceptBtn.closest('[data-booking-id]');
+            if (card && card.getAttribute('data-is-in-person') === '1' && confirmInPersonModalEl) {
+                pendingInPersonBtn = acceptBtn;
+                if (meetingPlaceInput) meetingPlaceInput.value = '';
+                confirmInPersonError?.classList.add('d-none');
+                getInPersonModal()?.show();
+                setTimeout(() => meetingPlaceInput?.focus(), 180);
+                return;
+            }
             performBookingAction(acceptBtn, 'confirm');
             return;
         }

@@ -216,6 +216,31 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                         <span class="tc-meta-sep" aria-hidden="true">|</span>
                                         <span class="fw-semibold text-body"><?= e($priceLabel) ?></span>
                                     </div>
+                                    <?php
+                                    $sVenueLabels = [
+                                        'student_home' => "Student's home",
+                                        'tutor_place' => "Tutor's place",
+                                        'public_place' => 'Public place',
+                                        'campus' => 'Campus',
+                                    ];
+                                    $bVenue = (string) ($b['venue_type'] ?? '');
+                                    $bArea = (string) ($b['area_path'] ?? '');
+                                    $bPlace = (string) ($b['meeting_place'] ?? '');
+                                    ?>
+                                    <?php if ($bVenue !== '' || $bArea !== '' || $bPlace !== ''): ?>
+                                        <div class="small text-body-secondary mt-1">
+                                            <i class="bi bi-geo-alt-fill text-primary me-1" aria-hidden="true"></i>
+                                            <?php if ($bVenue !== '' && isset($sVenueLabels[$bVenue])): ?>
+                                                <span class="fw-semibold"><?= e($sVenueLabels[$bVenue]) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($bArea !== ''): ?>
+                                                <span><?= $bVenue !== '' ? ' · ' : '' ?><?= e($bArea) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($bPlace !== ''): ?>
+                                                <div class="mt-1"><strong>Meeting place:</strong> <?= e($bPlace) ?></div>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
 
                                 <div class="tc-booking-right">
@@ -243,6 +268,16 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                                 data-booking-time="<?= e(date('D, M j, Y H:i', $startTs) . ' UTC') ?>"
                                             >Cancel</button>
                                         </span>
+
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-secondary btn-sm js-report-booking-btn"
+                                            data-booking-id="<?= (int) $b['id'] ?>"
+                                            title="Report an issue"
+                                        >
+                                            <i class="bi bi-flag" aria-hidden="true"></i>
+                                            <span>Report</span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -287,10 +322,15 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                     <div class="tc-booking-meta">
                                         <span><?= e(date('H:i', $startTs) . '–' . date('H:i', $endTs) . ' UTC') ?></span>
                                         <span class="tc-meta-sep" aria-hidden="true">|</span>
-                                        <span>1-on-1 session</span>
+                                        <span><?= !empty($b['location_id']) ? 'In-person' : '1-on-1 session' ?></span>
                                         <span class="tc-meta-sep" aria-hidden="true">|</span>
                                         <span class="fw-semibold text-body"><?= e($priceLabel) ?></span>
                                     </div>
+                                    <?php if (!empty($b['area_path'])): ?>
+                                        <div class="small text-body-secondary mt-1">
+                                            <i class="bi bi-geo-alt me-1" aria-hidden="true"></i><?= e((string) $b['area_path']) ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
 
                                 <div class="tc-booking-right">
@@ -306,6 +346,16 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                                 data-booking-time="<?= e(date('D, M j, Y H:i', $startTs) . ' UTC') ?>"
                                             >Cancel</button>
                                         </span>
+
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-secondary btn-sm js-report-booking-btn"
+                                            data-booking-id="<?= (int) $b['id'] ?>"
+                                            title="Report an issue"
+                                        >
+                                            <i class="bi bi-flag" aria-hidden="true"></i>
+                                            <span>Report</span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -357,10 +407,15 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                     <div class="tc-booking-meta">
                                         <span><?= e(date('H:i', $startTs) . '–' . date('H:i', $endTs) . ' UTC') ?></span>
                                         <span class="tc-meta-sep" aria-hidden="true">|</span>
-                                        <span>1-on-1 session</span>
+                                        <span><?= !empty($b['location_id']) ? 'In-person' : '1-on-1 session' ?></span>
                                         <span class="tc-meta-sep" aria-hidden="true">|</span>
                                         <span class="fw-semibold text-body"><?= e($priceLabel) ?></span>
                                     </div>
+                                    <?php if (!empty($b['area_path'])): ?>
+                                        <div class="small text-body-secondary mt-1">
+                                            <i class="bi bi-geo-alt me-1" aria-hidden="true"></i><?= e((string) $b['area_path']) ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
 
                                 <div class="tc-booking-right">
@@ -480,4 +535,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
     </div>
 </div>
 
+<?php require dirname(__DIR__) . '/partials/report_booking_modal.php'; ?>
+
 <script src="<?= e(asset('js/student-dashboard.js')) ?>"></script>
+<script src="<?= e(asset('js/booking-report.js')) ?>" defer></script>

@@ -234,6 +234,13 @@ With the local server running (`http://localhost:8000` or XAMPP Apache), verify 
 C:\xampp\php\php.exe tutorconnect/tests/course_access_test.php --base-url=http://localhost:8000
 ```
 
+### 1c. Verification, Trust & Location Security Test (CLI)
+Verify domain matching, single-use/expired email tokens, OTP attempt lockout & resend cooldown, `.exe`-as-`.jpg` & >5 MB upload blocking, private document 403 guards, student expiry search exclusion, unserved-area booking rejection, and `verified` flag synchronization:
+
+```powershell
+C:\xampp\php\php.exe tutorconnect/tests/verification_test.php --base-url=http://localhost:8000
+```
+
 ### 2. Concurrent Double-Booking Test (20 Simultaneous Students)
 `tests/concurrency_test.php` creates one fresh open slot and 20 active test students, authenticates each via cURL to obtain a real session cookie + CSRF token, fires **20 simultaneous `POST /api/bookings` requests** using `curl_multi`, and inspects the final database state.
 
@@ -253,11 +260,69 @@ Optional flags:
 
 ---
 
+## Verification Maintenance CLI Scripts (Cron / Task Scheduler)
+
+Two CLI-only scripts in `tutorconnect/cli/` handle student tutor expiry and verification file retention cleanup (both refuse to run over HTTP via `php_sapi_name() !== 'cli'`):
+
+1. **`cli/expire_students.php`**: Finds verified student tutors whose `student_valid_until` date is in the past, transitions them to `verification_status = 'expired'` and `verified = 0` via the `VerificationStatus` state machine, notifies them with a link to `/tutor/verification`, and prints the updated count.
+2. **`cli/cleanup_verification_files.php`**: Unlinks reviewed verification files older than `VERIFICATION_RETENTION_DAYS` (default `30` days), sets `file_path = NULL` while preserving the audit row, and purges expired `email_tokens`, expired `phone_otps`, and `rate_limits` rows older than 24 hours.
+
+### Running Manually (XAMPP / Windows)
+```powershell
+C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_students.php
+C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\cleanup_verification_files.php
+```
+
+### Scheduling with Linux Cron (Daily at 02:00 & 02:15 UTC)
+```cron
+0 2 * * * /usr/bin/php /var/www/tutorconnect/cli/expire_students.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
+15 2 * * * /usr/bin/php /var/www/tutorconnect/cli/cleanup_verification_files.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
+```
+
+### Scheduling with Windows Task Scheduler (XAMPP Example)
+1. Open **Task Scheduler** → **Create Basic Task** → Name it `TutorConnect Expire Students` → Trigger: **Daily** at `02:00`.
+2. Action: **Start a program**:
+   - **Program/script:** `C:\xampp\php\php.exe`
+   - **Add arguments:** `C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_students.php`
+3. Repeat for `cleanup_verification_files.php` at `02:15`.
+
+### How to Test via phpMyAdmin
+1. **Test student expiry**: Open `tutor_profiles` in phpMyAdmin, pick a verified student tutor (e.g. `tutor_type = 'student'`), temporarily set `student_valid_until` to yesterday's date (e.g. `2025-01-01`), and run `C:\xampp\php\php.exe tutorconnect/cli/expire_students.php`. Confirm it prints `Expired student tutors: 1`, sets `verification_status = 'expired'` and `verified = 0`, and inserts a notification. Restore the date and `verified = 1` afterward.
+2. **Test retention cleanup**: In `verification_documents`, pick a reviewed (`approved` or `rejected`) row with a `file_path`, temporarily set `reviewed_at` to 40 days ago, and run `C:\xampp\php\php.exe tutorconnect/cli/cleanup_verification_files.php`. Confirm the file is removed from `storage/verification/`, `file_path` becomes `NULL`, and the row remains in the table.
+
+---
+
 ## Security
 
 - **SQL Injection Prevention:** 100% PDO prepared statements with parameter placeholders (`?`) and native prepared statements (`PDO::ATTR_EMULATE_PREPARES => false`); all sort, role, mode, and status filters are strictly whitelisted.
 - **XSS Prevention & Strict CSP:** All server-rendered HTML escapes untrusted output with `e()` (`htmlspecialchars(..., ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`), client-side rendering uses DOM APIs (`createElement`/`textContent`), and `public/index.php` emits a strict `Content-Security-Policy` (`script-src 'self' https://cdn.jsdelivr.net`, no inline `<script>` or `on*=` attributes).
 - **CSRF Protection:** Constant-time token verification (`hash_equals`) enforced globally in `Router` on all state-changing HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`) and explicitly in controllers.
+
+---
+
+## Tutor Verification, Trust & Location
+
+- **Tutor Type & Eligibility:** Every tutor identifies as a **Teacher** or **Student tutor**, selects an institution (or "Other"), confirms they are **18+**, and student tutors set a `student_valid_until` date (max 6 years; automatically expired by `cli/expire_students.php` with a `< 30`-day dashboard warning banner).
+- **Two Verification Paths (`/tutor/verification`):**
+  - **Path A (Institution Email):** One-time 24-hour verification link matching `institutions.email_domain` (exact or subdomain). Once email, phone (OTP), and profile details are complete, submitting grants instant verification (`verified = 1`).
+  - **Path B (Private ID Upload):** Upload JPG/PNG/PDF (max 5 MB, `finfo` verified) stored outside `public/` in `storage/verification/<userId>/<random>.<ext>`, with required consent and optional salted SHA-256 `id_hash` + `id_last4` (raw ID number discarded immediately). Reviewed by admins in `/admin/verification` with a secure streaming viewer (`/admin/verification/file/{docId}`), duplicate-ID alerts, and full audit logging (`/admin/audit-log`).
+- **Simulated Delivery Logs (Development Mode):**
+  - Outgoing verification emails are appended to `tutorconnect/storage/logs/mail.log`.
+  - Simulated 6-digit phone OTP codes are appended to `tutorconnect/storage/logs/otp.log` (and shown in a dev-only banner when `APP_ENV === 'development'`).
+- **Location & In-Person Safety:** Hierarchical Bangladesh locations (`Division > District > Area`) managed in `/admin/locations`. Offline/both tutors pick 1–5 teaching areas and accepted venues (`student_home`, `tutor_place`, `public_place`, `campus`). Students filter by District/Area/Venue on `/tutors`, choose an area + venue when booking in person, and see the tutor's exact `meeting_place` only after confirmation (with a **Report** button on bookings).
+- **Demo Verification Flow:**
+  1. Import `database/verification.sql` and `database/verification_seed.sql` after `schema.sql` and `seed.sql`.
+  2. Log in as a tutor → open `/tutor/profile` ("Who are you?" + Teaching areas & venues) → open `/tutor/verification` → confirm Email link (from `storage/logs/mail.log` or dev banner), Phone OTP (from `storage/logs/otp.log` or dev banner), and upload ID or use Path A → Submit.
+  3. Log in as Admin (`admin@tutorconnect.local` / `Password123`) → review in `/admin/verification` → inspect `/admin/audit-log`, `/admin/institutions`, and `/admin/locations`.
+
+---
+
+## Future Work
+
+- **Real NID Verification:** Integrate with a licensed national ID verification provider rather than manual ID-card review.
+- **Real SMS Gateway:** Replace the simulated OTP log driver with a production Bangladesh SMS provider for phone verification.
+- **Face Match & Liveness Check:** Automated selfie-to-ID comparison and liveness detection during tutor onboarding.
+- **Interactive Map Pins with Radius:** Geospatial map picker and distance-radius filtering alongside the Division → District → Area hierarchy.
 - **Authentication, Sessions & Access Control:** Passwords hashed with `password_hash(..., PASSWORD_DEFAULT)` (bcrypt), session IDs regenerated on login/password change, cookies configured with `HttpOnly`, `SameSite=Lax`, proxy-aware `Secure`, `use_strict_mode=1`, `use_only_cookies=1`, and 30-minute idle timeout. `Session::enforceActiveUser()` immediately logs out suspended accounts on their next request; server-side role & ownership checks guard every route (`401`/`403`).
 - **HTTP Security Headers:** `public/index.php` removes `X-Powered-By` and sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy`.
 - **Upload Hardening:** `FileUploader` enforces a 2 MB limit, `finfo` real MIME verification, `getimagesize()` image geometry validation, and random filenames; `public/uploads/.htaccess`, `public/uploads/avatars/.htaccess`, and the built-in server guard block PHP/script execution in uploaded directories.

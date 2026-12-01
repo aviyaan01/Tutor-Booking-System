@@ -150,6 +150,28 @@ This guide walks through every page in TutorConnect by role, describing what use
 - Upload MP4 video lessons (max 2K `2560x1440`, max 300 MB) with client-side resolution/duration detection, live XHR progress bar, and Cancel button.
 - Drag-and-drop or click Up/Down arrows to reorder lessons, toggle **Free preview**, edit metadata or replace the video, and delete lessons (published courses must keep at least 1 lesson).
 
+### 4.6 Tutor Verification Center (`/tutor/verification`)
+`[screenshot here]`
+
+**What the user can do:**
+- Track overall progress (`"X of 5 steps done"`), view current `verification_status` (and any rejection reason), and see earned trust badges (**Email verified**, **Phone verified**, **Institution verified**, **Fully verified**).
+- Complete **Step 1 (Profile type & institution)**, **Step 2 (Email verification link)**, **Step 3 (Phone verification (OTP) 6-box input)**, **Step 4 (Institution proof — Path A institutional email or Path B private ID card drag-drop upload with consent & XHR progress bar)**, and **Step 5 (Teaching areas & venues)**.
+- Click **Submit for review** (or **Complete instant verification** for Path A) once all required steps are complete.
+
+### 4.7 Teaching Areas & Venues (`/tutor/profile` & `/tutor/verification`)
+`[screenshot here]`
+
+**What the user can do:**
+- For **In-person** or **Online & in-person** tutors, select accepted meeting venues (**Student's home**, **My place**, **Public place**, **Campus**).
+- Pick 1 to 5 teaching areas using either the **Quick search** box or cascading **Division → District → Area** dropdowns, manage removable area chips (`"3 of 5"` counter), and save changes in place.
+
+### 4.8 Area & Venue Filter on Find Tutors (`/tutors`)
+`[screenshot here]`
+
+**What the user can do:**
+- Filter verified tutors by **District**, **Area** (with quick search), and **Meeting venue** in both the desktop sidebar and mobile offcanvas.
+- See **Verified**, **Teacher / Student tutor**, institution name, area chips, and **"Teaches in your area"** highlights on matching tutor cards, and book in-person sessions with a public-place safety tip.
+
 ---
 
 ## 5. Administrator Pages

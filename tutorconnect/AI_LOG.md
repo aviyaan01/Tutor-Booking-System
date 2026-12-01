@@ -48,3 +48,53 @@
 - **Step 12 — Security Audit, CLI Access Test & Docs (`tests/course_access_test.php`, `README.md`, `docs/`):**
   - *Prompt / Task:* Full security audit, automated cURL access-control test suite, and technical/user documentation updates.
   - *Review / Verification:* All 17 checks in `tests/course_access_test.php` and 167 tests in `tests/run_tests.php` passed.
+
+---
+
+## Tutor Verification, Trust & Location Feature
+
+- **Step 1 — Schema & Seed (`database/verification.sql`, `database/verification_seed.sql`, `docs/schema.dbml`):**
+  - *Prompt summary:* Add verification, institution, location, OTP, token, audit log, and rate limit tables/columns and Bangladesh seed data.
+  - *Review / Verification:* Imported cleanly into XAMPP MySQL; verified re-runnable seed and DBML documentation.
+- **Step 2 — Shared Infrastructure (`config/config.php`, `Mailer.php`, `RateLimiter.php`, `AuditLog.php`, `VerificationStatus.php`, `helpers.php`):**
+  - *Prompt summary:* Add verification constants, log-based mailer, DB-backed rate limiter, audit logger, status state machine, and BD phone/email helpers.
+  - *Review / Verification:* Verified `normalizePhone()`, `maskEmail()`, `VerificationStatus` transitions, and `tests/run_tests.php` green.
+- **Step 3 — PDO Models (`Institution`, `VerificationDocument`, `EmailToken`, `PhoneOtp`, `Location`, `TutorLocation`, `TutorProfile`):**
+  - *Prompt summary:* Build prepared-statement PDO models for verification and location hierarchy.
+  - *Review / Verification:* Verified 100% prepared statements and SQLite unit test compatibility.
+- **Step 4 — Tutor Profile "Who are you?" (`tutor/profile.php`, `tutor-type.js`, `TutorDashboardController`, `AuthController`):**
+  - *Prompt summary:* Add Teacher/Student tutor cards, institution select + Other, student validity date, 18+ confirmation, and verification reset warning modal.
+  - *Review / Verification:* Verified `POST /api/tutor/type`, reset modal behavior, and signup 18+ check.
+- **Step 5 — Email Verification (`VerificationController`, `tutor/verification.php`, `verify_email_result.php`):**
+  - *Prompt summary:* Implement 24h single-use hashed email tokens, institution domain matching, rate limiting, and Path A auto-accept.
+  - *Review / Verification:* Verified token single-use, domain matching, and `storage/logs/mail.log` output.
+- **Step 6 — Phone Verification (OTP) (`VerificationController`, `tutor/verification.php`, `tutor-verification.js`):**
+  - *Prompt summary:* Implement simulated 6-digit OTP with SHA-256 hashing, 1/60s + 5/hr rate limits, 3-attempt lock, and 6-box auto-advance UI.
+  - *Review / Verification:* Verified cooldown, 3-try lockout, `dev_code` gating, and `storage/logs/otp.log`.
+- **Step 7 — Identity Document Upload (`VerificationUploader.php`, `VerificationController`, `tutor/verification.php`):**
+  - *Prompt summary:* Private upload outside `public/` with `finfo` validation, salted `id_hash` + `id_last4`, consent checkbox, drag-drop preview, and XHR progress bar.
+  - *Review / Verification:* Verified fake `.jpg` rejection, old pending file deletion on re-upload, and zero path leakage.
+- **Step 8 — Verification Center & Submit Logic (`VerificationController::apiSubmit`, `partials/verification_badges.php`, navbar/dashboard/profile):**
+  - *Prompt summary:* Build 5-step progress hub, Path A/B tabs, server-authoritative submit transitions, reusable badges partial, and dashboard/profile status banners.
+  - *Review / Verification:* Verified Path A instant verification, Path B pending + admin notification, and public badges.
+- **Step 9 — Admin Verification Queue, Secure Viewer & Audit Log (`AdminVerificationController`, `admin/verification.php`, `admin/audit_log.php`):**
+  - *Prompt summary:* Build tabbed review queue, duplicate ID hash warning, admin-only streaming viewer with `view_document` audit logging, approve/reject/revoke APIs, and `/admin/audit-log`.
+  - *Review / Verification:* Verified 403 for non-admins, `nosniff`/`private` headers, audit trail, and `/admin/tutors` redirect.
+- **Step 10 — Admin Institutions & Locations CRUD (`AdminDirectoryController`, `admin/institutions.php`, `admin/locations.php`):**
+  - *Prompt summary:* Add admin CRUD with domain validation, tutor-usage disable fallback, and Division → District → Area tree enforcement.
+  - *Review / Verification:* Verified 25/25 live CRUD and hierarchy-rule checks.
+- **Step 11 — Tutor Teaching Areas & Venues (`LocationApiController`, `partials/tutor_locations_picker.php`, `tutor-locations.js`, `TutorDashboardController::apiSaveLocations`):**
+  - *Prompt summary:* Add cascading location lookup APIs, max-5 area chip picker + venue chips on profile & verification pages, and public profile display.
+  - *Review / Verification:* Verified 14/14 live API and UI checks with zero exact-address exposure.
+- **Step 12 — Tutor Search & Display (`TutorApiController`, `TutorProfile::searchPaginated`, `tutors/index.php`, `tutors.js`):**
+  - *Prompt summary:* Extend `/api/tutors` with `area`, `district`, and `venue` filters, enforce `verification_status = 'verified' AND verified = 1`, enrich cards, and add area empty state.
+  - *Review / Verification:* Verified 13/13 live search checks including expired-tutor exclusion.
+- **Step 13 — In-Person Booking Integration & Reporting (`BookingService`, `Booking`, `BookingApiController`, `tutors/show.php`, dashboards, `reports` table):**
+  - *Prompt summary:* Add in-person mode/venue/area selection, pre-lock validation, tutor `meeting_place` confirmation modal, confirmed-only visibility, and booking safety reporting.
+  - *Review / Verification:* Verified 14/14 live checks without modifying slot-locking logic; all 167 unit tests green.
+- **Step 14 — CLI Maintenance Scripts & Expiry Banner (`cli/expire_students.php`, `cli/cleanup_verification_files.php`, `tutor/dashboard.php`, `README.md`):**
+  - *Prompt summary:* Add CLI-only student expiry and retention cleanup scripts, `< 30`-day tutor dashboard warning banner, and cron/Task Scheduler documentation.
+  - *Review / Verification:* Verified both scripts end-to-end (expiry + notification, file unlink + NULL path + token/OTP/rate-limit purge) and dashboard banner.
+- **Step 15 — Security Audit, CLI Test Suite & Docs (`tests/verification_test.php`, `README.md`, `AI_LOG.md`, `docs/technical.md`, `docs/user_guide.md`):**
+  - *Prompt summary:* Audit all new routes (hardened `/admin/verification/file/{docId}` to return 403 for logged-out requests), create 13-check CLI security test suite, and update all documentation.
+  - *Review / Verification:* `tests/verification_test.php` 13/13 PASS and `tests/run_tests.php` 167/167 PASS.

@@ -99,6 +99,18 @@ class Booking extends Model
 
     public function findById(int $id): ?array
     {
+        $hasLoc = $this->hasLocationSchema();
+        $locCols = $hasLoc
+            ? ", b.venue_type, b.location_id,
+               CASE WHEN b.status IN ('confirmed', 'completed') THEN b.meeting_place ELSE NULL END AS meeting_place,
+               loc_a.name AS area_name, loc_d.name AS district_name, loc_v.name AS division_name"
+            : '';
+        $locJoins = $hasLoc
+            ? "LEFT JOIN locations loc_a ON loc_a.id = b.location_id
+               LEFT JOIN locations loc_d ON loc_d.id = loc_a.parent_id
+               LEFT JOIN locations loc_v ON loc_v.id = loc_d.parent_id"
+            : '';
+
         $stmt = $this->db()->prepare(
             "SELECT b.id, b.student_id, b.tutor_id, b.slot_id, b.status,
                     b.price,
@@ -107,18 +119,19 @@ class Booking extends Model
                     s.start_time, s.end_time, s.status AS slot_status,
                     stu.name AS student_name, stu.email AS student_email, stu.avatar AS student_avatar,
                     tut.name AS tutor_name, tut.email AS tutor_email, tut.avatar AS tutor_avatar,
-                    r.id AS review_id, r.rating AS review_rating
+                    r.id AS review_id, r.rating AS review_rating{$locCols}
              FROM bookings b
              INNER JOIN availability_slots s ON s.id = b.slot_id
              INNER JOIN users stu ON stu.id = b.student_id
              INNER JOIN users tut ON tut.id = b.tutor_id
              LEFT JOIN reviews r ON r.booking_id = b.id
+             {$locJoins}
              WHERE b.id = ?
              LIMIT 1"
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        return $row ? $this->enrichLocationRow($row) : null;
     }
 
     /**
@@ -198,6 +211,18 @@ class Booking extends Model
             throw new RuntimeException('Invalid booking party column.');
         }
 
+        $hasLoc = $this->hasLocationSchema();
+        $locCols = $hasLoc
+            ? ", b.venue_type, b.location_id,
+               CASE WHEN b.status IN ('confirmed', 'completed') THEN b.meeting_place ELSE NULL END AS meeting_place,
+               loc_a.name AS area_name, loc_d.name AS district_name, loc_v.name AS division_name"
+            : '';
+        $locJoins = $hasLoc
+            ? "LEFT JOIN locations loc_a ON loc_a.id = b.location_id
+               LEFT JOIN locations loc_d ON loc_d.id = loc_a.parent_id
+               LEFT JOIN locations loc_v ON loc_v.id = loc_d.parent_id"
+            : '';
+
         $stmt = $this->db()->prepare(
             "SELECT b.id, b.student_id, b.tutor_id, b.slot_id, b.status,
                     b.price,
@@ -206,17 +231,18 @@ class Booking extends Model
                     s.start_time, s.end_time, s.status AS slot_status,
                     stu.name AS student_name, stu.email AS student_email, stu.avatar AS student_avatar,
                     tut.name AS tutor_name, tut.email AS tutor_email, tut.avatar AS tutor_avatar,
-                    r.id AS review_id, r.rating AS review_rating
+                    r.id AS review_id, r.rating AS review_rating{$locCols}
              FROM bookings b
              INNER JOIN availability_slots s ON s.id = b.slot_id
              INNER JOIN users stu ON stu.id = b.student_id
              INNER JOIN users tut ON tut.id = b.tutor_id
              LEFT JOIN reviews r ON r.booking_id = b.id
+             {$locJoins}
              WHERE {$partyColumn} = ?
              ORDER BY s.start_time ASC, b.id ASC"
         );
         $stmt->execute([$userId]);
-        $rows = $stmt->fetchAll();
+        $rows = array_map([$this, 'enrichLocationRow'], $stmt->fetchAll());
 
         $stats = [
             'upcoming' => 0,
@@ -317,6 +343,18 @@ class Booking extends Model
         $page = max(1, min($page, $totalPages));
         $offset = ($page - 1) * $perPage;
 
+        $hasLoc = $this->hasLocationSchema();
+        $locCols = $hasLoc
+            ? ", b.venue_type, b.location_id,
+               CASE WHEN b.status IN ('confirmed', 'completed') THEN b.meeting_place ELSE NULL END AS meeting_place,
+               loc_a.name AS area_name, loc_d.name AS district_name, loc_v.name AS division_name"
+            : '';
+        $locJoins = $hasLoc
+            ? "LEFT JOIN locations loc_a ON loc_a.id = b.location_id
+               LEFT JOIN locations loc_d ON loc_d.id = loc_a.parent_id
+               LEFT JOIN locations loc_v ON loc_v.id = loc_d.parent_id"
+            : '';
+
         $sql = "SELECT b.id, b.student_id, b.tutor_id, b.slot_id, b.status,
                        b.price,
                        CASE WHEN b.status = 'confirmed' THEN b.meeting_link ELSE NULL END AS meeting_link,
@@ -324,12 +362,13 @@ class Booking extends Model
                        s.start_time, s.end_time, s.status AS slot_status,
                        stu.name AS student_name, stu.avatar AS student_avatar,
                        tut.name AS tutor_name, tut.avatar AS tutor_avatar,
-                       r.id AS review_id, r.rating AS review_rating
+                       r.id AS review_id, r.rating AS review_rating{$locCols}
                 FROM bookings b
                 INNER JOIN availability_slots s ON s.id = b.slot_id
                 INNER JOIN users stu ON stu.id = b.student_id
                 INNER JOIN users tut ON tut.id = b.tutor_id
                 LEFT JOIN reviews r ON r.booking_id = b.id
+                {$locJoins}
                 WHERE {$whereSql}
                 ORDER BY s.start_time DESC, b.id DESC
                 LIMIT ? OFFSET ?";
@@ -344,12 +383,41 @@ class Booking extends Model
         $stmt->execute();
 
         return [
-            'items' => $stmt->fetchAll(),
+            'items' => array_map([$this, 'enrichLocationRow'], $stmt->fetchAll()),
             'page' => $page,
             'per_page' => $perPage,
             'total' => $total,
             'total_pages' => $totalPages,
         ];
+    }
+
+    private function hasLocationSchema(): bool
+    {
+        try {
+            $stmt = $this->db()->prepare('SELECT venue_type, location_id, meeting_place FROM bookings LIMIT 1');
+            $stmt->execute();
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function enrichLocationRow(array $row): array
+    {
+        $rawParts = array_filter([
+            $row['division_name'] ?? null,
+            $row['district_name'] ?? null,
+            $row['area_name'] ?? null,
+        ], static fn($v): bool => is_string($v) && trim($v) !== '');
+
+        $parts = [];
+        foreach ($rawParts as $part) {
+            if (empty($parts) || end($parts) !== $part) {
+                $parts[] = $part;
+            }
+        }
+        $row['area_path'] = !empty($parts) ? implode(' > ', $parts) : null;
+        return $row;
     }
 
     /**

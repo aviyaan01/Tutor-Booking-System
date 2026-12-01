@@ -501,6 +501,86 @@ foreach ($slotsByDate as $dayGroup) {
                         <dd id="confirmBookingPrice">—</dd>
                     </div>
                 </dl>
+
+                <?php
+                $tutorModeKey = strtolower(trim((string) ($tutor['mode'] ?? 'online')));
+                $supportsInPerson = in_array($tutorModeKey, ['offline', 'both'], true);
+                $modalVenues = is_array($tutorVenues ?? null) ? $tutorVenues : [];
+                $modalAreas = is_array($tutorAreas ?? null) ? $tutorAreas : [];
+                $modalVenueLabels = [
+                    'student_home' => "Student's home",
+                    'tutor_place' => "Tutor's place",
+                    'public_place' => 'Public place',
+                    'campus' => 'Campus',
+                ];
+                ?>
+                <?php if ($supportsInPerson): ?>
+                    <div
+                        id="bookingLocationFieldsWrap"
+                        class="mt-3 pt-3 border-top"
+                        data-tutor-mode="<?= e($tutorModeKey) ?>"
+                    >
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold d-block mb-2">Session mode</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <?php if ($tutorModeKey === 'both'): ?>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="session_mode" id="sessionModeOnline" value="online" checked>
+                                        <label class="form-check-label small" for="sessionModeOnline">Online (Jitsi)</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="session_mode" id="sessionModeInPerson" value="in_person">
+                                        <label class="form-check-label small" for="sessionModeInPerson">In person</label>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="session_mode" id="sessionModeInPerson" value="in_person" checked>
+                                        <label class="form-check-label small" for="sessionModeInPerson">In person</label>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div id="inPersonBookingInputs" class="<?= $tutorModeKey === 'both' ? 'd-none' : '' ?>">
+                            <div class="mb-3">
+                                <label for="bookingVenueSelect" class="form-label small fw-semibold">
+                                    Meeting venue <span class="text-danger">*</span>
+                                </label>
+                                <select id="bookingVenueSelect" class="form-select form-select-sm" name="venue_type">
+                                    <option value="">Select a venue...</option>
+                                    <?php foreach ($modalVenues as $vk): ?>
+                                        <?php if (isset($modalVenueLabels[$vk])): ?>
+                                            <option value="<?= e($vk) ?>"><?= e($modalVenueLabels[$vk]) ?></option>
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="bookingAreaSelect" class="form-label small fw-semibold">
+                                    Area <span class="text-danger">*</span>
+                                </label>
+                                <select id="bookingAreaSelect" class="form-select form-select-sm" name="location_id">
+                                    <option value="">Select an area...</option>
+                                    <?php foreach ($modalAreas as $area): ?>
+                                        <option value="<?= (int) ($area['id'] ?? 0) ?>">
+                                            <?= e((string) ($area['path'] ?? ($area['name'] ?? ''))) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="alert tc-alert tc-alert-info py-2 px-3 small mb-2" role="note">
+                                <i class="bi bi-shield-check tc-alert-icon" aria-hidden="true"></i>
+                                <div class="tc-alert-body">
+                                    <strong>Safety tip:</strong> For your first in-person session, prefer a public place such as a library, campus study hall, or café. The exact meeting place will be shared by your tutor after confirming.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="bookingModalError" class="small text-danger d-none" role="alert"></div>
+                    </div>
+                <?php endif; ?>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" id="cancelBookingModalBtn" data-bs-dismiss="modal">Cancel</button>

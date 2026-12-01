@@ -84,6 +84,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/bookings/{id}/reject', 'Api\BookingApiController@reject');
     $router->post('/bookings/{id}/complete', 'Api\BookingApiController@complete');
     $router->post('/bookings/{id}/cancel', 'Api\BookingApiController@cancel');
+    $router->post('/bookings/{id}/report', 'Api\BookingApiController@report');
     $router->post('/bookings/{id}/review', 'BookingController@apiReview');
     $router->post('/reviews', 'Api\ReviewApiController@create');
 

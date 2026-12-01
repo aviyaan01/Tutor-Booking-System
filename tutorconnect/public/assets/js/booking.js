@@ -21,7 +21,28 @@
     const confirmBtn = document.getElementById('confirmBookingBtn');
     const cancelBtn = document.getElementById('cancelBookingModalBtn');
 
+    const locWrap = document.getElementById('bookingLocationFieldsWrap');
+    const inPersonInputs = document.getElementById('inPersonBookingInputs');
+    const modeOnlineRadio = document.getElementById('sessionModeOnline');
+    const modeInPersonRadio = document.getElementById('sessionModeInPerson');
+    const venueSelect = document.getElementById('bookingVenueSelect');
+    const areaSelect = document.getElementById('bookingAreaSelect');
+    const modalErrorEl = document.getElementById('bookingModalError');
+
     if (!slotsList || !modalEl || !confirmBtn) return;
+
+    function syncInPersonVisibility() {
+        if (!inPersonInputs || !locWrap) return;
+        const isInPerson = Boolean(modeInPersonRadio && modeInPersonRadio.checked);
+        inPersonInputs.classList.toggle('d-none', !isInPerson);
+        modalErrorEl?.classList.add('d-none');
+    }
+
+    modeOnlineRadio?.addEventListener('change', syncInPersonVisibility);
+    modeInPersonRadio?.addEventListener('change', syncInPersonVisibility);
+    venueSelect?.addEventListener('change', () => modalErrorEl?.classList.add('d-none'));
+    areaSelect?.addEventListener('change', () => modalErrorEl?.classList.add('d-none'));
+    syncInPersonVisibility();
 
     let selectedSlotId = null;
     let selectedSlotBtn = null;
@@ -176,6 +197,36 @@
 
     confirmBtn.addEventListener('click', async () => {
         if (isSubmitting || !selectedSlotId) return;
+
+        const payload = { slot_id: selectedSlotId };
+        if (locWrap) {
+            const isInPerson = Boolean(modeInPersonRadio && modeInPersonRadio.checked);
+            payload.session_mode = isInPerson ? 'in_person' : 'online';
+            if (isInPerson) {
+                const venueVal = venueSelect ? venueSelect.value.trim() : '';
+                const areaVal = areaSelect ? Number(areaSelect.value || 0) : 0;
+                if (!venueVal) {
+                    if (modalErrorEl) {
+                        modalErrorEl.textContent = 'Please select a meeting venue for this in-person session.';
+                        modalErrorEl.classList.remove('d-none');
+                    }
+                    venueSelect?.focus();
+                    return;
+                }
+                if (!areaVal) {
+                    if (modalErrorEl) {
+                        modalErrorEl.textContent = 'Please select an area for this in-person session.';
+                        modalErrorEl.classList.remove('d-none');
+                    }
+                    areaSelect?.focus();
+                    return;
+                }
+                payload.venue_type = venueVal;
+                payload.location_id = areaVal;
+            }
+        }
+
+        modalErrorEl?.classList.add('d-none');
         isSubmitting = true;
 
         const targetBtn = selectedSlotBtn;
@@ -185,7 +236,7 @@
         try {
             await window.apiFetch('api/bookings', {
                 method: 'POST',
-                body: JSON.stringify({ slot_id: selectedSlotId }),
+                body: JSON.stringify(payload),
                 suppressErrorToast: true,
             });
 

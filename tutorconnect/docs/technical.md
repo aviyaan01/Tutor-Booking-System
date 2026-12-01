@@ -193,6 +193,43 @@ Per-student lesson completion records.
 | `lesson_id` | `INT UNSIGNED` | NO | — | `FK -> lessons(id) ON DELETE CASCADE` | Completed lesson ID |
 | `completed_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Completion timestamp |
 
+### 2.15 Verification, Trust & Location Tables (`database/verification.sql`)
+
+- **Altered Tables:**
+  - `users`: added `phone VARCHAR(20) NULL`, `email_verified_at DATETIME NULL`, `phone_verified_at DATETIME NULL`.
+  - `tutor_profiles`: added `tutor_type ENUM('teacher','student') NULL`, `institution_id INT UNSIGNED NULL` (FK `institutions`), `institution_other VARCHAR(150) NULL`, `institution_email VARCHAR(150) NULL`, `institution_email_verified_at DATETIME NULL`, `student_valid_until DATE NULL`, `teaching_venues SET('student_home','tutor_place','public_place','campus') NULL`, `is_adult_confirmed TINYINT(1) DEFAULT 0`, `verification_status ENUM('unverified','pending','verified','rejected','expired') DEFAULT 'unverified'`, `verification_submitted_at DATETIME NULL`.
+  - `bookings`: added `venue_type VARCHAR(20) NULL`, `location_id INT UNSIGNED NULL` (FK `locations`), `meeting_place VARCHAR(255) NULL`.
+- **New Tables:**
+  - `institutions(id, name, type, email_domain, is_active, created_at)`
+  - `locations(id, parent_id, name, level)` — 3-level Bangladesh hierarchy (`division` → `district` → `area`).
+  - `verification_documents(id, user_id, doc_type, file_path, original_name, id_hash, id_last4, consent_at, status, reject_reason, reviewed_by, reviewed_at, created_at)` — stores private files outside `public/`, salted SHA-256 `id_hash` + `id_last4` (never raw ID).
+  - `email_tokens(id, user_id, email, token_hash, purpose, expires_at, used_at, created_at)`
+  - `phone_otps(id, user_id, phone, code_hash, expires_at, attempts, created_at)`
+  - `tutor_locations(tutor_id, location_id)` — composite PK enforcing up to `MAX_TUTOR_AREAS` (`5`) areas per tutor.
+  - `audit_logs(id, admin_id, action, target_type, target_id, details, created_at)`
+  - `rate_limits(id, rate_key, created_at)`
+  - `reports(id, reporter_id, booking_id, target_user_id, reason, details, status, created_at)`
+
+### 2.16 Verification & Location Endpoints
+
+| Method & Route | Role | Description |
+|---|---|---|
+| `GET /tutor/verification` | Tutor | Verification Center (5-step checklist, Path A/B tabs, submit) |
+| `POST /tutor/type`, `POST /api/tutor/type` | Tutor | Save tutor type, institution, student expiry, 18+ confirmation |
+| `POST /api/verify/email/send`, `GET /verify/email/{token}` | Tutor / Public token | Send & consume 24h single-use hashed email verification links |
+| `POST /api/verify/phone/send`, `POST /api/verify/phone/confirm` | Tutor | Simulated 6-digit OTP send (rate-limited) & confirm (3-try lock) |
+| `GET /api/verify/documents`, `POST /api/verify/documents` | Tutor | List own doc statuses & multipart upload (max 5 MB, `finfo`) |
+| `POST /api/verify/submit` | Tutor | Server-authoritative submit (Path A instant verify / Path B pending) |
+| `GET /api/locations`, `GET /api/locations/search` | Public | Cascading Division/District/Area lookup & area path search |
+| `POST /api/tutor/locations` | Tutor | Save up to 5 teaching areas and venue types |
+| `POST /api/bookings/{id}/report` | Student / Tutor (party) | File safety/issue report on a booking and notify admins |
+| `GET /admin/verification`, `GET /api/admin/verification[/{userId}]` | Admin | Tabbed tutor verification queue & review modal detail |
+| `GET /admin/verification/file/{docId}` | Admin (403 otherwise) | Secure inline document streaming with `view_document` audit log |
+| `POST /api/admin/verification/{userId}/approve\|reject\|revoke` | Admin | Approve, reject (5–255 char reason), or revoke tutor verification |
+| `GET /admin/audit-log` | Admin | Read-only paginated admin audit log |
+| `GET /admin/institutions`, `/api/admin/institutions*` | Admin | Institutions directory CRUD with domain validation |
+| `GET /admin/locations`, `/api/admin/locations*` | Admin | Division → District → Area tree CRUD |
+
 ---
 
 ## 3. Entity-Relationship (ER) Diagram

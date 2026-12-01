@@ -150,3 +150,23 @@ CREATE TABLE IF NOT EXISTS rate_limits (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_rate_limits_key_time (rate_key, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. Booking safety / abuse reports submitted by students or tutors
+CREATE TABLE IF NOT EXISTS reports (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    reporter_id INT UNSIGNED NOT NULL,
+    booking_id INT UNSIGNED NOT NULL,
+    target_user_id INT UNSIGNED NOT NULL,
+    reason VARCHAR(100) NOT NULL,
+    details TEXT NULL,
+    status ENUM('open','reviewed','dismissed') NOT NULL DEFAULT 'open',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_reports_status_created (status, created_at),
+    INDEX idx_reports_booking (booking_id),
+    CONSTRAINT fk_reports_reporter
+        FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_reports_booking
+        FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+    CONSTRAINT fk_reports_target
+        FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

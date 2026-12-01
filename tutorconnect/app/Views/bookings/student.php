@@ -63,6 +63,36 @@ require dirname(__DIR__) . '/partials/page-header.php';
                             <span class="tc-meta-sep" aria-hidden="true">|</span>
                             <span class="fw-semibold text-body"><?= e($priceLabel) ?></span>
                         </div>
+                        <?php
+                        $bVenueLabels = [
+                            'student_home' => "Student's home",
+                            'tutor_place' => "Tutor's place",
+                            'public_place' => 'Public place',
+                            'campus' => 'Campus',
+                        ];
+                        $bVenue = (string) ($booking['venue_type'] ?? '');
+                        $bArea = (string) ($booking['area_path'] ?? '');
+                        $bPlace = (string) ($booking['meeting_place'] ?? '');
+                        $showFullLoc = in_array($status, ['confirmed', 'completed'], true);
+                        ?>
+                        <?php if ($showFullLoc && ($bVenue !== '' || $bArea !== '' || $bPlace !== '')): ?>
+                            <div class="small text-body-secondary mt-1">
+                                <i class="bi bi-geo-alt-fill text-primary me-1" aria-hidden="true"></i>
+                                <?php if ($bVenue !== '' && isset($bVenueLabels[$bVenue])): ?>
+                                    <span class="fw-semibold"><?= e($bVenueLabels[$bVenue]) ?></span>
+                                <?php endif; ?>
+                                <?php if ($bArea !== ''): ?>
+                                    <span><?= $bVenue !== '' ? ' · ' : '' ?><?= e($bArea) ?></span>
+                                <?php endif; ?>
+                                <?php if ($bPlace !== ''): ?>
+                                    <div class="mt-1"><strong>Meeting place:</strong> <?= e($bPlace) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        <?php elseif ($status === 'pending' && $bArea !== ''): ?>
+                            <div class="small text-body-secondary mt-1">
+                                <i class="bi bi-geo-alt me-1" aria-hidden="true"></i><?= e($bArea) ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <div class="tc-booking-right">
@@ -107,6 +137,16 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                     <span>Rated <?= (int) $booking['review_rating'] ?>/5</span>
                                 </span>
                             <?php endif; ?>
+
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary btn-sm js-report-booking-btn"
+                                data-booking-id="<?= (int) $booking['id'] ?>"
+                                title="Report an issue"
+                            >
+                                <i class="bi bi-flag" aria-hidden="true"></i>
+                                <span>Report</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -148,3 +188,6 @@ require dirname(__DIR__) . '/partials/page-header.php';
         </form>
     </div>
 </div>
+
+<?php require dirname(__DIR__) . '/partials/report_booking_modal.php'; ?>
+<script src="<?= e(asset('js/booking-report.js')) ?>" defer></script>

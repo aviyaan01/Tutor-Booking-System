@@ -297,6 +297,14 @@ class AdminVerificationController extends Controller
      */
     public function streamFile(string $docId): void
     {
+        // Strict 403 for both logged-out and non-admin callers on private file streaming route
+        $sessionUser = \App\Core\Session::user();
+        if (!$sessionUser || empty($sessionUser['id']) || ($sessionUser['role'] ?? '') !== 'admin') {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Forbidden';
+            exit;
+        }
         $admin = $this->requireRole(['admin'], false);
 
         if (!ctype_digit($docId) || (int) $docId <= 0) {

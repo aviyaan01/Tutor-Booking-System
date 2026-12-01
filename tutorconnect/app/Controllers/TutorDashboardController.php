@@ -28,6 +28,8 @@ class TutorDashboardController extends Controller
 
         $isVerified = false;
         $verificationStatus = VerificationStatus::UNVERIFIED;
+        $studentExpiryDaysLeft = null;
+        $studentValidUntil = null;
         $dashboard = [
             'stats' => ['pending' => 0, 'upcoming' => 0, 'completed' => 0, 'total_earnings' => 0.0],
             'pending' => [],
@@ -45,6 +47,21 @@ class TutorDashboardController extends Controller
                 if (!empty($details['verification_status'])) {
                     $verificationStatus = (string) $details['verification_status'];
                 }
+                if (
+                    ($details['tutor_type'] ?? '') === 'student'
+                    && $verificationStatus === VerificationStatus::VERIFIED
+                    && !empty($details['student_valid_until'])
+                ) {
+                    $validTs = strtotime((string) $details['student_valid_until'] . ' 00:00:00 UTC');
+                    $todayTs = strtotime(gmdate('Y-m-d') . ' 00:00:00 UTC');
+                    if ($validTs !== false && $todayTs !== false) {
+                        $daysLeft = (int) floor(($validTs - $todayTs) / 86400);
+                        if ($daysLeft >= 0 && $daysLeft < 30) {
+                            $studentExpiryDaysLeft = $daysLeft;
+                            $studentValidUntil = (string) $details['student_valid_until'];
+                        }
+                    }
+                }
             } catch (\Throwable $ve) {
                 // Keep compatibility if verification migration is not imported yet
             }
@@ -58,6 +75,8 @@ class TutorDashboardController extends Controller
             'user' => $tutor,
             'isVerified' => $isVerified,
             'verificationStatus' => $verificationStatus,
+            'studentExpiryDaysLeft' => $studentExpiryDaysLeft,
+            'studentValidUntil' => $studentValidUntil,
             'stats' => $dashboard['stats'],
             'pending' => $dashboard['pending'],
             'upcoming' => $dashboard['upcoming'],
