@@ -7,6 +7,8 @@ $navItems = [
     ['key' => 'courses', 'label' => 'Courses', 'icon' => 'bi-collection-play', 'href' => url('admin/courses'), 'badgeId' => 'sidebarPendingCoursesBadge'],
     ['key' => 'users', 'label' => 'Users', 'icon' => 'bi-people', 'href' => url('admin/users')],
     ['key' => 'subjects', 'label' => 'Subjects', 'icon' => 'bi-book', 'href' => url('admin/subjects')],
+    ['key' => 'institutions', 'label' => 'Institutions', 'icon' => 'bi-building', 'href' => url('admin/institutions')],
+    ['key' => 'locations', 'label' => 'Locations', 'icon' => 'bi-geo-alt', 'href' => url('admin/locations')],
     ['key' => 'audit_log', 'label' => 'Audit log', 'icon' => 'bi-journal-text', 'href' => url('admin/audit-log')],
 ];
 ?>

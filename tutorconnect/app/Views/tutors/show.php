@@ -119,6 +119,47 @@ foreach ($slotsByDate as $dayGroup) {
                                 <span class="tc-chip"><?= e((string) ($sub['name'] ?? '')) ?></span>
                             <?php endforeach; ?>
                         </div>
+
+                        <?php
+                        $tutorAreas = is_array($tutorAreas ?? null) ? $tutorAreas : [];
+                        $tutorVenues = is_array($tutorVenues ?? null) ? $tutorVenues : [];
+                        $venueLabels = [
+                            'student_home' => ["Student's home", 'bi-house-door'],
+                            'tutor_place' => ["Tutor's place", 'bi-door-open'],
+                            'public_place' => ['Public place', 'bi-cup-hot'],
+                            'campus' => ['Campus', 'bi-mortarboard'],
+                        ];
+                        $showsInPerson = in_array((string) ($tutor['mode'] ?? 'online'), ['offline', 'both'], true);
+                        ?>
+                        <?php if ($showsInPerson && (!empty($tutorAreas) || !empty($tutorVenues))): ?>
+                            <div class="mt-3 pt-3 border-top d-flex flex-column gap-2" id="publicTutorLocationsWrap">
+                                <?php if (!empty($tutorAreas)): ?>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="small fw-semibold text-body-secondary">Teaches in:</span>
+                                        <?php foreach ($tutorAreas as $area): ?>
+                                            <span class="tc-chip tc-chip-teal">
+                                                <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+                                                <span><?= e((string) ($area['path'] ?? ($area['name'] ?? ''))) ?></span>
+                                            </span>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+
+                                <?php if (!empty($tutorVenues)): ?>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="small fw-semibold text-body-secondary">Venues:</span>
+                                        <?php foreach ($tutorVenues as $vKey): ?>
+                                            <?php if (isset($venueLabels[$vKey])): ?>
+                                                <span class="tc-chip">
+                                                    <i class="bi <?= e($venueLabels[$vKey][1]) ?>" aria-hidden="true"></i>
+                                                    <span><?= e($venueLabels[$vKey][0]) ?></span>
+                                                </span>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
 

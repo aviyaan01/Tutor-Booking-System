@@ -9,9 +9,11 @@ use App\Controllers\Api\TutorApiController;
 use App\Core\Controller;
 use App\Core\Validator;
 use App\Models\Availability;
+use App\Models\Location;
 use App\Models\Review;
 use App\Models\Slot;
 use App\Models\Subject;
+use App\Models\TutorLocation;
 use App\Models\TutorProfile;
 use App\Services\BookingService;
 
@@ -22,10 +24,17 @@ class TutorController extends Controller
         try {
             $filters = TutorApiController::parseParams($_GET);
             $subjectModel = new Subject();
+            $districts = [];
+            try {
+                $districts = (new Location())->allDistricts();
+            } catch (\Throwable $le) {
+                $districts = [];
+            }
 
             $this->render('tutors/index', [
                 'pageTitle' => 'Find a Tutor',
                 'subjects' => $subjectModel->allActive(),
+                'districts' => $districts,
                 'filters' => $filters,
             ]);
         } catch (\Throwable $e) {
@@ -78,16 +87,28 @@ class TutorController extends Controller
 
             $reviews = (new Review())->getForTutor($tutorId);
             $badges = [];
+            $tutorAreas = [];
+            $tutorVenues = [];
             try {
                 $badges = $tutorModel->badges($tutorId);
+                $tutorAreas = (new TutorLocation())->forTutor($tutorId);
+                $vDetails = $tutorModel->findVerificationDetails($tutorId);
+                $rawVenues = trim((string) ($vDetails['teaching_venues'] ?? ''));
+                if ($rawVenues !== '') {
+                    $tutorVenues = array_values(array_filter(array_map('trim', explode(',', $rawVenues))));
+                }
             } catch (\Throwable $be) {
                 $badges = [];
+                $tutorAreas = [];
+                $tutorVenues = [];
             }
 
             $this->render('tutors/show', [
                 'pageTitle' => $tutor['name'] . ' — Tutor Profile',
                 'tutor' => $tutor,
                 'badges' => $badges,
+                'tutorAreas' => $tutorAreas,
+                'tutorVenues' => $tutorVenues,
                 'slotsByDate' => $slotsByDate,
                 'reviews' => $reviews,
             ]);

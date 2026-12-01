@@ -14,6 +14,7 @@ class TutorApiController extends Controller
 
     private const ALLOWED_MODES = ['online', 'offline', 'both'];
     private const ALLOWED_SORTS = ['rating', 'price_asc', 'price_desc', 'newest'];
+    private const ALLOWED_VENUES = ['student_home', 'tutor_place', 'public_place', 'campus'];
 
     public function index(): void
     {
@@ -84,6 +85,27 @@ class TutorApiController extends Controller
             $page = max(1, min(1000, (int) $rawPage));
         }
 
+        $area = null;
+        $rawArea = trim((string) ($query['area'] ?? ''));
+        if ($rawArea !== '' && ctype_digit($rawArea)) {
+            $parsedArea = (int) $rawArea;
+            if ($parsedArea > 0) {
+                $area = min($parsedArea, 10000000);
+            }
+        }
+
+        $district = null;
+        $rawDistrict = trim((string) ($query['district'] ?? ''));
+        if ($rawDistrict !== '' && ctype_digit($rawDistrict)) {
+            $parsedDistrict = (int) $rawDistrict;
+            if ($parsedDistrict > 0) {
+                $district = min($parsedDistrict, 10000000);
+            }
+        }
+
+        $rawVenue = strtolower(trim((string) ($query['venue'] ?? '')));
+        $venue = in_array($rawVenue, self::ALLOWED_VENUES, true) ? $rawVenue : '';
+
         return [
             'q' => $q,
             'subject' => $subject,
@@ -92,6 +114,9 @@ class TutorApiController extends Controller
             'mode' => $mode,
             'sort' => $sort,
             'page' => $page,
+            'area' => $area,
+            'district' => $district,
+            'venue' => $venue,
         ];
     }
 }

@@ -62,12 +62,16 @@ $router->get('/admin/audit-log', 'AdminVerificationController@auditLog');
 $router->get('/admin/courses', 'AdminCourseController@index');
 $router->get('/admin/users', 'AdminController@users');
 $router->get('/admin/subjects', 'AdminController@subjects');
+$router->get('/admin/institutions', 'AdminDirectoryController@institutions');
+$router->get('/admin/locations', 'AdminDirectoryController@locations');
 
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
+    $router->get('/locations', 'Api\LocationApiController@children');
+    $router->get('/locations/search', 'Api\LocationApiController@search');
     $router->get('/courses', 'Api\CourseApiController@index');
     $router->post('/courses/{id}/enroll', 'EnrollmentController@apiEnrollFree');
     $router->post('/checkout/{courseId}/pay', 'EnrollmentController@apiPay');
@@ -88,6 +92,7 @@ $router->group('/api', function (Router $router): void {
 
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
     $router->post('/tutor/type', 'TutorDashboardController@apiSaveType');
+    $router->post('/tutor/locations', 'TutorDashboardController@apiSaveLocations');
     $router->post('/verify/email/send', 'VerificationController@apiSendEmail');
     $router->post('/verify/phone/send', 'VerificationController@apiSendPhoneOtp');
     $router->post('/verify/phone/confirm', 'VerificationController@apiConfirmPhoneOtp');
@@ -128,6 +133,17 @@ $router->group('/api', function (Router $router): void {
     $router->post('/admin/subjects/{id}/update', 'AdminController@apiUpdateSubject');
     $router->post('/admin/subjects/{id}/toggle', 'AdminController@apiToggleSubject');
     $router->post('/admin/subjects/{id}/delete', 'AdminController@apiDeleteSubject');
+
+    $router->get('/admin/institutions', 'AdminDirectoryController@apiInstitutions');
+    $router->post('/admin/institutions', 'AdminDirectoryController@apiCreateInstitution');
+    $router->post('/admin/institutions/{id}/update', 'AdminDirectoryController@apiUpdateInstitution');
+    $router->post('/admin/institutions/{id}/toggle', 'AdminDirectoryController@apiToggleInstitution');
+    $router->post('/admin/institutions/{id}/delete', 'AdminDirectoryController@apiDeleteInstitution');
+
+    $router->get('/admin/locations', 'AdminDirectoryController@apiLocations');
+    $router->post('/admin/locations', 'AdminDirectoryController@apiCreateLocation');
+    $router->post('/admin/locations/{id}/rename', 'AdminDirectoryController@apiRenameLocation');
+    $router->post('/admin/locations/{id}/delete', 'AdminDirectoryController@apiDeleteLocation');
 
     $router->get('/admin/courses', 'AdminCourseController@apiList');
     $router->get('/admin/courses/{id}', 'AdminCourseController@apiDetail');

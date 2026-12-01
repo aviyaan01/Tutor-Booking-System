@@ -856,7 +856,7 @@ class VerificationController extends Controller
             $step4Status = 'todo';
         }
 
-        // Step 5: Teaching areas (placeholder until Step 11; done for online-only or if areas already saved)
+        // Step 5: Teaching areas & venues (done for online-only or when >= 1 area and >= 1 venue saved)
         $mode = strtolower(trim((string) ($profile['mode'] ?? 'online')));
         $savedAreas = [];
         try {
@@ -864,7 +864,9 @@ class VerificationController extends Controller
         } catch (\Throwable $e) {
             $savedAreas = [];
         }
-        $step5Status = ($mode === 'online' || !empty($savedAreas)) ? 'done' : 'todo';
+        $rawVenues = trim((string) ($details['teaching_venues'] ?? ''));
+        $savedVenues = $rawVenues !== '' ? array_values(array_filter(array_map('trim', explode(',', $rawVenues)))) : [];
+        $step5Status = ($mode === 'online' || (!empty($savedAreas) && !empty($savedVenues))) ? 'done' : 'todo';
 
         // Missing requirements for server-side submission
         $missing = $step1Missing;
@@ -939,6 +941,8 @@ class VerificationController extends Controller
             'required_doc_type' => $requiredDocType,
             'reject_reason' => $latestRejectReason,
             'mode' => $mode,
+            'saved_areas' => $savedAreas,
+            'saved_venues' => $savedVenues,
             'saved_areas_count' => count($savedAreas),
         ];
     }

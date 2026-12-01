@@ -10,11 +10,15 @@ $filters = $filters ?? [
     'sort' => 'rating',
     'page' => 1,
 ];
+$districts = $districts ?? [];
 $selectedSubject = $filters['subject'] !== null ? (string) $filters['subject'] : '';
 $selectedMinRating = $filters['min_rating'] !== null ? rtrim(rtrim(number_format((float) $filters['min_rating'], 2, '.', ''), '0'), '.') : '';
 $selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((float) $filters['max_price'], 2, '.', ''), '0'), '.') : '';
 $selectedMode = (string) ($filters['mode'] ?? '');
 $selectedSort = (string) ($filters['sort'] ?? 'rating');
+$selectedDistrict = !empty($filters['district']) ? (string) (int) $filters['district'] : '';
+$selectedArea = !empty($filters['area']) ? (string) (int) $filters['area'] : '';
+$selectedVenue = (string) ($filters['venue'] ?? '');
 
 $headerEyebrow = 'Tutor directory';
 $headerTitle = 'Find a verified tutor';
@@ -114,6 +118,54 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                 <option value="online" <?= $selectedMode === 'online' ? 'selected' : '' ?>>Online</option>
                                 <option value="offline" <?= $selectedMode === 'offline' ? 'selected' : '' ?>>In-person</option>
                                 <option value="both" <?= $selectedMode === 'both' ? 'selected' : '' ?>>Online &amp; in-person</option>
+                            </select>
+                        </div>
+
+                        <!-- In-person Area & Venue Filters -->
+                        <div class="mb-3 pt-2 border-top" id="filterLocationGroup">
+                            <label for="filterAreaSearch" class="form-label small fw-semibold">Area (in-person)</label>
+                            <div class="position-relative mb-2">
+                                <input
+                                    type="search"
+                                    class="form-control form-control-sm"
+                                    id="filterAreaSearch"
+                                    placeholder="Quick search area..."
+                                    autocomplete="off"
+                                >
+                                <div id="filterAreaSearchResults" class="list-group mt-1 shadow-sm d-none" role="listbox" aria-label="Area suggestions"></div>
+                            </div>
+
+                            <label for="filterDistrict" class="form-label small text-body-secondary mb-1">District</label>
+                            <select class="form-select form-select-sm mb-2" id="filterDistrict" name="district">
+                                <option value="">Any district</option>
+                                <?php foreach ($districts as $dist): ?>
+                                    <?php $did = (string) (int) $dist['id']; ?>
+                                    <option value="<?= e($did) ?>" <?= $selectedDistrict === $did ? 'selected' : '' ?>>
+                                        <?= e((string) $dist['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+
+                            <label for="filterArea" class="form-label small text-body-secondary mb-1">Area</label>
+                            <select
+                                class="form-select form-select-sm"
+                                id="filterArea"
+                                name="area"
+                                data-initial-area="<?= e($selectedArea) ?>"
+                                <?= $selectedDistrict === '' ? 'disabled' : '' ?>
+                            >
+                                <option value="">Any area</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterVenue" class="form-label small fw-semibold">Meeting venue</label>
+                            <select class="form-select form-select-sm" id="filterVenue" name="venue">
+                                <option value="">Any venue</option>
+                                <option value="student_home" <?= $selectedVenue === 'student_home' ? 'selected' : '' ?>>Student's home</option>
+                                <option value="tutor_place" <?= $selectedVenue === 'tutor_place' ? 'selected' : '' ?>>Tutor's place</option>
+                                <option value="public_place" <?= $selectedVenue === 'public_place' ? 'selected' : '' ?>>Public place</option>
+                                <option value="campus" <?= $selectedVenue === 'campus' ? 'selected' : '' ?>>Campus</option>
                             </select>
                         </div>
 

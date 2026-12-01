@@ -633,34 +633,24 @@ require dirname(__DIR__) . '/partials/page-header.php';
             </div>
         </section>
 
-        <!-- Step 5: Teaching areas (placeholder until Step 11) -->
+        <!-- Step 5: Teaching areas & venues -->
         <section class="card tc-card" id="stepAreasCard" aria-labelledby="stepAreasHeading">
             <div class="card-body p-4">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <div>
                         <span class="tc-eyebrow mb-1">Step 5</span>
                         <h2 id="stepAreasHeading" class="tc-section-serif h4 mb-0">Teaching areas &amp; venues</h2>
                     </div>
-                    <?= $renderStepChip((string) ($steps['areas'] ?? 'todo')) ?>
+                    <?= $renderStepChip((string) ($steps['areas'] ?? 'todo'), 'stepAreasStatusChip') ?>
                 </div>
 
-                <?php if ($mode === 'online'): ?>
-                    <p class="small text-body-secondary mb-2">
-                        Your teaching mode is set to <strong>Online only</strong>, so no in-person teaching areas are required.
-                    </p>
-                <?php elseif ($savedAreasCount > 0): ?>
-                    <p class="small text-body-secondary mb-2">
-                        You have <strong><?= $savedAreasCount ?></strong> teaching area(s) saved for in-person sessions.
-                    </p>
-                <?php else: ?>
-                    <p class="small text-body-secondary mb-2">
-                        In-person teaching areas and meeting venue preferences will be configurable on your tutor profile soon. You can still submit your verification now.
-                    </p>
-                <?php endif; ?>
-
-                <a href="<?= e(url('tutor/profile')) ?>" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Manage teaching mode &amp; profile
-                </a>
+                <?php
+                $pickerMode = $mode;
+                $pickerSavedAreas = is_array($checklist['saved_areas'] ?? null) ? $checklist['saved_areas'] : [];
+                $pickerSavedVenues = is_array($checklist['saved_venues'] ?? null) ? $checklist['saved_venues'] : [];
+                $pickerWatchModeSelect = false;
+                require dirname(__DIR__) . '/partials/tutor_locations_picker.php';
+                ?>
             </div>
         </section>
     </div>
@@ -741,3 +731,4 @@ require dirname(__DIR__) . '/partials/page-header.php';
 </div>
 
 <script src="<?= e(asset('js/tutor-verification.js')) ?>" defer></script>
+<script src="<?= e(asset('js/tutor-locations.js')) ?>" defer></script>

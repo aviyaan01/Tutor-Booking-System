@@ -13,6 +13,7 @@ use App\Models\Booking;
 use App\Models\Institution;
 use App\Models\Slot;
 use App\Models\Subject;
+use App\Models\TutorLocation;
 use App\Models\TutorProfile;
 use App\Models\User;
 use App\Services\FileUploader;
@@ -80,11 +81,13 @@ class TutorDashboardController extends Controller
             $institutions = [];
             $verifDetails = [];
             $badges = [];
+            $savedAreas = [];
             try {
                 $institutions = (new Institution())->activeList();
                 $verifDetails = $profileModel->findVerificationDetails((int) $tutor['id']);
                 $profile = array_merge($profile, $verifDetails);
                 $badges = $profileModel->badges((int) $tutor['id']);
+                $savedAreas = (new TutorLocation())->forTutor((int) $tutor['id']);
             } catch (\Throwable $ve) {
                 log_error('TutorDashboardController::showProfile verification details skipped', $ve);
             }
@@ -107,6 +110,7 @@ class TutorDashboardController extends Controller
                 'subjects' => $subjects,
                 'institutions' => $institutions,
                 'badges' => $badges,
+                'savedAreas' => $savedAreas,
                 'selectedSubjectIds' => $selectedSubjectIds,
                 'errors' => is_array($errors) ? $errors : [],
                 'typeErrors' => is_array($typeErrors) ? $typeErrors : [],
@@ -699,6 +703,107 @@ class TutorDashboardController extends Controller
                 'old' => $old,
                 'data' => [],
             ];
+        }
+    }
+
+    /**
+     * POST /api/tutor/locations — save offline/both tutor's teaching areas (max 5) and venue types.
+     */
+    public function apiSaveLocations(): void
+    {
+        $tutor = $this->requireRole(['tutor'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        $tutorId = (int) $tutor['id'];
+        $rawIds = $body['location_ids'] ?? ($_POST['location_ids'] ?? []);
+        $rawVenues = $body['venues'] ?? ($_POST['venues'] ?? []);
+
+        if (!is_array($rawIds)) {
+            $this->json(false, 'location_ids must be an array of area IDs.', null, 422);
+        }
+        if (!is_array($rawVenues)) {
+            $this->json(false, 'venues must be an array of venue types.', null, 422);
+        }
+
+        $allowedVenues = ['student_home', 'tutor_place', 'public_place', 'campus'];
+        $cleanVenues = [];
+        foreach ($rawVenues as $v) {
+            $val = strtolower(trim((string) $v));
+            if ($val === '') {
+                continue;
+            }
+            if (!in_array($val, $allowedVenues, true)) {
+                $this->json(false, "Invalid teaching venue '{$val}'.", null, 422);
+            }
+            if (!in_array($val, $cleanVenues, true)) {
+                $cleanVenues[] = $val;
+            }
+        }
+
+        $cleanIds = [];
+        foreach ($rawIds as $id) {
+            if (!is_numeric($id) || (int) $id <= 0) {
+                $this->json(false, 'All selected location IDs must be valid positive integers.', null, 422);
+            }
+            $intId = (int) $id;
+            if (!in_array($intId, $cleanIds, true)) {
+                $cleanIds[] = $intId;
+            }
+        }
+
+        $maxAreas = defined('MAX_TUTOR_AREAS') ? (int) MAX_TUTOR_AREAS : 5;
+        if (count($cleanIds) > $maxAreas) {
+            $this->json(false, "You can select at most {$maxAreas} teaching areas.", null, 422);
+        }
+
+        try {
+            $pdo = \App\Core\Database::getConnection();
+            $profileModel = new TutorProfile($pdo);
+            $profile = $profileModel->findByUserId($tutorId);
+            $mode = strtolower(trim((string) ($profile['mode'] ?? 'online')));
+
+            if (in_array($mode, ['offline', 'both'], true)) {
+                if (empty($cleanIds)) {
+                    $this->json(false, 'Please select at least 1 teaching area for in-person sessions.', null, 422);
+                }
+                if (empty($cleanVenues)) {
+                    $this->json(false, 'Please select at least 1 teaching venue for in-person sessions.', null, 422);
+                }
+            }
+
+            $locModel = new TutorLocation($pdo);
+
+            $pdo->beginTransaction();
+            try {
+                $locModel->replaceForTutor($tutorId, $cleanIds);
+                $profileModel->saveVerificationState($tutorId, [
+                    'teaching_venues' => $cleanVenues,
+                ]);
+                $pdo->commit();
+            } catch (\InvalidArgumentException $iae) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                $this->json(false, $iae->getMessage(), null, 422);
+            } catch (\Throwable $txErr) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $txErr;
+            }
+
+            $savedAreas = $locModel->forTutor($tutorId);
+
+            $this->json(true, 'Teaching areas and venues saved.', [
+                'areas' => $savedAreas,
+                'venues' => $cleanVenues,
+                'count' => count($savedAreas),
+                'max_areas' => $maxAreas,
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('TutorDashboardController::apiSaveLocations failed', $e);
+            $this->json(false, 'Could not save teaching areas right now. Please try again.', null, 500);
         }
     }
 }

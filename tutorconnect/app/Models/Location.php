@@ -11,6 +11,119 @@ use PDO;
 
 class Location extends Model
 {
+    public const VALID_LEVELS = ['division', 'district', 'area'];
+
+    /**
+     * Return all locations with child, tutor_locations, and bookings usage counts for admin tree view.
+     */
+    public function allWithUsage(): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT l.id, l.parent_id, l.name, l.level,
+                    (SELECT COUNT(*) FROM locations c WHERE c.parent_id = l.id) AS child_count,
+                    (SELECT COUNT(*) FROM tutor_locations tl WHERE tl.location_id = l.id) AS tutor_count,
+                    (SELECT COUNT(*) FROM bookings b WHERE b.location_id = l.id) AS booking_count
+             FROM locations l
+             ORDER BY l.name ASC, l.id ASC'
+        );
+        $stmt->execute();
+
+        return array_map(function (array $row): array {
+            $norm = $this->normalizeRow($row);
+            $norm['child_count'] = (int) ($row['child_count'] ?? 0);
+            $norm['tutor_count'] = (int) ($row['tutor_count'] ?? 0);
+            $norm['booking_count'] = (int) ($row['booking_count'] ?? 0);
+            return $norm;
+        }, $stmt->fetchAll());
+    }
+
+    /**
+     * Check whether a location with the same name already exists under the same parent (case-insensitive).
+     */
+    public function existsUnderParent(?int $parentId, string $name, ?int $excludeId = null): bool
+    {
+        $clean = strtolower(trim($name));
+        if ($parentId === null) {
+            if ($excludeId !== null) {
+                $stmt = $this->db()->prepare(
+                    'SELECT 1 FROM locations WHERE parent_id IS NULL AND LOWER(name) = ? AND id <> ? LIMIT 1'
+                );
+                $stmt->execute([$clean, $excludeId]);
+            } else {
+                $stmt = $this->db()->prepare(
+                    'SELECT 1 FROM locations WHERE parent_id IS NULL AND LOWER(name) = ? LIMIT 1'
+                );
+                $stmt->execute([$clean]);
+            }
+        } else {
+            if ($excludeId !== null) {
+                $stmt = $this->db()->prepare(
+                    'SELECT 1 FROM locations WHERE parent_id = ? AND LOWER(name) = ? AND id <> ? LIMIT 1'
+                );
+                $stmt->execute([$parentId, $clean, $excludeId]);
+            } else {
+                $stmt = $this->db()->prepare(
+                    'SELECT 1 FROM locations WHERE parent_id = ? AND LOWER(name) = ? LIMIT 1'
+                );
+                $stmt->execute([$parentId, $clean]);
+            }
+        }
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /**
+     * Create a new location and return its inserted ID.
+     */
+    public function create(?int $parentId, string $name, string $level): int
+    {
+        $stmt = $this->db()->prepare(
+            'INSERT INTO locations (parent_id, name, level) VALUES (?, ?, ?)'
+        );
+        $stmt->execute([$parentId, trim($name), strtolower(trim($level))]);
+        return (int) $this->db()->lastInsertId();
+    }
+
+    /**
+     * Rename an existing location.
+     */
+    public function rename(int $id, string $name): bool
+    {
+        $stmt = $this->db()->prepare('UPDATE locations SET name = ? WHERE id = ?');
+        return $stmt->execute([trim($name), $id]);
+    }
+
+    /**
+     * Return usage counts blocking deletion (children, tutor_locations, bookings).
+     *
+     * @return array{children:int, tutors:int, bookings:int}
+     */
+    public function usageCounts(int $id): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT
+                (SELECT COUNT(*) FROM locations WHERE parent_id = ?) AS children,
+                (SELECT COUNT(*) FROM tutor_locations WHERE location_id = ?) AS tutors,
+                (SELECT COUNT(*) FROM bookings WHERE location_id = ?) AS bookings'
+        );
+        $stmt->execute([$id, $id, $id]);
+        $row = $stmt->fetch() ?: [];
+        return [
+            'children' => (int) ($row['children'] ?? 0),
+            'tutors' => (int) ($row['tutors'] ?? 0),
+            'bookings' => (int) ($row['bookings'] ?? 0),
+        ];
+    }
+
+    /**
+     * Delete a location by ID.
+     */
+    public function delete(int $id): bool
+    {
+        $stmt = $this->db()->prepare('DELETE FROM locations WHERE id = ?');
+        $stmt->execute([$id]);
+        return $stmt->rowCount() > 0;
+    }
+
     /**
      * Return direct children of $parentId (or top-level divisions when $parentId is null).
      */
@@ -87,6 +200,26 @@ class Location extends Model
         }
 
         return implode(' > ', $parts);
+    }
+
+    /**
+     * Return all district-level locations with their parent division name, ordered alphabetically.
+     */
+    public function allDistricts(): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT d.id, d.parent_id, d.name, d.level, v.name AS division_name
+             FROM locations d
+             LEFT JOIN locations v ON v.id = d.parent_id
+             WHERE d.level = ?
+             ORDER BY d.name ASC'
+        );
+        $stmt->execute(['district']);
+        return array_map(function (array $row): array {
+            $norm = $this->normalizeRow($row);
+            $norm['division_name'] = $row['division_name'] ?? null;
+            return $norm;
+        }, $stmt->fetchAll());
     }
 
     /**

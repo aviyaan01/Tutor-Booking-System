@@ -22,18 +22,32 @@
     const minRatingSelect = document.getElementById('filterMinRating');
     const maxPriceInput = document.getElementById('filterMaxPrice');
     const modeSelect = document.getElementById('filterMode');
+    const districtSelect = document.getElementById('filterDistrict');
+    const areaSelect = document.getElementById('filterArea');
+    const areaSearchInput = document.getElementById('filterAreaSearch');
+    const areaSearchResults = document.getElementById('filterAreaSearchResults');
+    const venueSelect = document.getElementById('filterVenue');
     const sortSelect = document.getElementById('filterSort');
     const sortSidebarSelect = document.getElementById('filterSortSidebar');
     const resetBtn = document.getElementById('resetTutorFiltersBtn');
 
     let currentPage = 1;
     let debounceTimer = null;
+    let areaSearchTimer = null;
     let activeAbort = null;
+    let selectedAreaLabel = '';
 
     const MODE_LABELS = {
         online: 'Online',
         offline: 'In-person',
         both: 'Online & in-person',
+    };
+
+    const VENUE_LABELS = {
+        student_home: "Student's home",
+        tutor_place: "Tutor's place",
+        public_place: 'Public place',
+        campus: 'Campus',
     };
 
     const AVATAR_CLASSES = ['tc-avatar-teal', 'tc-avatar-ink', 'tc-avatar-coral'];
@@ -146,7 +160,29 @@
             verifiedChip.appendChild(document.createTextNode('Verified'));
             nameRow.appendChild(verifiedChip);
         }
+
+        if (tutor.tutor_type_label) {
+            nameRow.appendChild(createEl('span', 'tc-chip', tutor.tutor_type_label));
+        }
+
+        if (tutor.matches_area) {
+            const matchChip = createEl('span', 'tc-badge tc-badge-confirmed');
+            const pin = createEl('i', 'bi bi-geo-alt-fill me-1');
+            pin.setAttribute('aria-hidden', 'true');
+            matchChip.appendChild(pin);
+            matchChip.appendChild(document.createTextNode('Teaches in your area'));
+            nameRow.appendChild(matchChip);
+        }
         info.appendChild(nameRow);
+
+        if (tutor.institution_name) {
+            const instRow = createEl('div', 'small text-body-secondary mb-1 text-truncate');
+            const mIcon = createEl('i', 'bi bi-mortarboard me-1');
+            mIcon.setAttribute('aria-hidden', 'true');
+            instRow.appendChild(mIcon);
+            instRow.appendChild(document.createTextNode(tutor.institution_name));
+            info.appendChild(instRow);
+        }
 
         const ratingRow = createEl('div', 'tc-tutor-card-rating');
         const avgRating = Number(tutor.avg_rating || 0);
@@ -176,6 +212,24 @@
             subjectsWrap.appendChild(createEl('span', 'small text-muted', 'General tutoring'));
         }
         body.appendChild(subjectsWrap);
+
+        // Up to 2 area chips + "+N" for in-person tutors
+        const areas = Array.isArray(tutor.areas) ? tutor.areas : [];
+        if (areas.length > 0) {
+            const areasWrap = createEl('div', 'd-flex flex-wrap align-items-center gap-1 mb-2');
+            areas.slice(0, 2).forEach((area) => {
+                const aChip = createEl('span', 'tc-chip tc-chip-teal');
+                const pin = createEl('i', 'bi bi-geo-alt me-1');
+                pin.setAttribute('aria-hidden', 'true');
+                aChip.appendChild(pin);
+                aChip.appendChild(document.createTextNode(area.name || ''));
+                areasWrap.appendChild(aChip);
+            });
+            if (areas.length > 2) {
+                areasWrap.appendChild(createEl('span', 'tc-chip', `+${areas.length - 2}`));
+            }
+            body.appendChild(areasWrap);
+        }
 
         // Bio clamped to 2 lines in muted text
         const rawBio = String(tutor.bio || '').trim();
@@ -267,21 +321,51 @@
         const box = createEl('div', 'card tc-state-card text-center');
         const body = createEl('div', 'card-body py-5 px-4');
 
+        const hasLocationFilter = Boolean((areaSelect?.value || '') !== '' || (districtSelect?.value || '') !== '');
+
         const iconWrap = createEl('div', 'tc-state-icon mx-auto mb-3');
-        const icon = createEl('i', 'bi bi-search');
+        const icon = createEl('i', hasLocationFilter ? 'bi bi-geo-alt' : 'bi bi-search');
         icon.setAttribute('aria-hidden', 'true');
         iconWrap.appendChild(icon);
         body.appendChild(iconWrap);
 
-        body.appendChild(createEl('h2', 'tc-state-title mb-2', 'No tutors match your filters'));
         body.appendChild(
-            createEl('p', 'text-muted small mb-4 mx-auto tc-state-desc', 'Try removing a filter, widening your maximum hourly rate, or searching another subject.')
+            createEl('h2', 'tc-state-title mb-2', hasLocationFilter ? 'No tutors in this area yet' : 'No tutors match your filters')
+        );
+        body.appendChild(
+            createEl(
+                'p',
+                'text-muted small mb-4 mx-auto tc-state-desc',
+                hasLocationFilter
+                    ? 'No tutors in this area yet. Try a nearby area or online tutors.'
+                    : 'Try removing a filter, widening your maximum hourly rate, or searching another subject.'
+            )
         );
 
-        const clearBtn = createEl('button', 'btn btn-primary', 'Clear filters');
+        const actionsWrap = createEl('div', 'd-flex flex-wrap justify-content-center gap-2');
+        if (hasLocationFilter) {
+            const onlineBtn = createEl('button', 'btn btn-primary', 'Show online tutors');
+            onlineBtn.type = 'button';
+            onlineBtn.addEventListener('click', () => {
+                if (districtSelect) districtSelect.value = '';
+                if (areaSelect) {
+                    areaSelect.innerHTML = '<option value="">Any area</option>';
+                    areaSelect.disabled = true;
+                    areaSelect.value = '';
+                }
+                selectedAreaLabel = '';
+                if (venueSelect) venueSelect.value = '';
+                if (modeSelect) modeSelect.value = 'online';
+                loadTutors(1);
+            });
+            actionsWrap.appendChild(onlineBtn);
+        }
+
+        const clearBtn = createEl('button', hasLocationFilter ? 'btn btn-outline-secondary' : 'btn btn-primary', 'Clear filters');
         clearBtn.type = 'button';
         clearBtn.addEventListener('click', resetFilters);
-        body.appendChild(clearBtn);
+        actionsWrap.appendChild(clearBtn);
+        body.appendChild(actionsWrap);
 
         box.appendChild(body);
         col.appendChild(box);
@@ -359,6 +443,45 @@
                 label: `Mode: ${MODE_LABELS[modeVal] || modeVal}`,
                 remove: () => {
                     if (modeSelect) modeSelect.value = '';
+                },
+            });
+        }
+
+        const districtVal = districtSelect?.value || '';
+        if (districtVal !== '') {
+            const distLabel = districtSelect.options[districtSelect.selectedIndex]?.textContent?.trim() || 'District';
+            chips.push({
+                label: `District: ${distLabel}`,
+                remove: () => {
+                    if (districtSelect) districtSelect.value = '';
+                    if (areaSelect) {
+                        areaSelect.innerHTML = '<option value="">Any area</option>';
+                        areaSelect.disabled = true;
+                        areaSelect.value = '';
+                    }
+                    selectedAreaLabel = '';
+                },
+            });
+        }
+
+        const areaVal = areaSelect?.value || '';
+        if (areaVal !== '') {
+            const areaLabel = areaSelect.options[areaSelect.selectedIndex]?.textContent?.trim() || selectedAreaLabel || 'Area';
+            chips.push({
+                label: `Area: ${areaLabel}`,
+                remove: () => {
+                    if (areaSelect) areaSelect.value = '';
+                    selectedAreaLabel = '';
+                },
+            });
+        }
+
+        const venueVal = venueSelect?.value || '';
+        if (venueVal !== '') {
+            chips.push({
+                label: `Venue: ${VENUE_LABELS[venueVal] || venueVal}`,
+                remove: () => {
+                    if (venueSelect) venueSelect.value = '';
                 },
             });
         }
@@ -475,6 +598,9 @@
         params.set('min_rating', minRatingSelect?.value || '');
         params.set('max_price', (maxPriceInput?.value || '').trim());
         params.set('mode', modeSelect?.value || '');
+        params.set('district', districtSelect?.value || '');
+        params.set('area', areaSelect?.value || '');
+        params.set('venue', venueSelect?.value || '');
         params.set('sort', sortSelect?.value || 'rating');
         params.set('page', String(page));
         return params;
@@ -544,6 +670,9 @@
         const minRating = params.get('min_rating') || '';
         const maxPrice = (params.get('max_price') || '').trim();
         const mode = params.get('mode') || '';
+        const district = params.get('district') || '';
+        const area = params.get('area') || '';
+        const venue = params.get('venue') || '';
         const sort = params.get('sort') || 'rating';
 
         if (q !== '') cleanParams.set('q', q);
@@ -551,6 +680,9 @@
         if (minRating !== '') cleanParams.set('min_rating', minRating);
         if (maxPrice !== '') cleanParams.set('max_price', maxPrice);
         if (mode !== '') cleanParams.set('mode', mode);
+        if (district !== '') cleanParams.set('district', district);
+        if (area !== '') cleanParams.set('area', area);
+        if (venue !== '') cleanParams.set('venue', venue);
         if (sort !== '' && sort !== 'rating') cleanParams.set('sort', sort);
         if (resolvedPage > 1) cleanParams.set('page', String(resolvedPage));
 
@@ -569,10 +701,127 @@
         if (minRatingSelect) minRatingSelect.value = '';
         if (maxPriceInput) maxPriceInput.value = '';
         if (modeSelect) modeSelect.value = '';
+        if (districtSelect) districtSelect.value = '';
+        if (areaSelect) {
+            areaSelect.innerHTML = '<option value="">Any area</option>';
+            areaSelect.disabled = true;
+            areaSelect.value = '';
+        }
+        if (areaSearchInput) areaSearchInput.value = '';
+        areaSearchResults?.classList.add('d-none');
+        selectedAreaLabel = '';
+        if (venueSelect) venueSelect.value = '';
         if (sortSelect) sortSelect.value = 'rating';
         if (sortSidebarSelect) sortSidebarSelect.value = 'rating';
         loadTutors(1);
     }
+
+    async function loadAreasForDistrict(districtId, preselectAreaId = '') {
+        if (!areaSelect) return;
+        areaSelect.innerHTML = '<option value="">Any area</option>';
+        areaSelect.disabled = true;
+        if (!districtId) return;
+
+        try {
+            const resp = await fetch(buildAppUrl(`api/locations?parent_id=${encodeURIComponent(districtId)}`), {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const payload = await resp.json();
+            const list = Array.isArray(payload?.data?.locations) ? payload.data.locations : [];
+            list.forEach((area) => {
+                const opt = document.createElement('option');
+                opt.value = String(area.id);
+                opt.textContent = area.name;
+                areaSelect.appendChild(opt);
+            });
+            areaSelect.disabled = list.length === 0;
+            if (preselectAreaId) {
+                areaSelect.value = String(preselectAreaId);
+            }
+        } catch (_) {
+            // Keep disabled on network error
+        }
+    }
+
+    districtSelect?.addEventListener('change', async () => {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        selectedAreaLabel = '';
+        await loadAreasForDistrict(districtSelect.value, '');
+        loadTutors(1);
+    });
+
+    areaSelect?.addEventListener('change', () => {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        selectedAreaLabel = areaSelect.options[areaSelect.selectedIndex]?.textContent?.trim() || '';
+        loadTutors(1);
+    });
+
+    venueSelect?.addEventListener('change', () => {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        loadTutors(1);
+    });
+
+    // Quick area search box inside filter sidebar/offcanvas
+    areaSearchInput?.addEventListener('input', () => {
+        clearTimeout(areaSearchTimer);
+        const q = areaSearchInput.value.trim();
+        if (q.length < 2) {
+            areaSearchResults?.classList.add('d-none');
+            return;
+        }
+        areaSearchTimer = setTimeout(async () => {
+            try {
+                const resp = await fetch(buildAppUrl(`api/locations/search?q=${encodeURIComponent(q)}`), {
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                const payload = await resp.json();
+                const list = Array.isArray(payload?.data?.areas) ? payload.data.areas : [];
+                if (!areaSearchResults) return;
+                areaSearchResults.innerHTML = '';
+                if (list.length === 0) {
+                    areaSearchResults.appendChild(createEl('div', 'list-group-item small text-muted', `No areas matching "${q}"`));
+                } else {
+                    list.forEach((area) => {
+                        const btn = createEl('button', 'list-group-item list-group-item-action small py-1 px-2', area.path || area.name);
+                        btn.type = 'button';
+                        btn.addEventListener('click', async () => {
+                            if (districtSelect && area.parent_id) {
+                                districtSelect.value = String(area.parent_id);
+                                await loadAreasForDistrict(String(area.parent_id), String(area.id));
+                            } else if (areaSelect) {
+                                areaSelect.replaceChildren();
+                                const defOpt = document.createElement('option');
+                                defOpt.value = '';
+                                defOpt.textContent = 'Any area';
+                                const selOpt = document.createElement('option');
+                                selOpt.value = String(area.id);
+                                selOpt.textContent = String(area.name || '');
+                                areaSelect.appendChild(defOpt);
+                                areaSelect.appendChild(selOpt);
+                                areaSelect.disabled = false;
+                                areaSelect.value = String(area.id);
+                            }
+                            selectedAreaLabel = area.name || '';
+                            if (areaSearchInput) areaSearchInput.value = '';
+                            areaSearchResults.classList.add('d-none');
+                            loadTutors(1);
+                        });
+                        areaSearchResults.appendChild(btn);
+                    });
+                }
+                areaSearchResults.classList.remove('d-none');
+            } catch (_) {
+                areaSearchResults?.classList.add('d-none');
+            }
+        }, 220);
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!areaSearchResults || !areaSearchInput) return;
+        if (!areaSearchResults.contains(event.target) && event.target !== areaSearchInput) {
+            areaSearchResults.classList.add('d-none');
+        }
+    });
 
     function scheduleSearch() {
         if (debounceTimer) clearTimeout(debounceTimer);
@@ -609,8 +858,23 @@
 
     resetBtn?.addEventListener('click', resetFilters);
 
-    // Initial load on page render (preserving initial ?page= if provided)
+    // Initial load on page render (hydrating initial ?district=&area=&page= if provided)
     const urlParams = new URLSearchParams(window.location.search);
     const initialPage = Math.max(1, parseInt(urlParams.get('page') || '1', 10) || 1);
-    loadTutors(initialPage);
+    const initialDistrict = districtSelect?.value || urlParams.get('district') || '';
+    const initialArea = areaSelect?.dataset?.initialArea || urlParams.get('area') || '';
+
+    (async () => {
+        if (initialDistrict) {
+            await loadAreasForDistrict(initialDistrict, initialArea);
+        } else if (initialArea && areaSelect) {
+            const opt = document.createElement('option');
+            opt.value = String(initialArea);
+            opt.textContent = 'Selected area';
+            areaSelect.appendChild(opt);
+            areaSelect.disabled = false;
+            areaSelect.value = String(initialArea);
+        }
+        loadTutors(initialPage);
+    })();
 })();

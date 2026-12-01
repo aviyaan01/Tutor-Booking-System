@@ -378,6 +378,25 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     </button>
                 </div>
             </form>
+
+            <!-- Section 5: Teaching Areas & Venues (for offline/both tutors) -->
+            <section class="card" id="tutorTeachingAreasCard" aria-labelledby="tpTeachingAreasHeading">
+                <div class="card-body p-4">
+                    <span class="tc-eyebrow mb-1">In-person coverage</span>
+                    <h2 id="tpTeachingAreasHeading" class="tc-section-serif h4 mb-1">Teaching areas &amp; venues</h2>
+                    <p class="small text-muted mb-3">
+                        Choose where you can meet students for in-person sessions (1 to <?= defined('MAX_TUTOR_AREAS') ? (int) MAX_TUTOR_AREAS : 5 ?> areas).
+                    </p>
+                    <?php
+                    $pickerMode = (string) $oldMode;
+                    $pickerSavedAreas = $savedAreas ?? [];
+                    $rawVenuesStr = (string) ($profile['teaching_venues'] ?? '');
+                    $pickerSavedVenues = $rawVenuesStr !== '' ? array_filter(array_map('trim', explode(',', $rawVenuesStr))) : [];
+                    $pickerWatchModeSelect = true;
+                    require dirname(__DIR__) . '/partials/tutor_locations_picker.php';
+                    ?>
+                </div>
+            </section>
         </div>
 
         <!-- Right: Verification Status Card -->
@@ -490,3 +509,4 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
 <script src="<?= e(asset('js/tutor.js')) ?>"></script>
 <script src="<?= e(asset('js/tutor-type.js')) ?>" defer></script>
+<script src="<?= e(asset('js/tutor-locations.js')) ?>" defer></script>

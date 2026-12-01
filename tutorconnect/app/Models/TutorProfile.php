@@ -188,7 +188,8 @@ class TutorProfile extends Model
 
     /**
      * Paginated public tutor search for GET /api/tutors.
-     * Enforces active user + verified tutor and uses prepared statement placeholders only.
+     * Enforces active user + verified tutor (verification_status = 'verified' AND verified = 1 when migrated)
+     * and uses prepared statement placeholders and whitelisted values only.
      *
      * @return array{items: array<int, array<string, mixed>>, page: int, per_page: int, total: int, total_pages: int}
      */
@@ -196,9 +197,15 @@ class TutorProfile extends Model
     {
         $perPage = max(1, min(50, $perPage));
         $page = max(1, $page);
+        $hasVerif = $this->hasVerificationSchema();
 
         $where = ['u.role = ?', 'u.status = ?', 'tp.verified = ?'];
         $params = ['tutor', 'active', 1];
+
+        if ($hasVerif) {
+            $where[] = 'tp.verification_status = ?';
+            $params[] = VerificationStatus::VERIFIED;
+        }
 
         if (!empty($filters['q'])) {
             $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $filters['q']);
@@ -239,6 +246,34 @@ class TutorProfile extends Model
             }
         }
 
+        $areaFilter = !empty($filters['area']) && (int) $filters['area'] > 0 ? (int) $filters['area'] : 0;
+        $districtFilter = !empty($filters['district']) && (int) $filters['district'] > 0 ? (int) $filters['district'] : 0;
+        $venueFilter = !empty($filters['venue']) && in_array($filters['venue'], ['student_home', 'tutor_place', 'public_place', 'campus'], true)
+            ? (string) $filters['venue']
+            : '';
+
+        if ($hasVerif) {
+            if ($areaFilter > 0) {
+                $where[] = 'EXISTS (
+                    SELECT 1 FROM tutor_locations tl_a
+                    WHERE tl_a.tutor_id = u.id AND tl_a.location_id = ?
+                )';
+                $params[] = $areaFilter;
+            } elseif ($districtFilter > 0) {
+                $where[] = 'EXISTS (
+                    SELECT 1 FROM tutor_locations tl_d
+                    INNER JOIN locations loc_d ON loc_d.id = tl_d.location_id
+                    WHERE tl_d.tutor_id = u.id AND loc_d.parent_id = ?
+                )';
+                $params[] = $districtFilter;
+            }
+
+            if ($venueFilter !== '') {
+                $where[] = 'FIND_IN_SET(?, tp.teaching_venues) > 0';
+                $params[] = $venueFilter;
+            }
+        }
+
         $whereSql = implode(' AND ', $where);
 
         $countSql = "SELECT COUNT(*)
@@ -256,26 +291,51 @@ class TutorProfile extends Model
         $page = max(1, min($page, $totalPages));
         $offset = ($page - 1) * $perPage;
 
-        $orderBy = match ($filters['sort'] ?? 'rating') {
+        $baseOrderBy = match ($filters['sort'] ?? 'rating') {
             'price_asc' => 'tp.hourly_rate ASC, tp.avg_rating DESC, u.id ASC',
             'price_desc' => 'tp.hourly_rate DESC, tp.avg_rating DESC, u.id ASC',
             'newest' => 'u.created_at DESC, u.id DESC',
             default => 'tp.avg_rating DESC, tp.review_count DESC, u.name ASC, u.id ASC',
         };
 
-        $dataSql = "SELECT u.id AS user_id, u.name, u.avatar, u.created_at,
-                           tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
-                           tp.verified, tp.avg_rating, tp.review_count
-                    FROM users u
-                    INNER JOIN tutor_profiles tp ON tp.user_id = u.id
-                    WHERE {$whereSql}
-                    ORDER BY {$orderBy}
-                    LIMIT ? OFFSET ?";
+        $orderParams = [];
+        $orderBy = $baseOrderBy;
+        if ($hasVerif && $areaFilter > 0) {
+            $orderBy = '(CASE WHEN EXISTS (SELECT 1 FROM tutor_locations tl_o WHERE tl_o.tutor_id = u.id AND tl_o.location_id = ?) THEN 0 ELSE 1 END) ASC, ' . $baseOrderBy;
+            $orderParams[] = $areaFilter;
+        }
+
+        if ($hasVerif) {
+            $dataSql = "SELECT u.id AS user_id, u.name, u.avatar, u.created_at,
+                               tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
+                               tp.verified, tp.avg_rating, tp.review_count,
+                               tp.tutor_type, tp.institution_other, tp.teaching_venues,
+                               tp.verification_status,
+                               i.name AS institution_name
+                        FROM users u
+                        INNER JOIN tutor_profiles tp ON tp.user_id = u.id
+                        LEFT JOIN institutions i ON i.id = tp.institution_id
+                        WHERE {$whereSql}
+                        ORDER BY {$orderBy}
+                        LIMIT ? OFFSET ?";
+        } else {
+            $dataSql = "SELECT u.id AS user_id, u.name, u.avatar, u.created_at,
+                               tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
+                               tp.verified, tp.avg_rating, tp.review_count
+                        FROM users u
+                        INNER JOIN tutor_profiles tp ON tp.user_id = u.id
+                        WHERE {$whereSql}
+                        ORDER BY {$orderBy}
+                        LIMIT ? OFFSET ?";
+        }
 
         $dataStmt = $this->db()->prepare($dataSql);
         $idx = 1;
         foreach ($params as $val) {
             $dataStmt->bindValue($idx++, $val, is_int($val) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+        }
+        foreach ($orderParams as $val) {
+            $dataStmt->bindValue($idx++, $val, \PDO::PARAM_INT);
         }
         $dataStmt->bindValue($idx++, $perPage, \PDO::PARAM_INT);
         $dataStmt->bindValue($idx, $offset, \PDO::PARAM_INT);
@@ -306,9 +366,50 @@ class TutorProfile extends Model
                 ];
             }
 
+            $areasByTutor = [];
+            if ($hasVerif) {
+                $areaSql = "SELECT tl.tutor_id, a.id, a.name, d.name AS district_name
+                            FROM tutor_locations tl
+                            INNER JOIN locations a ON a.id = tl.location_id
+                            LEFT JOIN locations d ON d.id = a.parent_id
+                            WHERE tl.tutor_id IN ({$placeholders})
+                            ORDER BY d.name ASC, a.name ASC";
+                $areaStmt = $this->db()->prepare($areaSql);
+                foreach ($tutorIds as $k => $tid) {
+                    $areaStmt->bindValue($k + 1, $tid, \PDO::PARAM_INT);
+                }
+                $areaStmt->execute();
+                foreach ($areaStmt->fetchAll() as $aRow) {
+                    $tid = (int) $aRow['tutor_id'];
+                    $areasByTutor[$tid][] = [
+                        'id' => (int) $aRow['id'],
+                        'name' => (string) $aRow['name'],
+                        'district_name' => $aRow['district_name'] ?? null,
+                    ];
+                }
+            }
+
             foreach ($rows as &$row) {
                 $tid = (int) $row['user_id'];
                 $subs = $subjectsByTutor[$tid] ?? [];
+                $areas = $areasByTutor[$tid] ?? [];
+                $tutorType = !empty($row['tutor_type']) ? (string) $row['tutor_type'] : null;
+                $instName = trim((string) ($row['institution_name'] ?? ''));
+                if ($instName === '') {
+                    $instName = trim((string) ($row['institution_other'] ?? ''));
+                }
+                $rawVenues = trim((string) ($row['teaching_venues'] ?? ''));
+                $venues = $rawVenues !== '' ? array_values(array_filter(array_map('trim', explode(',', $rawVenues)))) : [];
+                $matchesArea = false;
+                if ($areaFilter > 0) {
+                    foreach ($areas as $ar) {
+                        if ((int) $ar['id'] === $areaFilter) {
+                            $matchesArea = true;
+                            break;
+                        }
+                    }
+                }
+
                 $row['user_id'] = $tid;
                 $row['hourly_rate'] = (float) $row['hourly_rate'];
                 $row['experience_years'] = (int) $row['experience_years'];
@@ -318,6 +419,12 @@ class TutorProfile extends Model
                 $row['avatar_url'] = !empty($row['avatar']) ? upload_url((string) $row['avatar']) : null;
                 $row['subjects'] = $subs;
                 $row['subject_names'] = implode(', ', array_column($subs, 'name'));
+                $row['tutor_type'] = $tutorType;
+                $row['tutor_type_label'] = $tutorType === 'teacher' ? 'Teacher' : ($tutorType === 'student' ? 'Student tutor' : '');
+                $row['institution_name'] = $instName;
+                $row['areas'] = $areas;
+                $row['venues'] = $venues;
+                $row['matches_area'] = $matchesArea;
             }
             unset($row);
         }
@@ -329,6 +436,17 @@ class TutorProfile extends Model
             'total' => $total,
             'total_pages' => $totalPages,
         ];
+    }
+
+    private function hasVerificationSchema(): bool
+    {
+        try {
+            $stmt = $this->db()->prepare('SELECT verification_status FROM tutor_profiles LIMIT 1');
+            $stmt->execute();
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     public function listForAdmin(): array
