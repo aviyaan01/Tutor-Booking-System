@@ -103,12 +103,15 @@ class TutorDashboardController extends Controller
             $verifDetails = [];
             $badges = [];
             $savedAreas = [];
+            $stepperDone = ['profile' => false, 'verification' => false, 'areas' => false, 'submit' => false];
             try {
                 $institutions = (new Institution())->activeList();
                 $verifDetails = $profileModel->findVerificationDetails((int) $tutor['id']);
                 $profile = array_merge($profile, $verifDetails);
                 $badges = $profileModel->badges((int) $tutor['id']);
                 $savedAreas = (new TutorLocation())->forTutor((int) $tutor['id']);
+                $completeness = $profileModel->evaluateSetupCompleteness((int) $tutor['id']);
+                $stepperDone = $completeness['stepper_done'];
             } catch (\Throwable $ve) {
                 log_error('TutorDashboardController::showProfile verification details skipped', $ve);
             }
@@ -118,12 +121,21 @@ class TutorDashboardController extends Controller
 
             $typeErrors = Session::get('_tutor_type_errors', []);
             Session::remove('_tutor_type_errors');
+            if (is_array($typeErrors) && !empty($typeErrors)) {
+                $errors = array_merge(is_array($errors) ? $errors : [], $typeErrors);
+            }
+
+            $gateNotice = Session::get('_tutor_profile_gate_notice', null);
+            Session::remove('_tutor_profile_gate_notice');
 
             $oldSubjectIds = Session::get('_tutor_profile_old_subjects', null);
             Session::remove('_tutor_profile_old_subjects');
             $selectedSubjectIds = is_array($oldSubjectIds)
                 ? array_map('intval', $oldSubjectIds)
                 : ($profile['subject_ids'] ?? []);
+
+            $oldVenues = Session::get('_tutor_profile_old_venues', null);
+            Session::remove('_tutor_profile_old_venues');
 
             $this->render('tutor/profile', [
                 'pageTitle' => 'Tutor Profile Setup',
@@ -134,6 +146,9 @@ class TutorDashboardController extends Controller
                 'badges' => $badges,
                 'savedAreas' => $savedAreas,
                 'selectedSubjectIds' => $selectedSubjectIds,
+                'oldVenues' => is_array($oldVenues) ? $oldVenues : null,
+                'stepperDone' => $stepperDone,
+                'gateNotice' => is_string($gateNotice) ? $gateNotice : null,
                 'errors' => is_array($errors) ? $errors : [],
                 'typeErrors' => is_array($typeErrors) ? $typeErrors : [],
             ]);
@@ -148,6 +163,16 @@ class TutorDashboardController extends Controller
         $tutor = $this->requireRole(['tutor'], false);
         $this->requireCsrf(false);
 
+        $tutorId = (int) $tutor['id'];
+
+        // Identity & eligibility fields
+        $tutorType = strtolower(trim((string) ($_POST['tutor_type'] ?? '')));
+        $instChoice = trim((string) ($_POST['institution_choice'] ?? ''));
+        $instOther = trim((string) ($_POST['institution_other'] ?? ''));
+        $studentValidUntil = trim((string) ($_POST['student_valid_until'] ?? ''));
+        $isAdult = !empty($_POST['is_adult_confirmed']) && (string) $_POST['is_adult_confirmed'] !== '0';
+
+        // Core profile fields
         $bio = trim((string) ($_POST['bio'] ?? ''));
         $hourlyRate = trim((string) ($_POST['hourly_rate'] ?? ''));
         $mode = trim((string) ($_POST['mode'] ?? ''));
@@ -163,7 +188,67 @@ class TutorDashboardController extends Controller
         }
         $rawCustomSubjects = trim((string) ($_POST['custom_subjects'] ?? ''));
 
+        // Teaching areas & venues (when offline or both)
+        $rawVenues = $_POST['venues'] ?? [];
+        if (!is_array($rawVenues)) {
+            $rawVenues = [];
+        }
+        $rawLocationIds = $_POST['location_ids'] ?? [];
+        if (!is_array($rawLocationIds)) {
+            $rawLocationIds = [];
+        }
+
         $validator = new Validator();
+
+        // 1. Validate identity & eligibility
+        if (!in_array($tutorType, ['teacher', 'student'], true)) {
+            $validator->addError('tutor_type', 'Please select Teacher or Student tutor.');
+        }
+
+        $institutionId = null;
+        $institutionOtherClean = null;
+        if ($instChoice === '') {
+            $validator->addError('institution_choice', 'Please select your institution.');
+        } elseif ($instChoice === 'other') {
+            $len = mb_strlen($instOther);
+            if ($len < 2 || $len > 150) {
+                $validator->addError('institution_other', 'Please enter your institution name (2 to 150 characters).');
+            } else {
+                $institutionOtherClean = $instOther;
+            }
+        } elseif (ctype_digit($instChoice) && (int) $instChoice > 0) {
+            $instRow = (new Institution())->findActiveById((int) $instChoice);
+            if (!$instRow) {
+                $validator->addError('institution_choice', 'Please choose a valid active institution.');
+            } else {
+                $institutionId = (int) $instRow['id'];
+            }
+        } else {
+            $validator->addError('institution_choice', 'Please select a valid institution.');
+        }
+
+        $studentValidClean = null;
+        if ($tutorType === 'student') {
+            $maxYears = defined('STUDENT_MAX_YEARS') ? (int) STUDENT_MAX_YEARS : 6;
+            $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $studentValidUntil);
+            $today = new DateTimeImmutable('today');
+            $maxDate = $today->modify("+{$maxYears} years");
+            if (!$dt || $dt->format('Y-m-d') !== $studentValidUntil) {
+                $validator->addError('student_valid_until', 'Please enter a valid future date for student status validity.');
+            } elseif ($dt <= $today) {
+                $validator->addError('student_valid_until', 'Student status valid-until date must be in the future.');
+            } elseif ($dt > $maxDate) {
+                $validator->addError('student_valid_until', "Student status valid-until date cannot be more than {$maxYears} years ahead.");
+            } else {
+                $studentValidClean = $dt->format('Y-m-d');
+            }
+        }
+
+        if (!$isAdult) {
+            $validator->addError('is_adult_confirmed', 'You must confirm that you are 18 years or older.');
+        }
+
+        // 2. Validate core profile fields
         $validator->validate([
             'bio' => $bio,
             'hourly_rate' => $hourlyRate,
@@ -192,6 +277,11 @@ class TutorDashboardController extends Controller
         }
 
         $oldInput = [
+            'tutor_type' => $tutorType,
+            'institution_choice' => $instChoice,
+            'institution_other' => $instOther,
+            'student_valid_until' => $studentValidUntil,
+            'is_adult_confirmed' => $isAdult ? '1' : '0',
             'bio' => $bio,
             'hourly_rate' => $hourlyRate,
             'mode' => $mode,
@@ -200,10 +290,16 @@ class TutorDashboardController extends Controller
             'custom_subjects' => $rawCustomSubjects,
         ];
 
+        $allowedVenues = ['student_home', 'tutor_place', 'public_place', 'campus'];
+        $cleanVenues = array_values(array_unique(array_filter(
+            array_map(static fn($v): string => trim((string) $v), $rawVenues),
+            static fn(string $v): bool => in_array($v, $allowedVenues, true)
+        )));
+
         try {
             $subjectModel = new Subject();
             $validSubjectIds = $subjectModel->filterValidActiveIds($rawSubjectIds);
-            $keptPendingIds = $subjectModel->filterOwnedPendingIds((int) $tutor['id'], $rawKeepPendingIds);
+            $keptPendingIds = $subjectModel->filterOwnedPendingIds($tutorId, $rawKeepPendingIds);
             $parsedCustom = Subject::parseCustomSubjects($rawCustomSubjects);
 
             if (!empty($parsedCustom['errors'])) {
@@ -214,12 +310,44 @@ class TutorDashboardController extends Controller
                 $validator->addError('subject_ids', 'Please select at least one subject or add a custom subject.');
             }
 
+            // 3. Validate teaching areas & venues if offline or both
+            $validAreaIds = [];
+            if (in_array($mode, ['offline', 'both'], true)) {
+                if (empty($cleanVenues)) {
+                    $validator->addError('venues', 'Please select at least one meeting venue for in-person sessions.');
+                }
+
+                $candidateAreaIds = array_values(array_unique(array_filter(
+                    array_map('intval', $rawLocationIds),
+                    static fn(int $id): bool => $id > 0
+                )));
+
+                $locModel = new \App\Models\Location();
+                if (!empty($candidateAreaIds)) {
+                    $validAreaIds = $locModel->filterValidAreaIds($candidateAreaIds);
+                }
+
+                $maxAreas = defined('MAX_TUTOR_AREAS') ? (int) MAX_TUTOR_AREAS : 5;
+                if (empty($validAreaIds)) {
+                    $validator->addError('location_ids', 'Please select at least one teaching area for in-person sessions.');
+                } elseif (count($validAreaIds) > $maxAreas) {
+                    $validator->addError('location_ids', "You can select at most {$maxAreas} teaching areas.");
+                }
+            }
+
             if ($validator->fails()) {
+                Session::set('_tutor_profile_old_venues', $cleanVenues);
                 $this->failTutorProfile($validator->errors(), $oldInput, $rawSubjectIds);
             }
 
+            $typeResult = $this->processTutorTypeUpdate($tutorId, $_POST);
+            if (!$typeResult['ok']) {
+                Session::set('_tutor_profile_old_venues', $cleanVenues);
+                $this->failTutorProfile($typeResult['errors'], $oldInput, $rawSubjectIds);
+            }
+
             $profileModel = new TutorProfile();
-            $saveResult = $profileModel->saveTutorProfile((int) $tutor['id'], [
+            $saveResult = $profileModel->saveTutorProfile($tutorId, [
                 'bio' => $bio,
                 'hourly_rate' => (float) $hourlyRate,
                 'mode' => $mode,
@@ -227,16 +355,25 @@ class TutorDashboardController extends Controller
                 'experience_years' => (int) $experienceYears,
             ], $validSubjectIds, $parsedCustom['names'], $keptPendingIds);
 
-            if (!empty($saveResult['created_pending'])) {
-                flash('success', 'Tutor profile updated. Your custom subject(s) have been submitted for admin review.');
-            } else {
-                flash('success', 'Tutor profile updated successfully.');
+            if (in_array($mode, ['offline', 'both'], true)) {
+                (new TutorLocation())->replaceForTutor($tutorId, $validAreaIds);
+                $profileModel->saveTeachingVenues($tutorId, $cleanVenues);
             }
-            $this->redirect('tutor/profile');
+
+            if (!empty($typeResult['data']['reset_occurred'])) {
+                flash('warning', 'Profile saved. Because your tutor type or institution changed, please re-verify below.');
+            } elseif (!empty($saveResult['created_pending'])) {
+                flash('success', 'Profile saved and custom subject(s) submitted for admin review. Continue your verification steps below.');
+            } else {
+                flash('success', 'Profile saved! Continue with your verification steps below.');
+            }
+            $this->redirect('tutor/verification');
         } catch (\InvalidArgumentException $ie) {
+            Session::set('_tutor_profile_old_venues', $cleanVenues);
             $this->failTutorProfile(['custom_subjects' => $ie->getMessage()], $oldInput, $rawSubjectIds);
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::updateProfile failed', $e);
+            Session::set('_tutor_profile_old_venues', $cleanVenues);
             $this->failTutorProfile(['general' => 'Something went wrong, please try again.'], $oldInput, $rawSubjectIds);
         }
     }

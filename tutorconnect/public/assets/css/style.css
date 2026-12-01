@@ -2658,6 +2658,135 @@ h1, h2, h3, h4,
     background-color: var(--tc-bg);
 }
 
+/* Tutor Setup Stepper ("Profile > Verification > Teaching areas > Submit") */
+.tc-setup-stepper {
+    background-color: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    border-radius: 16px;
+    padding: 0.75rem 1rem;
+}
+
+.tc-setup-stepper-list {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.6rem;
+    margin: 0;
+    padding: 0;
+}
+
+.tc-setup-step-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    text-decoration: none;
+    color: var(--tc-muted);
+    font-size: 0.86rem;
+    font-weight: 600;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tc-setup-step-link:hover {
+    color: var(--tc-text);
+    background-color: var(--tc-bg);
+}
+
+.tc-setup-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    border: 1.5px solid var(--tc-border);
+    background-color: var(--tc-bg);
+    color: var(--tc-muted);
+    flex-shrink: 0;
+}
+
+.tc-setup-step.is-current .tc-setup-step-link {
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-setup-step.is-current .tc-setup-step-num {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary);
+    color: #ffffff;
+}
+
+.tc-setup-step.is-done .tc-setup-step-link {
+    color: var(--tc-text);
+}
+
+.tc-setup-step.is-done .tc-setup-step-num {
+    border-color: var(--tc-status-confirmed-text, #1f7a5a);
+    background-color: var(--tc-status-confirmed-bg, rgba(31, 122, 90, 0.14));
+    color: var(--tc-status-confirmed-text, #1f7a5a);
+}
+
+.tc-setup-step-sep {
+    color: var(--tc-muted);
+    font-size: 0.75rem;
+    opacity: 0.7;
+}
+
+/* Validation gating: invalid field groups, top red alert links, incomplete verification cards */
+.tc-field-group-invalid {
+    border-color: var(--bs-danger, #dc3545) !important;
+    box-shadow: 0 0 0 0.15rem rgba(220, 53, 69, 0.16);
+}
+
+.tc-validation-summary-list {
+    margin: 0.5rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.tc-validation-summary-list li + li {
+    margin-top: 0.25rem;
+}
+
+.tc-validation-jump-link {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.tc-validation-jump-link:hover {
+    opacity: 0.82;
+}
+
+.tc-card-incomplete {
+    border: 1.5px solid var(--bs-danger, #dc3545) !important;
+    box-shadow: 0 0 0 0.15rem rgba(220, 53, 69, 0.14);
+}
+
+.tc-badge-required {
+    background-color: var(--tc-status-cancelled-bg, rgba(220, 53, 69, 0.12));
+    color: var(--tc-status-cancelled-text, #b02a37);
+    border: 1px solid rgba(220, 53, 69, 0.35);
+}
+
+.tc-btn-submit-warning {
+    background-color: var(--tc-status-pending-bg, #fff3cd);
+    color: var(--tc-status-pending-text, #856404);
+    border: 1.5px solid var(--tc-status-pending-text, #856404);
+    font-weight: 600;
+}
+
+.tc-btn-submit-warning:hover,
+.tc-btn-submit-warning:focus-visible {
+    background-color: var(--tc-status-pending-text, #856404);
+    color: #ffffff;
+    border-color: var(--tc-status-pending-text, #856404);
+}
+
 .tc-state-icon-warn {
     background-color: var(--tc-status-pending-bg);
     color: var(--tc-status-pending-text);

@@ -578,6 +578,187 @@ class TutorProfile extends Model
         }
     }
 
+    /**
+     * Evaluate whether a tutor's profile setup is complete (used by /tutor/profile stepper and /tutor/verification gate).
+     *
+     * @return array{
+     *   complete: bool,
+     *   missing: array<string, array{field: string, target: string, message: string}>,
+     *   stepper_done: array{profile: bool, verification: bool, areas: bool, submit: bool}
+     * }
+     */
+    public function evaluateSetupCompleteness(int $tutorId): array
+    {
+        $pdo = $this->db();
+        $profile = $this->findByUserId($tutorId) ?? [];
+        $details = [];
+        try {
+            $details = $this->findVerificationDetails($tutorId);
+        } catch (\Throwable $e) {
+            $details = [];
+        }
+
+        $missing = [];
+        $tutorType = strtolower(trim((string) ($details['tutor_type'] ?? '')));
+        if (!in_array($tutorType, ['teacher', 'student'], true)) {
+            $missing['tutor_type'] = [
+                'field' => 'tutor_type',
+                'target' => 'tutorTypeTeacher',
+                'message' => 'Select your tutor type (Teacher or Student tutor).',
+            ];
+        }
+
+        $hasInst = !empty($details['institution_id']) || mb_strlen(trim((string) ($details['institution_other'] ?? ''))) >= 2;
+        if (!$hasInst) {
+            $missing['institution_choice'] = [
+                'field' => 'institution_choice',
+                'target' => 'tutorInstitutionSelect',
+                'message' => 'Select your institution (or choose Other and enter its name).',
+            ];
+        }
+
+        if ($tutorType === 'student') {
+            $validUntil = trim((string) ($details['student_valid_until'] ?? ''));
+            $ts = $validUntil !== '' ? strtotime($validUntil) : false;
+            if ($ts === false || $ts <= strtotime(date('Y-m-d'))) {
+                $missing['student_valid_until'] = [
+                    'field' => 'student_valid_until',
+                    'target' => 'studentValidUntil',
+                    'message' => 'Enter a valid future "Student status valid until" date.',
+                ];
+            }
+        }
+
+        if (empty($details['is_adult_confirmed'])) {
+            $missing['is_adult_confirmed'] = [
+                'field' => 'is_adult_confirmed',
+                'target' => 'tutorAdultConfirm',
+                'message' => 'Confirm that you are 18 years or older.',
+            ];
+        }
+
+        $bio = trim((string) ($profile['bio'] ?? ''));
+        if (mb_strlen($bio) < 10) {
+            $missing['bio'] = [
+                'field' => 'bio',
+                'target' => 'tutorBio',
+                'message' => 'Add a teaching bio (at least 10 characters).',
+            ];
+        }
+
+        $education = trim((string) ($profile['education'] ?? ''));
+        if (mb_strlen($education) < 2) {
+            $missing['education'] = [
+                'field' => 'education',
+                'target' => 'tutorEducation',
+                'message' => 'Enter your education or qualifications.',
+            ];
+        }
+
+        $mode = strtolower(trim((string) ($profile['mode'] ?? '')));
+        if (!in_array($mode, ['online', 'offline', 'both'], true)) {
+            $missing['mode'] = [
+                'field' => 'mode',
+                'target' => 'tutorMode',
+                'message' => 'Select your teaching mode.',
+            ];
+        }
+
+        $exp = $profile['experience_years'] ?? null;
+        if ($exp === null || (int) $exp < 0) {
+            $missing['experience_years'] = [
+                'field' => 'experience_years',
+                'target' => 'tutorExperience',
+                'message' => 'Enter your years of experience (0 or more).',
+            ];
+        }
+
+        // Subjects: active OR pending custom subject
+        $subjectCount = count($profile['subject_ids'] ?? []);
+        if ($subjectCount === 0) {
+            try {
+                $pendingSubs = (new Subject($pdo))->pendingForTutor($tutorId);
+                $subjectCount += count($pendingSubs);
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+        if ($subjectCount === 0) {
+            $missing['subject_ids'] = [
+                'field' => 'subject_ids',
+                'target' => 'tutorSubjectsGroup',
+                'message' => 'Select at least one subject (or add a custom subject).',
+            ];
+        }
+
+        $rate = (float) ($profile['hourly_rate'] ?? 0);
+        $minRate = defined('MIN_HOURLY_RATE') ? (float) MIN_HOURLY_RATE : 100.0;
+        $maxRate = defined('MAX_HOURLY_RATE') ? (float) MAX_HOURLY_RATE : 20000.0;
+        if ($rate < $minRate || $rate > $maxRate) {
+            $missing['hourly_rate'] = [
+                'field' => 'hourly_rate',
+                'target' => 'tutorRate',
+                'message' => 'Set an hourly rate between ' . money($minRate) . ' and ' . money($maxRate) . '.',
+            ];
+        }
+
+        $savedAreas = [];
+        try {
+            $savedAreas = (new TutorLocation($pdo))->forTutor($tutorId);
+        } catch (\Throwable $e) {
+            $savedAreas = [];
+        }
+        $rawVenues = trim((string) ($details['teaching_venues'] ?? ''));
+        $savedVenues = $rawVenues !== '' ? array_values(array_filter(array_map('trim', explode(',', $rawVenues)))) : [];
+        $areasDone = ($mode === 'online') || (!empty($savedAreas) && !empty($savedVenues));
+
+        if (in_array($mode, ['offline', 'both'], true)) {
+            if (empty($savedVenues)) {
+                $missing['venues'] = [
+                    'field' => 'venues',
+                    'target' => 'tutorVenuesChipsWrap',
+                    'message' => 'Select at least one meeting venue for in-person sessions.',
+                ];
+            }
+            if (empty($savedAreas)) {
+                $missing['location_ids'] = [
+                    'field' => 'location_ids',
+                    'target' => 'locQuickSearchInput',
+                    'message' => 'Select at least one teaching area for in-person sessions.',
+                ];
+            }
+        }
+
+        $emailDone = !empty($details['email_verified_at']);
+        $phoneDone = !empty($details['phone_verified_at']);
+        $hasPathA = !empty($details['institution_email_verified_at']);
+        $hasDoc = false;
+        try {
+            $docs = (new VerificationDocument($pdo))->forUser($tutorId);
+            $reqType = $tutorType === 'student' ? 'student_id' : ($tutorType === 'teacher' ? 'teacher_id' : '');
+            foreach ($docs as $doc) {
+                if ($reqType !== '' && ($doc['doc_type'] ?? '') === $reqType && in_array($doc['status'] ?? '', ['approved', 'pending'], true)) {
+                    $hasDoc = true;
+                    break;
+                }
+            }
+        } catch (\Throwable $e) {
+            $hasDoc = false;
+        }
+        $verifStatus = (string) ($details['verification_status'] ?? VerificationStatus::UNVERIFIED);
+
+        return [
+            'complete' => empty($missing),
+            'missing' => $missing,
+            'stepper_done' => [
+                'profile' => empty($missing),
+                'verification' => $emailDone && $phoneDone && ($hasPathA || $hasDoc),
+                'areas' => $areasDone,
+                'submit' => in_array($verifStatus, [VerificationStatus::PENDING, VerificationStatus::VERIFIED], true),
+            ],
+        ];
+    }
+
     public function listForAdmin(): array
     {
         $stmt = $this->db()->prepare(

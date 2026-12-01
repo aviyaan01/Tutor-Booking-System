@@ -82,6 +82,12 @@
             const chip = document.createElement('span');
             chip.className = 'tc-chip tc-chip-teal d-inline-flex align-items-center gap-2';
 
+            const hiddenInput = document.createElement('input');
+            hiddenInput.type = 'hidden';
+            hiddenInput.name = 'location_ids[]';
+            hiddenInput.value = String(area.id);
+            chip.appendChild(hiddenInput);
+
             const label = document.createElement('span');
             label.textContent = area.path || area.name;
 
@@ -100,6 +106,10 @@
             chip.appendChild(rm);
             chipsContainer.appendChild(chip);
         });
+
+        document.dispatchEvent(new CustomEvent('tc:tutor-locations-changed', {
+            detail: { count: selectedAreas.length },
+        }));
     }
 
     function addArea(area) {

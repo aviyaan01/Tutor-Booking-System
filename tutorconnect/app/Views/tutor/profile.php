@@ -37,6 +37,41 @@ $headerActionUrl = url('tutor/dashboard');
 $headerActionClass = 'btn btn-outline-primary';
 $headerActionIcon = 'bi-arrow-left';
 require dirname(__DIR__) . '/partials/page-header.php';
+
+// Top setup stepper: Profile > Verification > Teaching areas > Submit
+$stepperCurrent = 'profile';
+$stepperDone = is_array($stepperDone ?? null) ? $stepperDone : [];
+require dirname(__DIR__) . '/partials/tutor_setup_stepper.php';
+
+$fieldTargets = [
+    'tutor_type' => 'tutorTypeTeacher',
+    'institution_choice' => 'tutorInstitutionSelect',
+    'institution_other' => 'tutorInstitutionOther',
+    'student_valid_until' => 'studentValidUntil',
+    'is_adult_confirmed' => 'tutorAdultConfirm',
+    'bio' => 'tutorBio',
+    'education' => 'tutorEducation',
+    'mode' => 'tutorMode',
+    'experience_years' => 'tutorExperience',
+    'subject_ids' => 'tutorSubjectsGroup',
+    'custom_subjects' => 'customSubjectsInput',
+    'hourly_rate' => 'tutorRate',
+    'venues' => 'tutorVenuesChipsWrap',
+    'location_ids' => 'locQuickSearchInput',
+];
+$bannerErrors = [];
+foreach ($errors as $errKey => $errMsg) {
+    if ($errKey === 'general' || trim((string) $errMsg) === '') {
+        continue;
+    }
+    $bannerErrors[] = [
+        'field' => (string) $errKey,
+        'target' => $fieldTargets[$errKey] ?? 'tutorProfileFormPage',
+        'message' => (string) $errMsg,
+    ];
+}
+$hasServerErrors = !empty($bannerErrors);
+$gateNotice = is_string($gateNotice ?? null) ? $gateNotice : null;
 ?>
 
 <!-- Profile Header Identity Preview -->
@@ -50,33 +85,63 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
 <div class="tc-tutor-profile-page">
     <div class="row g-4 align-items-start">
-        <!-- Left: "Who are you?" Card + Sectioned Profile Form -->
-        <div class="col-12 col-lg-8 vstack gap-4">
-            <!-- Step 0: Who are you? (Tutor type, institution, student expiry, 18+ confirmation) -->
-            <section class="card" aria-labelledby="tpWhoAreYouHeading">
-                <div class="card-body p-4">
-                    <span class="tc-eyebrow mb-1">Identity &amp; eligibility</span>
-                    <h2 id="tpWhoAreYouHeading" class="tc-section-serif h4 mb-1">Who are you?</h2>
-                    <p class="small text-muted mb-3">
-                        Your tutor type and institution appear on your public profile so students know your academic background.
-                    </p>
+        <!-- Left: Unified Tutor Setup Form -->
+        <div class="col-12 col-lg-8">
+            <form
+                method="POST"
+                action="<?= e(url('tutor/profile')) ?>"
+                id="tutorProfileFormPage"
+                class="vstack gap-4"
+                data-was-verified="<?= $isVerified ? '1' : '0' ?>"
+                data-orig-type="<?= e($storedTutorType) ?>"
+                data-orig-institution="<?= e($defaultInstChoice) ?>"
+                data-orig-other="<?= e($storedInstOther) ?>"
+                novalidate
+            >
+                <?= csrf_field() ?>
 
-                    <form
-                        method="POST"
-                        action="<?= e(url('tutor/type')) ?>"
-                        id="tutorTypeForm"
-                        data-was-verified="<?= $isVerified ? '1' : '0' ?>"
-                        data-orig-type="<?= e($storedTutorType) ?>"
-                        data-orig-institution="<?= e($defaultInstChoice) ?>"
-                        data-orig-other="<?= e($storedInstOther) ?>"
-                        novalidate
-                    >
-                        <?= csrf_field() ?>
+                <!-- Top Red Validation Alert Banner (works with JS & no-JS server fallback) -->
+                <div
+                    id="profileValidationBanner"
+                    class="alert tc-alert tc-alert-danger mb-0<?= $hasServerErrors ? '' : ' d-none' ?>"
+                    role="alert"
+                    tabindex="-1"
+                >
+                    <i class="bi bi-exclamation-octagon-fill tc-alert-icon" aria-hidden="true"></i>
+                    <div class="tc-alert-body">
+                        <strong id="profileValidationBannerTitle">
+                            <?php if ($hasServerErrors): ?>
+                                <?php $errCount = count($bannerErrors); ?>
+                                <?= e($gateNotice !== null ? $gateNotice : "Please complete {$errCount} required " . ($errCount === 1 ? 'item' : 'items') . ' before continuing') ?>
+                            <?php endif; ?>
+                        </strong>
+                        <ul class="tc-validation-summary-list small" id="profileValidationBannerList">
+                            <?php foreach ($bannerErrors as $item): ?>
+                                <li>
+                                    <a
+                                        href="#<?= e($item['target']) ?>"
+                                        class="tc-validation-jump-link js-validation-jump"
+                                        data-target-id="<?= e($item['target']) ?>"
+                                    ><?= e($item['message']) ?></a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Section 0: Who are you? (Tutor type, institution, student expiry, 18+ confirmation) -->
+                <section class="card" aria-labelledby="tpWhoAreYouHeading">
+                    <div class="card-body p-4">
+                        <span class="tc-eyebrow mb-1">Identity &amp; eligibility</span>
+                        <h2 id="tpWhoAreYouHeading" class="tc-section-serif h4 mb-1">Who are you?</h2>
+                        <p class="small text-muted mb-3">
+                            Your tutor type and institution appear on your public profile so students know your academic background.
+                        </p>
 
                         <!-- Two selectable cards backed by visually hidden radios -->
-                        <fieldset class="mb-3">
+                        <fieldset class="mb-3" id="tutorTypeFieldset">
                             <legend class="form-label small fw-semibold mb-2">Select your tutor type <span class="text-danger" aria-hidden="true">*</span></legend>
-                            <div class="row g-2">
+                            <div class="row g-2 rounded-3 p-1<?= isset($errors['tutor_type']) ? ' tc-field-group-invalid border' : '' ?>" id="tutorTypeGroup">
                                 <div class="col-12 col-sm-6">
                                     <input
                                         type="radio"
@@ -85,6 +150,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                         id="tutorTypeTeacher"
                                         value="teacher"
                                         <?= $oldTutorType === 'teacher' ? 'checked' : '' ?>
+                                        <?= isset($errors['tutor_type']) ? 'aria-invalid="true"' : '' ?>
                                         required
                                     >
                                     <label for="tutorTypeTeacher" class="tc-role-card">
@@ -107,6 +173,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                         id="tutorTypeStudent"
                                         value="student"
                                         <?= $oldTutorType === 'student' ? 'checked' : '' ?>
+                                        <?= isset($errors['tutor_type']) ? 'aria-invalid="true"' : '' ?>
                                         required
                                     >
                                     <label for="tutorTypeStudent" class="tc-role-card">
@@ -121,8 +188,8 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                     </label>
                                 </div>
                             </div>
-                            <div class="invalid-feedback d-block<?= isset($typeErrors['tutor_type']) ? '' : ' d-none' ?>" id="tutorTypeError">
-                                <?= e((string) ($typeErrors['tutor_type'] ?? '')) ?>
+                            <div class="invalid-feedback d-block<?= isset($errors['tutor_type']) ? '' : ' d-none' ?>" id="tutorTypeError">
+                                <?= e((string) ($errors['tutor_type'] ?? '')) ?>
                             </div>
                         </fieldset>
 
@@ -132,9 +199,10 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                 Institution <span class="text-danger" aria-hidden="true">*</span>
                             </label>
                             <select
-                                class="form-select<?= isset($typeErrors['institution_choice']) ? ' is-invalid' : '' ?>"
+                                class="form-select<?= isset($errors['institution_choice']) ? ' is-invalid' : '' ?>"
                                 id="tutorInstitutionSelect"
                                 name="institution_choice"
+                                <?= isset($errors['institution_choice']) ? 'aria-invalid="true"' : '' ?>
                                 required
                             >
                                 <option value="">Select your institution...</option>
@@ -146,7 +214,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                 <?php endforeach; ?>
                                 <option value="other" <?= $oldInstChoice === 'other' ? 'selected' : '' ?>>Other (enter manually)</option>
                             </select>
-                            <div class="invalid-feedback" id="tutorInstitutionError"><?= e((string) ($typeErrors['institution_choice'] ?? '')) ?></div>
+                            <div class="invalid-feedback" id="tutorInstitutionError"><?= e((string) ($errors['institution_choice'] ?? '')) ?></div>
                         </div>
 
                         <div class="mb-3<?= $oldInstChoice === 'other' ? '' : ' d-none' ?>" id="tutorInstitutionOtherWrap">
@@ -155,14 +223,15 @@ require dirname(__DIR__) . '/partials/page-header.php';
                             </label>
                             <input
                                 type="text"
-                                class="form-control<?= isset($typeErrors['institution_other']) ? ' is-invalid' : '' ?>"
+                                class="form-control<?= isset($errors['institution_other']) ? ' is-invalid' : '' ?>"
                                 id="tutorInstitutionOther"
                                 name="institution_other"
                                 maxlength="150"
                                 value="<?= e($oldInstOther) ?>"
+                                <?= isset($errors['institution_other']) ? 'aria-invalid="true"' : '' ?>
                                 placeholder="e.g. Chittagong College"
                             >
-                            <div class="invalid-feedback" id="tutorInstitutionOtherError"><?= e((string) ($typeErrors['institution_other'] ?? '')) ?></div>
+                            <div class="invalid-feedback" id="tutorInstitutionOtherError"><?= e((string) ($errors['institution_other'] ?? '')) ?></div>
                             <div class="form-text">Institutions entered manually are reviewed by an administrator.</div>
                         </div>
 
@@ -173,47 +242,39 @@ require dirname(__DIR__) . '/partials/page-header.php';
                             </label>
                             <input
                                 type="date"
-                                class="form-control<?= isset($typeErrors['student_valid_until']) ? ' is-invalid' : '' ?>"
+                                class="form-control<?= isset($errors['student_valid_until']) ? ' is-invalid' : '' ?>"
                                 id="studentValidUntil"
                                 name="student_valid_until"
                                 min="<?= e($minFutureDate) ?>"
                                 max="<?= e($maxFutureDate) ?>"
                                 value="<?= e($oldStudentValidUntil) ?>"
+                                <?= isset($errors['student_valid_until']) ? 'aria-invalid="true"' : '' ?>
                             >
-                            <div class="invalid-feedback" id="studentValidUntilError"><?= e((string) ($typeErrors['student_valid_until'] ?? '')) ?></div>
+                            <div class="invalid-feedback" id="studentValidUntilError"><?= e((string) ($errors['student_valid_until'] ?? '')) ?></div>
                             <div class="form-text">Must be a future date (up to <?= $maxYears ?> years ahead). Student verification expires after this date.</div>
                         </div>
 
                         <!-- 18+ Confirmation -->
-                        <div class="form-check mb-3">
+                        <div class="form-check mb-0">
                             <input
-                                class="form-check-input<?= isset($typeErrors['is_adult_confirmed']) ? ' is-invalid' : '' ?>"
+                                class="form-check-input<?= isset($errors['is_adult_confirmed']) ? ' is-invalid' : '' ?>"
                                 type="checkbox"
                                 value="1"
                                 id="tutorAdultConfirm"
                                 name="is_adult_confirmed"
                                 <?= $oldAdultConfirmed ? 'checked' : '' ?>
+                                <?= isset($errors['is_adult_confirmed']) ? 'aria-invalid="true"' : '' ?>
                                 required
                             >
                             <label class="form-check-label small" for="tutorAdultConfirm">
-                                I confirm that I am <strong>18 years or older</strong>.
+                                I confirm that I am <strong>18 years or older</strong>. <span class="text-danger" aria-hidden="true">*</span>
                             </label>
                             <div class="invalid-feedback" id="tutorAdultConfirmError">
-                                <?= e((string) ($typeErrors['is_adult_confirmed'] ?? 'You must confirm that you are 18 years or older.')) ?>
+                                <?= e((string) ($errors['is_adult_confirmed'] ?? 'You must confirm that you are 18 years or older.')) ?>
                             </div>
                         </div>
-
-                        <div class="d-flex justify-content-end">
-                            <button type="submit" id="saveTutorTypeBtn" class="btn btn-primary">
-                                <i class="bi bi-check2 me-1" aria-hidden="true"></i>Save identity
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </section>
-
-            <form method="POST" action="<?= e(url('tutor/profile')) ?>" id="tutorProfileFormPage" class="vstack gap-4" novalidate>
-                <?= csrf_field() ?>
+                    </div>
+                </section>
 
                 <!-- Section 1: Basic Info -->
                 <section class="card" aria-labelledby="tpBasicHeading">
@@ -440,34 +501,38 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     </div>
                 </section>
 
+                <!-- Section 5: Teaching Areas & Venues (for offline/both tutors) -->
+                <section class="card" id="tutorTeachingAreasCard" aria-labelledby="tpTeachingAreasHeading">
+                    <div class="card-body p-4">
+                        <span class="tc-eyebrow mb-1">Step 5 &middot; In-person coverage</span>
+                        <h2 id="tpTeachingAreasHeading" class="tc-section-serif h4 mb-1">Teaching areas &amp; venues</h2>
+                        <p class="small text-muted mb-3">
+                            Choose where you can meet students for in-person sessions (1 to <?= defined('MAX_TUTOR_AREAS') ? (int) MAX_TUTOR_AREAS : 5 ?> areas).
+                        </p>
+                        <?php
+                        $pickerMode = (string) $oldMode;
+                        $pickerSavedAreas = $savedAreas ?? [];
+                        $rawVenuesStr = (string) ($profile['teaching_venues'] ?? '');
+                        $pickerSavedVenues = is_array($oldVenues ?? null)
+                            ? $oldVenues
+                            : ($rawVenuesStr !== '' ? array_filter(array_map('trim', explode(',', $rawVenuesStr))) : []);
+                        $pickerWatchModeSelect = true;
+                        $pickerEmbeddedInForm = true;
+                        $pickerErrors = $errors;
+                        require dirname(__DIR__) . '/partials/tutor_locations_picker.php';
+                        ?>
+                    </div>
+                </section>
+
                 <!-- Desktop Save Bar -->
                 <div class="d-none d-lg-flex justify-content-end gap-2">
                     <a href="<?= e(url('tutor/dashboard')) ?>" class="btn btn-outline-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary px-4">
-                        <i class="bi bi-check2" aria-hidden="true"></i>
-                        <span>Save tutor profile</span>
+                    <button type="submit" id="saveAndContinueBtn" class="btn btn-primary px-4">
+                        <span>Save and continue</span>
+                        <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
                     </button>
                 </div>
             </form>
-
-            <!-- Section 5: Teaching Areas & Venues (for offline/both tutors) -->
-            <section class="card" id="tutorTeachingAreasCard" aria-labelledby="tpTeachingAreasHeading">
-                <div class="card-body p-4">
-                    <span class="tc-eyebrow mb-1">In-person coverage</span>
-                    <h2 id="tpTeachingAreasHeading" class="tc-section-serif h4 mb-1">Teaching areas &amp; venues</h2>
-                    <p class="small text-muted mb-3">
-                        Choose where you can meet students for in-person sessions (1 to <?= defined('MAX_TUTOR_AREAS') ? (int) MAX_TUTOR_AREAS : 5 ?> areas).
-                    </p>
-                    <?php
-                    $pickerMode = (string) $oldMode;
-                    $pickerSavedAreas = $savedAreas ?? [];
-                    $rawVenuesStr = (string) ($profile['teaching_venues'] ?? '');
-                    $pickerSavedVenues = $rawVenuesStr !== '' ? array_filter(array_map('trim', explode(',', $rawVenuesStr))) : [];
-                    $pickerWatchModeSelect = true;
-                    require dirname(__DIR__) . '/partials/tutor_locations_picker.php';
-                    ?>
-                </div>
-            </section>
         </div>
 
         <!-- Right: Verification Status Card -->
@@ -544,10 +609,10 @@ require dirname(__DIR__) . '/partials/page-header.php';
 <!-- Sticky Save Bar on Mobile (< 992px) -->
 <div class="tc-mobile-book-bar d-lg-none">
     <div class="container tc-container d-flex align-items-center justify-content-between gap-3">
-        <span class="small text-muted">Unsaved profile changes?</span>
-        <button type="submit" form="tutorProfileFormPage" class="btn btn-primary">
-            <i class="bi bi-check2" aria-hidden="true"></i>
-            <span>Save profile</span>
+        <span class="small text-muted">Ready for verification?</span>
+        <button type="submit" form="tutorProfileFormPage" id="mobileSaveAndContinueBtn" class="btn btn-primary">
+            <span>Save and continue</span>
+            <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
         </button>
     </div>
 </div>
@@ -578,6 +643,5 @@ require dirname(__DIR__) . '/partials/page-header.php';
     </div>
 </div>
 
-<script src="<?= e(asset('js/tutor.js')) ?>"></script>
-<script src="<?= e(asset('js/tutor-type.js')) ?>" defer></script>
+<script src="<?= e(asset('js/tutor-profile.js')) ?>" defer></script>
 <script src="<?= e(asset('js/tutor-locations.js')) ?>" defer></script>

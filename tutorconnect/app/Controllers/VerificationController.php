@@ -37,6 +37,23 @@ class VerificationController extends Controller
         try {
             $tutorId = (int) $tutor['id'];
             $pdo = Database::getConnection();
+            $profileModel = new TutorProfile($pdo);
+            $completeness = $profileModel->evaluateSetupCompleteness($tutorId);
+
+            if (!$completeness['complete']) {
+                $missingErrors = [];
+                foreach ($completeness['missing'] as $field => $info) {
+                    $missingErrors[$field] = (string) ($info['message'] ?? 'This field is required.');
+                }
+                $cnt = count($missingErrors);
+                \App\Core\Session::set('_tutor_profile_errors', $missingErrors);
+                \App\Core\Session::set(
+                    '_tutor_profile_gate_notice',
+                    "Complete {$cnt} required profile " . ($cnt === 1 ? 'item' : 'items') . ' before continuing to verification'
+                );
+                $this->redirect('tutor/profile');
+            }
+
             $eval = $this->evaluateChecklist($tutorId, $pdo);
 
             $this->render('tutor/verification', [
@@ -47,6 +64,7 @@ class VerificationController extends Controller
                 'badges' => $eval['badges'],
                 'documents' => array_map([$this, 'serializeDocumentForTutor'], $eval['documents']),
                 'checklist' => $eval,
+                'stepperDone' => $completeness['stepper_done'],
             ]);
         } catch (\Throwable $e) {
             log_error('VerificationController::index failed', $e);
@@ -783,9 +801,19 @@ class VerificationController extends Controller
             $studentValidOk = ($validUntil !== '' && strtotime($validUntil) !== false && strtotime($validUntil) > strtotime(date('Y-m-d')));
         }
 
-        $hasBio = trim((string) ($profile['bio'] ?? '')) !== '';
+        $hasBio = mb_strlen(trim((string) ($profile['bio'] ?? ''))) >= 10;
         $hasSubjects = !empty($profile['subject_ids']);
-        $hasRate = (float) ($profile['hourly_rate'] ?? 0) > 0;
+        if (!$hasSubjects) {
+            try {
+                $hasSubjects = !empty((new \App\Models\Subject($pdo))->pendingForTutor($tutorId));
+            } catch (\Throwable $e) {
+                $hasSubjects = false;
+            }
+        }
+        $minRate = defined('MIN_HOURLY_RATE') ? (float) MIN_HOURLY_RATE : 100.0;
+        $maxRate = defined('MAX_HOURLY_RATE') ? (float) MAX_HOURLY_RATE : 20000.0;
+        $rateVal = (float) ($profile['hourly_rate'] ?? 0);
+        $hasRate = $rateVal >= $minRate && $rateVal <= $maxRate;
 
         $step1Missing = [];
         if (!in_array($tutorType, ['teacher', 'student'], true)) {
@@ -870,16 +898,61 @@ class VerificationController extends Controller
 
         // Missing requirements for server-side submission
         $missing = $step1Missing;
+        $incompleteSteps = [];
+        if (!empty($step1Missing)) {
+            $incompleteSteps[] = [
+                'key' => 'profile',
+                'card_id' => 'stepProfileCard',
+                'chip_id' => 'stepProfileStatusChip',
+                'label' => 'Profile details',
+                'message' => 'Complete all required profile details (Step 1).',
+            ];
+        }
         if (!$emailVerified) {
-            $missing[] = 'Verify your email address (Step 2).';
+            $msg = 'Verify your email address (Step 2).';
+            $missing[] = $msg;
+            $incompleteSteps[] = [
+                'key' => 'email',
+                'card_id' => 'emailVerifyCard',
+                'chip_id' => 'stepEmailStatusChip',
+                'label' => 'Email verification',
+                'message' => $msg,
+            ];
         }
         if (!$phoneVerified) {
-            $missing[] = 'Verify your phone number via OTP (Step 3).';
+            $msg = 'Verify your phone number via OTP (Step 3).';
+            $missing[] = $msg;
+            $incompleteSteps[] = [
+                'key' => 'phone',
+                'card_id' => 'phoneVerifyCard',
+                'chip_id' => 'phoneVerifyStatusChip',
+                'label' => 'Phone verification (OTP)',
+                'message' => $msg,
+            ];
         }
         if (!$hasPathA && !$hasPathBDoc) {
-            $missing[] = $tutorType === 'student'
+            $msg = $tutorType === 'student'
                 ? 'Provide institution proof: verify your institution email (Path A) or upload your Student ID card (Path B).'
                 : 'Provide institution proof: verify your institution email (Path A) or upload your Teacher ID card (Path B).';
+            $missing[] = $msg;
+            $incompleteSteps[] = [
+                'key' => 'proof',
+                'card_id' => 'docUploadCard',
+                'chip_id' => 'stepProofStatusChip',
+                'label' => 'Institution proof',
+                'message' => $msg,
+            ];
+        }
+        if ($step5Status !== 'done') {
+            $msg = 'Select at least one teaching area and one meeting venue for in-person sessions (Step 5).';
+            $missing[] = $msg;
+            $incompleteSteps[] = [
+                'key' => 'areas',
+                'card_id' => 'stepAreasCard',
+                'chip_id' => 'stepAreasStatusChip',
+                'label' => 'Teaching areas & venues',
+                'message' => $msg,
+            ];
         }
 
         // Count completed steps (out of 5)
@@ -935,6 +1008,7 @@ class VerificationController extends Controller
             'done_count' => $doneCount,
             'total_steps' => 5,
             'missing' => $missing,
+            'incomplete_steps' => $incompleteSteps,
             'can_submit' => $canSubmit,
             'has_path_a' => $hasPathA,
             'has_path_b_doc' => $hasPathBDoc,

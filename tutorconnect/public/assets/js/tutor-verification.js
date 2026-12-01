@@ -714,13 +714,95 @@
         });
     }
 
-    // 5. Verification Center Submit Button (POST /api/verify/submit)
+    // 5. Verification Center Submit Button (POST /api/verify/submit + incomplete-steps gating)
     const submitVerifyBtn = document.getElementById('submitVerificationBtn');
     const submitVerifyError = document.getElementById('submitVerifyError');
+    const incompleteBanner = document.getElementById('verifyIncompleteBanner');
+    const incompleteBannerTitle = document.getElementById('verifyIncompleteBannerTitle');
+    const incompleteBannerList = document.getElementById('verifyIncompleteBannerList');
+
+    function scrollToStepCard(cardId) {
+        const card = document.getElementById(cardId);
+        if (!card) return;
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const focusable = card.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), button:not([disabled]), a.btn');
+        if (focusable && typeof focusable.focus === 'function') {
+            setTimeout(() => focusable.focus({ preventScroll: true }), 260);
+        }
+    }
+
+    function showIncompleteFeedback(steps) {
+        if (!Array.isArray(steps) || steps.length === 0) return;
+
+        // Highlight every incomplete card with a red border and red "Required" status chip
+        steps.forEach((step) => {
+            const card = step.card_id ? document.getElementById(step.card_id) : null;
+            if (card) {
+                card.classList.add('tc-card-incomplete');
+            }
+            const chip = step.chip_id ? document.getElementById(step.chip_id) : null;
+            if (chip) {
+                chip.className = 'tc-badge tc-badge-required';
+                chip.innerHTML = '<i class="bi bi-exclamation-circle-fill me-1" aria-hidden="true"></i>Required';
+            }
+        });
+
+        if (incompleteBanner && incompleteBannerTitle && incompleteBannerList) {
+            const count = steps.length;
+            incompleteBannerTitle.textContent = `Please finish ${count} required ${count === 1 ? 'step' : 'steps'} before submitting for review`;
+            incompleteBannerList.replaceChildren();
+
+            steps.forEach((step) => {
+                const li = document.createElement('li');
+                li.className = 'd-flex flex-wrap align-items-center justify-content-between gap-2';
+
+                const textSpan = document.createElement('span');
+                textSpan.textContent = step.message || step.label || 'Incomplete step';
+
+                const goLink = document.createElement('a');
+                goLink.href = `#${step.card_id || ''}`;
+                goLink.className = 'tc-validation-jump-link js-verify-go-step flex-shrink-0';
+                goLink.dataset.cardId = String(step.card_id || '');
+                goLink.textContent = 'Go to step \u2192';
+
+                li.appendChild(textSpan);
+                li.appendChild(goLink);
+                incompleteBannerList.appendChild(li);
+            });
+
+            incompleteBanner.classList.remove('d-none');
+            incompleteBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            incompleteBanner.focus({ preventScroll: true });
+        }
+    }
+
+    incompleteBanner?.addEventListener('click', (event) => {
+        const link = event.target.closest('.js-verify-go-step');
+        if (!link) return;
+        event.preventDefault();
+        const cardId = link.getAttribute('data-card-id') || (link.getAttribute('href') || '').replace(/^#/, '');
+        if (cardId) scrollToStepCard(cardId);
+    });
+
     if (submitVerifyBtn) {
         const origSubmitHtml = submitVerifyBtn.innerHTML;
         submitVerifyBtn.addEventListener('click', async () => {
             if (submitVerifyBtn.disabled) return;
+
+            const canSubmit = submitVerifyBtn.dataset.canSubmit === '1';
+            if (!canSubmit) {
+                let incompleteSteps = [];
+                try {
+                    incompleteSteps = JSON.parse(submitVerifyBtn.dataset.incompleteSteps || '[]');
+                } catch (_) {
+                    incompleteSteps = [];
+                }
+                if (incompleteSteps.length > 0) {
+                    showIncompleteFeedback(incompleteSteps);
+                    window.showToast(`Complete ${incompleteSteps.length} remaining step(s) before submitting.`, 'warning');
+                    return;
+                }
+            }
 
             submitVerifyBtn.disabled = true;
             submitVerifyBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Submitting...';

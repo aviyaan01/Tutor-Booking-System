@@ -113,7 +113,44 @@ $headerActionUrl = url('tutor/profile');
 $headerActionClass = 'btn btn-outline-primary';
 $headerActionIcon = 'bi-person-badge';
 require dirname(__DIR__) . '/partials/page-header.php';
+
+// Top setup stepper: Profile > Verification > Teaching areas > Submit
+$stepperDone = is_array($stepperDone ?? null) ? $stepperDone : [
+    'profile' => ($steps['profile'] ?? 'todo') === 'done',
+    'verification' => ($steps['email'] ?? 'todo') === 'done'
+        && ($steps['phone'] ?? 'todo') === 'done'
+        && in_array($steps['proof'] ?? 'todo', ['done', 'pending'], true),
+    'areas' => ($steps['areas'] ?? 'todo') === 'done',
+    'submit' => in_array($verificationStatus, ['pending', 'verified'], true),
+];
+if (!$stepperDone['verification']) {
+    $stepperCurrent = 'verification';
+} elseif (!$stepperDone['areas']) {
+    $stepperCurrent = 'areas';
+} else {
+    $stepperCurrent = 'submit';
+}
+require dirname(__DIR__) . '/partials/tutor_setup_stepper.php';
+
+$incompleteSteps = is_array($checklist['incomplete_steps'] ?? null) ? $checklist['incomplete_steps'] : [];
+$incompleteStepsJson = json_encode($incompleteSteps) ?: '[]';
+$isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
+    || ($verificationStatus === 'pending' && !$hasPathA);
 ?>
+
+<!-- Red Incomplete-Steps Alert Banner (shown when tutor clicks Submit with unfinished steps) -->
+<div
+    id="verifyIncompleteBanner"
+    class="alert tc-alert tc-alert-danger mb-4 d-none"
+    role="alert"
+    tabindex="-1"
+>
+    <i class="bi bi-exclamation-octagon-fill tc-alert-icon" aria-hidden="true"></i>
+    <div class="tc-alert-body">
+        <strong id="verifyIncompleteBannerTitle">Complete all required steps before submitting for review</strong>
+        <ul class="tc-validation-summary-list small" id="verifyIncompleteBannerList"></ul>
+    </div>
+</div>
 
 <!-- Progress & Current Status Header -->
 <section class="card tc-card mb-4" id="verificationProgressHeader" aria-labelledby="verifyProgressHeading">
@@ -177,7 +214,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                         <span class="tc-eyebrow mb-1">Step 1</span>
                         <h2 id="stepProfileHeading" class="tc-section-serif h4 mb-0">Profile type &amp; institution</h2>
                     </div>
-                    <?= $renderStepChip((string) ($steps['profile'] ?? 'todo')) ?>
+                    <?= $renderStepChip((string) ($steps['profile'] ?? 'todo'), 'stepProfileStatusChip') ?>
                 </div>
 
                 <?php if (!empty($badges['headline'])): ?>
@@ -216,7 +253,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                         <span class="tc-eyebrow mb-1">Step 2</span>
                         <h2 id="emailVerifyHeading" class="tc-section-serif h4 mb-0">Email verification</h2>
                     </div>
-                    <?= $renderStepChip((string) ($steps['email'] ?? 'todo')) ?>
+                    <?= $renderStepChip((string) ($steps['email'] ?? 'todo'), 'stepEmailStatusChip') ?>
                 </div>
 
                 <?php if ($instDomain !== ''): ?>
@@ -719,12 +756,22 @@ require dirname(__DIR__) . '/partials/page-header.php';
             <button
                 type="button"
                 id="submitVerificationBtn"
-                class="btn btn-primary w-100"
+                class="btn w-100 <?= $canSubmit ? 'btn-primary' : ($isAlreadySubmittedOrVerified ? 'btn-secondary' : 'tc-btn-submit-warning') ?>"
                 data-submit-url="<?= e(url('api/verify/submit')) ?>"
-                <?= $canSubmit ? '' : 'disabled' ?>
+                data-can-submit="<?= $canSubmit ? '1' : '0' ?>"
+                data-incomplete-steps="<?= e($incompleteStepsJson) ?>"
+                <?= $isAlreadySubmittedOrVerified ? 'disabled' : '' ?>
             >
-                <i class="bi bi-send-check me-1" aria-hidden="true"></i>
-                <?= $hasPathA && $canSubmit ? 'Complete instant verification' : 'Submit for review' ?>
+                <?php if ($canSubmit): ?>
+                    <i class="bi bi-send-check me-1" aria-hidden="true"></i>
+                    <?= $hasPathA ? 'Complete instant verification' : 'Submit for review' ?>
+                <?php elseif ($isAlreadySubmittedOrVerified): ?>
+                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+                    <?= $verificationStatus === 'verified' ? 'Already verified' : 'Submitted for review' ?>
+                <?php else: ?>
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                    Submit for review (<?= count($incompleteSteps) ?> <?= count($incompleteSteps) === 1 ? 'step' : 'steps' ?> left)
+                <?php endif; ?>
             </button>
         </aside>
     </div>

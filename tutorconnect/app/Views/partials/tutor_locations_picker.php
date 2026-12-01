@@ -14,6 +14,8 @@ $pickerMode = strtolower(trim((string) ($pickerMode ?? 'online')));
 $pickerSavedAreas = is_array($pickerSavedAreas ?? null) ? $pickerSavedAreas : [];
 $pickerSavedVenues = is_array($pickerSavedVenues ?? null) ? $pickerSavedVenues : [];
 $pickerWatchModeSelect = !empty($pickerWatchModeSelect);
+$pickerEmbeddedInForm = !empty($pickerEmbeddedInForm);
+$pickerErrors = is_array($pickerErrors ?? null) ? $pickerErrors : [];
 $maxAreas = defined('MAX_TUTOR_AREAS') ? (int) MAX_TUTOR_AREAS : 5;
 
 $venueOptions = [
@@ -51,7 +53,7 @@ $isOnlineOnly = ($pickerMode === 'online');
             <label class="form-label small fw-semibold d-block mb-2">
                 Where can you meet for in-person sessions? <span class="text-danger" aria-hidden="true">*</span>
             </label>
-            <div class="tc-subject-chips-wrap" id="tutorVenuesChipsWrap">
+            <div class="tc-subject-chips-wrap<?= isset($pickerErrors['venues']) ? ' tc-field-group-invalid' : '' ?>" id="tutorVenuesChipsWrap">
                 <?php foreach ($venueOptions as $vKey => [$vLabel, $vIcon]): ?>
                     <?php $vChecked = in_array($vKey, $pickerSavedVenues, true); ?>
                     <div class="tc-subject-chip-item">
@@ -71,6 +73,9 @@ $isOnlineOnly = ($pickerMode === 'online');
                     </div>
                 <?php endforeach; ?>
             </div>
+            <div class="invalid-feedback d-block<?= isset($pickerErrors['venues']) ? '' : ' d-none' ?>" id="tutorVenuesError">
+                <?= e((string) ($pickerErrors['venues'] ?? '')) ?>
+            </div>
         </div>
 
         <!-- Selected Areas Chips + Counter -->
@@ -81,9 +86,19 @@ $isOnlineOnly = ($pickerMode === 'online');
                 </label>
                 <span id="tutorAreasCounter" class="tc-chip tc-chip-teal"><?= count($pickerSavedAreas) ?> of <?= $maxAreas ?></span>
             </div>
-            <div id="selectedAreasChips" class="d-flex flex-wrap gap-2 mb-2"></div>
+            <div id="selectedAreasChips" class="d-flex flex-wrap gap-2 mb-2">
+                <?php foreach ($pickerSavedAreas as $savedArea): ?>
+                    <?php $saId = (int) ($savedArea['id'] ?? 0); ?>
+                    <?php if ($saId > 0): ?>
+                        <input type="hidden" name="location_ids[]" value="<?= $saId ?>">
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
             <div id="selectedAreasEmpty" class="small text-body-secondary<?= empty($pickerSavedAreas) ? '' : ' d-none' ?>">
                 No areas selected yet. Use quick search or the Division &rarr; District &rarr; Area selector below (1 to <?= $maxAreas ?> areas).
+            </div>
+            <div class="invalid-feedback d-block<?= isset($pickerErrors['location_ids']) ? '' : ' d-none' ?>" id="tutorAreasError">
+                <?= e((string) ($pickerErrors['location_ids'] ?? '')) ?>
             </div>
         </div>
 
@@ -136,9 +151,11 @@ $isOnlineOnly = ($pickerMode === 'online');
             <span class="small text-body-secondary">
                 <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Only general area names are shown publicly &mdash; never your exact address.
             </span>
-            <button type="button" id="saveTutorLocationsBtn" class="btn btn-primary btn-sm">
-                <i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>Save teaching areas &amp; venues
-            </button>
+            <?php if (!$pickerEmbeddedInForm): ?>
+                <button type="button" id="saveTutorLocationsBtn" class="btn btn-primary btn-sm">
+                    <i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>Save teaching areas &amp; venues
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 </div>
