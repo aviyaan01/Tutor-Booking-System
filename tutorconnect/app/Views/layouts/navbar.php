@@ -1,7 +1,7 @@
 <?php
 /**
- * Single global navigation bar partial included by app/Views/layouts/main.php.
- * Keeps all JS hooks intact: #mainNav, #darkModeToggle, #darkModeIcon,
+ * Single global navigation bar + Bootstrap 5 offcanvas drawer partial included by app/Views/layouts/main.php.
+ * Keeps all JS hooks intact: #darkModeToggle, #darkModeIcon, .js-dark-mode-toggle,
  * #notificationsDropdown, #notificationsBellBtn, #notificationsUnreadBadge,
  * #notificationsMarkAllBtn, #notificationsList, and POST /logout form.
  */
@@ -17,7 +17,7 @@ if ($currentPath === '') {
 }
 
 $isNavActive = static function (string $prefix, bool $exact = false) use ($currentPath): bool {
-    if ($exact) {
+    if ($exact || $prefix === '/') {
         return $currentPath === $prefix;
     }
     return $currentPath === $prefix || str_starts_with($currentPath, $prefix . '/');
@@ -50,231 +50,451 @@ if ($currentUser && !empty($currentUser['name'])) {
     $second = count($parts) > 1 ? mb_substr($parts[count($parts) - 1], 0, 1) : '';
     $userInitials = mb_strtoupper($first . $second);
 }
+
+// Tutor verification dot: read cheaply from data already in view scope if available
+$tutorVerifDotClass = '';
+if ($userRole === 'tutor') {
+    $knownStatus = null;
+    if (isset($verificationStatus) && is_string($verificationStatus) && $verificationStatus !== '') {
+        $knownStatus = strtolower($verificationStatus);
+    } elseif (isset($profile) && is_array($profile) && !empty($profile['verification_status'])) {
+        $knownStatus = strtolower((string) $profile['verification_status']);
+    }
+    if ($knownStatus !== null) {
+        $tutorVerifDotClass = match ($knownStatus) {
+            'verified' => 'tc-drawer-dot-verified',
+            'pending' => 'tc-drawer-dot-pending',
+            default => 'tc-drawer-dot-incomplete',
+        };
+    }
+}
+
+// Optional admin pending badges when already available in scope (zero extra DB queries)
+$drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubjectsCount) && $pendingSubjectsCount > 0)
+    ? $pendingSubjectsCount
+    : 0;
 ?>
-<nav class="navbar navbar-expand-lg tc-navbar sticky-top" aria-label="Main navigation">
-    <div class="container tc-container">
-        <!-- Brand: 36px rounded-10px teal square with white "T" + Inter 700 wordmark -->
-        <a class="navbar-brand tc-brand" href="<?= e(url()) ?>">
+<header class="tc-navbar sticky-top">
+    <div class="container tc-container tc-navbar-inner">
+        <!-- Left: 44x44 hamburger button + Brand -->
+        <div class="tc-navbar-left">
+            <button
+                type="button"
+                id="navDrawerToggle"
+                class="tc-hamburger-btn"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#tcNavDrawer"
+                aria-controls="tcNavDrawer"
+                aria-expanded="false"
+                aria-label="Open menu"
+            >
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+
+            <a class="tc-brand" href="<?= e(url()) ?>">
+                <span class="tc-brand-mark" aria-hidden="true">T</span>
+                <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
+            </a>
+        </div>
+
+        <!-- Right: utility actions (never wraps) -->
+        <div class="tc-navbar-right">
+            <?php if ($currentUser): ?>
+                <!-- Notification bell dropdown -->
+                <div class="dropdown" id="notificationsDropdown">
+                    <button
+                        type="button"
+                        id="notificationsBellBtn"
+                        class="btn btn-outline-secondary tc-icon-btn position-relative"
+                        data-bs-toggle="dropdown"
+                        data-bs-auto-close="outside"
+                        aria-expanded="false"
+                        aria-label="Notifications"
+                        title="Notifications"
+                    >
+                        <i class="bi bi-bell" aria-hidden="true"></i>
+                        <span
+                            id="notificationsUnreadBadge"
+                            class="position-absolute top-0 start-100 translate-middle badge rounded-pill tc-badge-coral d-none"
+                        >0</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end p-0 tc-notifications-menu" aria-labelledby="notificationsBellBtn">
+                        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                            <span class="fw-semibold small">Notifications</span>
+                            <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
+                                Mark all as read
+                            </button>
+                        </div>
+                        <div id="notificationsList" class="list-group list-group-flush tc-notifications-list">
+                            <div class="px-3 py-3 text-center text-body-secondary small">Loading notifications...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dark mode toggle (hidden on ultra-narrow screens; drawer has theme row) -->
+                <button
+                    type="button"
+                    id="darkModeToggle"
+                    class="btn btn-outline-secondary tc-icon-btn tc-bar-theme-btn js-dark-mode-toggle"
+                    data-authenticated="1"
+                    aria-label="Toggle dark mode"
+                    title="Toggle light/dark mode"
+                >
+                    <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?> js-dark-mode-icon" aria-hidden="true"></i>
+                </button>
+
+                <!-- User account dropdown -->
+                <div class="dropdown tc-user-dropdown" id="userAccountDropdown">
+                    <button
+                        type="button"
+                        id="userAccountBtn"
+                        class="btn btn-outline-secondary tc-user-trigger dropdown-toggle"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        aria-label="Account menu"
+                    >
+                        <?php if (!empty($currentUser['avatar'])): ?>
+                            <img
+                                src="<?= e(upload_url($currentUser['avatar'])) ?>"
+                                alt="<?= e($currentUser['name']) ?>"
+                                class="tc-nav-avatar rounded-circle object-fit-cover"
+                            >
+                        <?php else: ?>
+                            <span class="tc-nav-avatar-placeholder <?= e($avatarColorClass) ?>" aria-hidden="true">
+                                <?= e($userInitials) ?>
+                            </span>
+                        <?php endif; ?>
+                        <span class="tc-nav-user-name d-none d-sm-inline"><?= e($currentUser['name']) ?></span>
+                    </button>
+
+                    <div class="dropdown-menu dropdown-menu-end tc-user-menu" aria-labelledby="userAccountBtn">
+                        <div class="px-3 py-2 border-bottom mb-1">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <span class="fw-semibold text-truncate"><?= e($currentUser['name']) ?></span>
+                                <span class="<?= e($roleChipClass) ?> tc-role-chip"><?= e(ucfirst((string) $userRole)) ?></span>
+                            </div>
+                            <div class="small text-muted text-truncate"><?= e($currentUser['email']) ?></div>
+                        </div>
+
+                        <a class="dropdown-item tc-user-menu-item" href="<?= e(url($dashboardPath)) ?>">
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            <span>Dashboard</span>
+                        </a>
+                        <a class="dropdown-item tc-user-menu-item" href="<?= e(url('profile')) ?>">
+                            <i class="bi bi-person" aria-hidden="true"></i>
+                            <span>Profile</span>
+                        </a>
+
+                        <hr class="dropdown-divider my-1">
+
+                        <form method="POST" action="<?= e(url('logout')) ?>" class="m-0">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="dropdown-item tc-user-menu-item tc-user-menu-logout">
+                                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                                <span>Log out</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            <?php else: ?>
+                <button
+                    type="button"
+                    id="darkModeToggle"
+                    class="btn btn-outline-secondary tc-icon-btn tc-bar-theme-btn js-dark-mode-toggle"
+                    data-authenticated="0"
+                    aria-label="Toggle dark mode"
+                    title="Toggle light/dark mode"
+                >
+                    <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?> js-dark-mode-icon" aria-hidden="true"></i>
+                </button>
+                <a href="<?= e(url('login')) ?>" class="btn btn-outline-primary d-none d-sm-inline-flex tc-bar-auth-btn">Log in</a>
+                <a href="<?= e(url('signup')) ?>" class="btn btn-primary d-none d-sm-inline-flex tc-bar-auth-btn">Sign up</a>
+            <?php endif; ?>
+        </div>
+    </div>
+</header>
+
+<!-- Global Navigation Offcanvas Drawer (320px, max 88vw) -->
+<aside
+    class="offcanvas offcanvas-start tc-nav-drawer"
+    tabindex="-1"
+    id="tcNavDrawer"
+    aria-labelledby="tcNavDrawerLabel"
+>
+    <div class="offcanvas-header tc-drawer-header">
+        <a class="tc-brand" href="<?= e(url()) ?>" id="tcNavDrawerLabel">
             <span class="tc-brand-mark" aria-hidden="true">T</span>
             <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
         </a>
-
         <button
-            class="navbar-toggler tc-nav-toggler"
             type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#mainNav"
-            aria-controls="mainNav"
-            aria-expanded="false"
-            aria-label="Toggle navigation"
-        >
-            <span class="navbar-toggler-icon"></span>
-        </button>
+            class="btn-close tc-drawer-close"
+            data-bs-dismiss="offcanvas"
+            aria-label="Close menu"
+        ></button>
+    </div>
 
-        <div class="collapse navbar-collapse" id="mainNav">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0 tc-nav-links">
-                <li class="nav-item">
+    <nav class="offcanvas-body tc-drawer-body" aria-label="Primary drawer navigation">
+        <!-- Explore Section (all roles) -->
+        <div class="tc-drawer-section">
+            <div class="tc-drawer-section-label">Explore</div>
+            <ul class="tc-drawer-list">
+                <li>
                     <a
-                        class="nav-link<?= $isNavActive('/tutors') ? ' active' : '' ?>"
+                        class="tc-drawer-link<?= $isNavActive('/tutors') ? ' active' : '' ?>"
                         href="<?= e(url('tutors')) ?>"
                         <?= $isNavActive('/tutors') ? 'aria-current="page"' : '' ?>
-                    >Find tutors</a>
+                    >
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <span>Find tutors</span>
+                    </a>
                 </li>
-                <li class="nav-item">
+                <li>
                     <a
-                        class="nav-link<?= $isNavActive('/courses') ? ' active' : '' ?>"
+                        class="tc-drawer-link<?= $isNavActive('/courses') ? ' active' : '' ?>"
                         href="<?= e(url('courses')) ?>"
                         <?= $isNavActive('/courses') ? 'aria-current="page"' : '' ?>
-                    >Courses</a>
+                    >
+                        <i class="bi bi-collection-play" aria-hidden="true"></i>
+                        <span>Courses</span>
+                    </a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link tc-nav-link-muted" href="<?= e(url()) ?>#how-it-works">How it works</a>
-                </li>
-
-                <?php if ($userRole === 'student'): ?>
-                    <li class="nav-item">
+                <?php if ($userRole !== 'admin'): ?>
+                    <li>
                         <a
-                            class="nav-link<?= $isNavActive('/student/dashboard', true) ? ' active' : '' ?>"
-                            href="<?= e(url('student/dashboard')) ?>"
-                            <?= $isNavActive('/student/dashboard', true) ? 'aria-current="page"' : '' ?>
-                        >Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/bookings') ? ' active' : '' ?>"
-                            href="<?= e(url('bookings')) ?>"
-                            <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>
-                        >My bookings</a>
-                    </li>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/student/courses') ? ' active' : '' ?>"
-                            href="<?= e(url('student/courses')) ?>"
-                            <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
-                        >My courses</a>
-                    </li>
-                <?php elseif ($userRole === 'tutor'): ?>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/tutor/dashboard', true) ? ' active' : '' ?>"
-                            href="<?= e(url('tutor/dashboard')) ?>"
-                            <?= $isNavActive('/tutor/dashboard', true) ? 'aria-current="page"' : '' ?>
-                        >Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/tutor/availability', true) ? ' active' : '' ?>"
-                            href="<?= e(url('tutor/availability')) ?>"
-                            <?= $isNavActive('/tutor/availability', true) ? 'aria-current="page"' : '' ?>
-                        >Availability</a>
-                    </li>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
-                            href="<?= e(url('tutor/courses')) ?>"
-                            <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
-                        >My courses</a>
-                    </li>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/tutor/profile', true) ? ' active' : '' ?>"
-                            href="<?= e(url('tutor/profile')) ?>"
-                            <?= $isNavActive('/tutor/profile', true) ? 'aria-current="page"' : '' ?>
-                        >Profile</a>
-                    </li>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/tutor/verification') ? ' active' : '' ?>"
-                            href="<?= e(url('tutor/verification')) ?>"
-                            <?= $isNavActive('/tutor/verification') ? 'aria-current="page"' : '' ?>
-                        >Verification</a>
-                    </li>
-                <?php elseif ($userRole === 'admin'): ?>
-                    <li class="nav-item">
-                        <a
-                            class="nav-link<?= $isNavActive('/admin') ? ' active' : '' ?>"
-                            href="<?= e(url('admin')) ?>"
-                            <?= $isNavActive('/admin') ? 'aria-current="page"' : '' ?>
-                        >Admin panel</a>
+                            class="tc-drawer-link"
+                            href="<?= e(url()) ?>#how-it-works"
+                        >
+                            <i class="bi bi-compass" aria-hidden="true"></i>
+                            <span>How it works</span>
+                        </a>
                     </li>
                 <?php endif; ?>
             </ul>
-
-            <div class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 pt-3 pt-lg-0 mt-2 mt-lg-0 tc-nav-actions">
-                <?php if ($currentUser): ?>
-                    <div class="d-flex align-items-center gap-2 tc-nav-utility-row">
-                        <!-- Notification bell dropdown -->
-                        <div class="dropdown flex-grow-1 flex-lg-grow-0" id="notificationsDropdown">
-                            <button
-                                type="button"
-                                id="notificationsBellBtn"
-                                class="btn btn-outline-secondary tc-icon-btn tc-nav-full-mobile position-relative"
-                                data-bs-toggle="dropdown"
-                                data-bs-auto-close="outside"
-                                aria-expanded="false"
-                                aria-label="Notifications"
-                                title="Notifications"
-                            >
-                                <i class="bi bi-bell"></i>
-                                <span class="d-lg-none ms-1">Notifications</span>
-                                <span
-                                    id="notificationsUnreadBadge"
-                                    class="position-absolute top-0 start-100 translate-middle badge rounded-pill tc-badge-coral d-none"
-                                >0</span>
-                            </button>
-                            <div class="dropdown-menu dropdown-menu-end p-0 tc-notifications-menu" aria-labelledby="notificationsBellBtn">
-                                <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
-                                    <span class="fw-semibold small">Notifications</span>
-                                    <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
-                                        Mark all as read
-                                    </button>
-                                </div>
-                                <div id="notificationsList" class="list-group list-group-flush tc-notifications-list">
-                                    <div class="px-3 py-3 text-center text-body-secondary small">Loading notifications...</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Dark mode toggle -->
-                        <button
-                            type="button"
-                            id="darkModeToggle"
-                            class="btn btn-outline-secondary tc-icon-btn"
-                            data-authenticated="1"
-                            aria-label="Toggle dark mode"
-                            title="Toggle light/dark mode"
-                        >
-                            <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?>"></i>
-                        </button>
-                    </div>
-
-                    <!-- User account dropdown -->
-                    <div class="dropdown tc-user-dropdown" id="userAccountDropdown">
-                        <button
-                            type="button"
-                            id="userAccountBtn"
-                            class="btn btn-outline-secondary tc-user-trigger tc-nav-full-mobile dropdown-toggle"
-                            data-bs-toggle="dropdown"
-                            aria-expanded="false"
-                        >
-                            <?php if (!empty($currentUser['avatar'])): ?>
-                                <img
-                                    src="<?= e(upload_url($currentUser['avatar'])) ?>"
-                                    alt="<?= e($currentUser['name']) ?>"
-                                    class="tc-nav-avatar rounded-circle object-fit-cover"
-                                >
-                            <?php else: ?>
-                                <span class="tc-nav-avatar-placeholder <?= e($avatarColorClass) ?>" aria-hidden="true">
-                                    <?= e($userInitials) ?>
-                                </span>
-                            <?php endif; ?>
-                            <span class="tc-nav-user-name"><?= e($currentUser['name']) ?></span>
-                        </button>
-
-                        <div class="dropdown-menu dropdown-menu-end tc-user-menu" aria-labelledby="userAccountBtn">
-                            <div class="px-3 py-2 border-bottom mb-1">
-                                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                                    <span class="fw-semibold text-truncate"><?= e($currentUser['name']) ?></span>
-                                    <span class="<?= e($roleChipClass) ?> tc-role-chip"><?= e(ucfirst((string) $userRole)) ?></span>
-                                </div>
-                                <div class="small text-muted text-truncate"><?= e($currentUser['email']) ?></div>
-                            </div>
-
-                            <a class="dropdown-item tc-user-menu-item" href="<?= e(url($dashboardPath)) ?>">
-                                <i class="bi bi-grid-1x2"></i>
-                                <span>Dashboard</span>
-                            </a>
-                            <a class="dropdown-item tc-user-menu-item" href="<?= e(url('profile')) ?>">
-                                <i class="bi bi-person"></i>
-                                <span>Profile</span>
-                            </a>
-
-                            <hr class="dropdown-divider my-1">
-
-                            <form method="POST" action="<?= e(url('logout')) ?>" class="m-0">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="dropdown-item tc-user-menu-item tc-user-menu-logout">
-                                    <i class="bi bi-box-arrow-right"></i>
-                                    <span>Log out</span>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                <?php else: ?>
-                    <button
-                        type="button"
-                        id="darkModeToggle"
-                        class="btn btn-outline-secondary tc-icon-btn align-self-start align-self-lg-center"
-                        data-authenticated="0"
-                        aria-label="Toggle dark mode"
-                        title="Toggle light/dark mode"
-                    >
-                        <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?>"></i>
-                    </button>
-                    <a href="<?= e(url('login')) ?>" class="btn btn-outline-primary">Log in</a>
-                    <a href="<?= e(url('signup')) ?>" class="btn btn-primary">Sign up</a>
-                <?php endif; ?>
-            </div>
         </div>
-    </div>
-</nav>
+
+        <?php if ($userRole === 'student'): ?>
+            <div class="tc-drawer-section">
+                <div class="tc-drawer-section-label">My learning</div>
+                <ul class="tc-drawer-list">
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/student/dashboard', true) ? ' active' : '' ?>"
+                            href="<?= e(url('student/dashboard')) ?>"
+                            <?= $isNavActive('/student/dashboard', true) ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/bookings') ? ' active' : '' ?>"
+                            href="<?= e(url('bookings')) ?>"
+                            <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                            <span>My bookings</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/student/courses') ? ' active' : '' ?>"
+                            href="<?= e(url('student/courses')) ?>"
+                            <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-play-btn" aria-hidden="true"></i>
+                            <span>My courses</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        <?php elseif ($userRole === 'tutor'): ?>
+            <div class="tc-drawer-section">
+                <div class="tc-drawer-section-label">Teaching</div>
+                <ul class="tc-drawer-list">
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/dashboard', true) ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/dashboard')) ?>"
+                            <?= $isNavActive('/tutor/dashboard', true) ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/availability') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/availability')) ?>"
+                            <?= $isNavActive('/tutor/availability') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-calendar3" aria-hidden="true"></i>
+                            <span>Availability</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/courses')) ?>"
+                            <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-collection-play" aria-hidden="true"></i>
+                            <span>My courses</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/profile') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/profile')) ?>"
+                            <?= $isNavActive('/tutor/profile') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-person-badge" aria-hidden="true"></i>
+                            <span>Profile</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/verification') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/verification')) ?>"
+                            <?= $isNavActive('/tutor/verification') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-patch-check" aria-hidden="true"></i>
+                            <span>Verification</span>
+                            <?php if ($tutorVerifDotClass !== ''): ?>
+                                <span class="tc-drawer-status-dot <?= e($tutorVerifDotClass) ?> ms-auto" aria-hidden="true"></span>
+                            <?php endif; ?>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        <?php elseif ($userRole === 'admin'): ?>
+            <div class="tc-drawer-section">
+                <div class="tc-drawer-section-label">Admin</div>
+                <ul class="tc-drawer-list">
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin', true) ? ' active' : '' ?>"
+                            href="<?= e(url('admin')) ?>"
+                            <?= $isNavActive('/admin', true) ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                            <span>Admin panel</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/verification') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/verification')) ?>"
+                            <?= $isNavActive('/admin/verification') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-patch-check" aria-hidden="true"></i>
+                            <span>Verification</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/courses') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/courses')) ?>"
+                            <?= $isNavActive('/admin/courses') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-collection-play" aria-hidden="true"></i>
+                            <span>Courses</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/users') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/users')) ?>"
+                            <?= $isNavActive('/admin/users') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-people" aria-hidden="true"></i>
+                            <span>Users</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/subjects') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/subjects')) ?>"
+                            <?= $isNavActive('/admin/subjects') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-book" aria-hidden="true"></i>
+                            <span>Subjects</span>
+                            <?php if ($drawerPendingSubjects > 0): ?>
+                                <span class="badge rounded-pill tc-badge-coral ms-auto"><?= $drawerPendingSubjects ?></span>
+                            <?php endif; ?>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/institutions') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/institutions')) ?>"
+                            <?= $isNavActive('/admin/institutions') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-building" aria-hidden="true"></i>
+                            <span>Institutions</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/locations') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/locations')) ?>"
+                            <?= $isNavActive('/admin/locations') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                            <span>Locations</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/audit-log') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/audit-log')) ?>"
+                            <?= $isNavActive('/admin/audit-log') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-journal-text" aria-hidden="true"></i>
+                            <span>Audit log</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        <?php endif; ?>
+
+        <!-- Theme switch row inside drawer (shown on ultra-narrow screens when bar icon is hidden) -->
+        <div class="tc-drawer-section tc-drawer-theme-section">
+            <div class="tc-drawer-section-label">Appearance</div>
+            <button
+                type="button"
+                class="tc-drawer-link w-100 border-0 bg-transparent text-start js-dark-mode-toggle"
+                data-authenticated="<?= $currentUser ? '1' : '0' ?>"
+                aria-label="Toggle dark mode"
+            >
+                <i class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?> js-dark-mode-icon" aria-hidden="true"></i>
+                <span class="js-dark-mode-label"><?= $initialTheme === 'dark' ? 'Light mode' : 'Dark mode' ?></span>
+            </button>
+        </div>
+
+        <?php if (!$currentUser): ?>
+            <!-- Guest Auth Buttons at bottom of drawer -->
+            <div class="tc-drawer-guest-actions mt-auto pt-3">
+                <a href="<?= e(url('login')) ?>" class="btn btn-outline-primary w-100">Log in</a>
+                <a href="<?= e(url('signup')) ?>" class="btn btn-primary w-100">Sign up</a>
+            </div>
+        <?php endif; ?>
+    </nav>
+
+    <?php if ($currentUser): ?>
+        <div class="tc-drawer-footer">
+            <div class="tc-drawer-user-meta">
+                <span class="tc-drawer-user-name text-truncate"><?= e($currentUser['name']) ?></span>
+                <span class="<?= e($roleChipClass) ?> tc-role-chip flex-shrink-0"><?= e(ucfirst((string) $userRole)) ?></span>
+            </div>
+            <form method="POST" action="<?= e(url('logout')) ?>" class="m-0">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-outline-secondary tc-drawer-logout-btn w-100">
+                    <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>
+                    <span>Log out</span>
+                </button>
+            </form>
+        </div>
+    <?php endif; ?>
+</aside>

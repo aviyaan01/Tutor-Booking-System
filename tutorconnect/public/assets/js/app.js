@@ -168,47 +168,73 @@
     window.apiFetch = apiFetch;
     window.showToast = showToast;
 
-    // 0. Dark Mode Toggle (navbar button)
-    const darkToggleBtn = document.getElementById('darkModeToggle');
-    const darkToggleIcon = document.getElementById('darkModeIcon');
+    // 0. Dark Mode Toggle (navbar button + drawer theme row sharing .js-dark-mode-toggle)
+    const darkToggleBtns = Array.from(document.querySelectorAll('.js-dark-mode-toggle'));
 
     function syncDarkModeIcon(theme) {
-        if (darkToggleIcon) {
-            darkToggleIcon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
-        }
+        const isDark = theme === 'dark';
+        document.querySelectorAll('.js-dark-mode-icon').forEach((icon) => {
+            icon.className = `${isDark ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill'} js-dark-mode-icon`;
+        });
+        document.querySelectorAll('.js-dark-mode-label').forEach((lbl) => {
+            lbl.textContent = isDark ? 'Light mode' : 'Dark mode';
+        });
         const themeMeta = document.getElementById('tcThemeColorMeta');
         if (themeMeta) {
-            themeMeta.setAttribute('content', theme === 'dark' ? '#0C1D20' : '#FAF6EF');
+            themeMeta.setAttribute('content', isDark ? '#0C1D20' : '#FAF6EF');
         }
     }
 
-    if (darkToggleBtn) {
+    if (darkToggleBtns.length > 0) {
         syncDarkModeIcon(document.documentElement.getAttribute('data-bs-theme') || 'light');
 
-        darkToggleBtn.addEventListener('click', async () => {
-            const currentTheme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
-            const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            const isAuthed = darkToggleBtn.dataset.authenticated === '1';
+        darkToggleBtns.forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const currentTheme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+                const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                const isAuthed = btn.dataset.authenticated === '1';
 
-            document.documentElement.setAttribute('data-bs-theme', nextTheme);
-            syncDarkModeIcon(nextTheme);
+                document.documentElement.setAttribute('data-bs-theme', nextTheme);
+                syncDarkModeIcon(nextTheme);
 
-            if (!isAuthed) {
+                if (!isAuthed) {
+                    try {
+                        localStorage.setItem('tc_theme', nextTheme);
+                    } catch (_) {}
+                    return;
+                }
+
                 try {
-                    localStorage.setItem('tc_theme', nextTheme);
-                } catch (_) {}
-                return;
-            }
+                    await apiFetch('api/profile/dark-mode', {
+                        method: 'POST',
+                        body: JSON.stringify({ dark_mode: nextTheme === 'dark' }),
+                    });
+                } catch (_) {
+                    // Revert UI if saving failed (apiFetch already shows an error toast)
+                    document.documentElement.setAttribute('data-bs-theme', currentTheme);
+                    syncDarkModeIcon(currentTheme);
+                }
+            });
+        });
+    }
 
-            try {
-                await apiFetch('api/profile/dark-mode', {
-                    method: 'POST',
-                    body: JSON.stringify({ dark_mode: nextTheme === 'dark' }),
-                });
-            } catch (_) {
-                // Revert UI if saving failed (apiFetch already shows an error toast)
-                document.documentElement.setAttribute('data-bs-theme', currentTheme);
-                syncDarkModeIcon(currentTheme);
+    // 0b. Global Navigation Drawer (#tcNavDrawer): sync aria-expanded, close on link click, return focus
+    const navDrawerEl = document.getElementById('tcNavDrawer');
+    const navDrawerToggle = document.getElementById('navDrawerToggle');
+    if (navDrawerEl && navDrawerToggle) {
+        navDrawerEl.addEventListener('show.bs.offcanvas', () => {
+            navDrawerToggle.setAttribute('aria-expanded', 'true');
+        });
+        navDrawerEl.addEventListener('hidden.bs.offcanvas', () => {
+            navDrawerToggle.setAttribute('aria-expanded', 'false');
+            navDrawerToggle.focus();
+        });
+        navDrawerEl.addEventListener('click', (event) => {
+            const link = event.target.closest('a[href]');
+            if (!link) return;
+            if (typeof window.bootstrap !== 'undefined' && window.bootstrap.Offcanvas) {
+                const inst = window.bootstrap.Offcanvas.getInstance(navDrawerEl);
+                inst?.hide();
             }
         });
     }
