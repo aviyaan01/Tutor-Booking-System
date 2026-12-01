@@ -50,12 +50,14 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
             </div>
 
             <div class="col-6 col-md-4">
-                <div class="tc-stat tc-stat-warning h-100">
-                    <div class="tc-stat-value" id="statPendingVerifications" data-stat-key="pending_verifications">
-                        <span class="tc-skeleton tc-skeleton-stat"></span>
+                <a href="<?= e(url('admin/verification')) ?>" class="text-decoration-none d-block h-100">
+                    <div class="tc-stat tc-stat-warning h-100">
+                        <div class="tc-stat-value" id="statPendingVerifications" data-stat-key="pending_verifications">
+                            <span class="tc-skeleton tc-skeleton-stat"></span>
+                        </div>
+                        <div class="tc-stat-label">Pending verifications</div>
                     </div>
-                    <div class="tc-stat-label">Pending verifications</div>
-                </div>
+                </a>
             </div>
 
             <div class="col-6 col-md-4">

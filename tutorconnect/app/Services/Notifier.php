@@ -11,15 +11,36 @@ use PDO;
 class Notifier
 {
     private Notification $notificationModel;
+    private ?PDO $db;
 
     public function __construct(?PDO $db = null)
     {
+        $this->db = $db;
         $this->notificationModel = new Notification($db);
     }
 
     public function notify(int $userId, string $message): int
     {
         return $this->notificationModel->create($userId, $message);
+    }
+
+    /**
+     * Send an in-app notification to all active admin users.
+     */
+    public function notifyAdmins(string $message): int
+    {
+        $pdo = $this->db ?? \App\Core\Database::getConnection();
+        $stmt = $pdo->prepare('SELECT id FROM users WHERE role = ? AND status = ?');
+        $stmt->execute(['admin', 'active']);
+        $count = 0;
+        foreach ($stmt->fetchAll() as $row) {
+            $adminId = (int) ($row['id'] ?? 0);
+            if ($adminId > 0) {
+                $this->notify($adminId, $message);
+                $count++;
+            }
+        }
+        return $count;
     }
 
     public function bookingRequested(array $booking): ?int

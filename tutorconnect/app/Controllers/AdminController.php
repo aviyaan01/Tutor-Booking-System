@@ -29,30 +29,8 @@ class AdminController extends Controller
 
     public function tutors(): void
     {
-        $admin = $this->requireRole(['admin'], false);
-
-        $pendingTutors = [];
-        $verifiedTutors = [];
-        try {
-            $allTutors = (new TutorProfile())->listForAdmin();
-            foreach ($allTutors as $tutor) {
-                if ((int) ($tutor['verified'] ?? 0) === 1) {
-                    $verifiedTutors[] = $tutor;
-                } else {
-                    $pendingTutors[] = $tutor;
-                }
-            }
-        } catch (\Throwable $e) {
-            log_error('AdminController::tutors failed to load tutors', $e);
-        }
-
-        $this->render('admin/tutors', [
-            'pageTitle' => 'Manage Tutors',
-            'user' => $admin,
-            'activeAdminNav' => 'tutors',
-            'pendingTutors' => $pendingTutors,
-            'verifiedTutors' => $verifiedTutors,
-        ]);
+        $this->requireRole(['admin'], false);
+        $this->redirect('admin/verification');
     }
 
     public function users(): void
@@ -83,6 +61,19 @@ class AdminController extends Controller
 
         try {
             $stats = (new Booking())->getAdminStats();
+            try {
+                $pdo = \App\Core\Database::getConnection();
+                $pStmt = $pdo->prepare(
+                    'SELECT COUNT(*)
+                     FROM tutor_profiles tp
+                     INNER JOIN users u ON u.id = tp.user_id
+                     WHERE u.role = ? AND tp.verification_status = ?'
+                );
+                $pStmt->execute(['tutor', 'pending']);
+                $stats['pending_verifications'] = (int) $pStmt->fetchColumn();
+            } catch (\Throwable $ve) {
+                // Keep legacy verified = 0 count if verification_status column is not present
+            }
             try {
                 $courseStats = (new Course())->getAdminCourseStats();
                 $stats['pending_courses'] = $courseStats['pending_courses'];

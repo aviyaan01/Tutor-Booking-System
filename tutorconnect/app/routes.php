@@ -56,6 +56,9 @@ $router->post('/tutor/courses/{id}/edit', 'TutorCourseController@update');
 $router->get('/tutor/courses/{id}/lessons', 'TutorLessonController@index');
 $router->get('/admin', 'AdminController@index');
 $router->get('/admin/tutors', 'AdminController@tutors');
+$router->get('/admin/verification', 'AdminVerificationController@index');
+$router->get('/admin/verification/file/{docId}', 'AdminVerificationController@streamFile');
+$router->get('/admin/audit-log', 'AdminVerificationController@auditLog');
 $router->get('/admin/courses', 'AdminCourseController@index');
 $router->get('/admin/users', 'AdminController@users');
 $router->get('/admin/subjects', 'AdminController@subjects');
@@ -88,6 +91,9 @@ $router->group('/api', function (Router $router): void {
     $router->post('/verify/email/send', 'VerificationController@apiSendEmail');
     $router->post('/verify/phone/send', 'VerificationController@apiSendPhoneOtp');
     $router->post('/verify/phone/confirm', 'VerificationController@apiConfirmPhoneOtp');
+    $router->get('/verify/documents', 'VerificationController@apiListDocuments');
+    $router->post('/verify/documents', 'VerificationController@apiUploadDocument');
+    $router->post('/verify/submit', 'VerificationController@apiSubmit');
     $router->get('/tutor/course-stats', 'TutorCourseController@apiCourseStats');
     $router->post('/tutor/availability', 'TutorDashboardController@apiAddAvailability');
     $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');
@@ -106,6 +112,11 @@ $router->group('/api', function (Router $router): void {
     $router->post('/courses/{id}/lessons/{lessonId}/delete', 'TutorLessonController@apiDelete');
 
     $router->get('/admin/stats', 'AdminController@apiStats');
+    $router->get('/admin/verification', 'AdminVerificationController@apiList');
+    $router->get('/admin/verification/{userId}', 'AdminVerificationController@apiDetail');
+    $router->post('/admin/verification/{userId}/approve', 'AdminVerificationController@apiApprove');
+    $router->post('/admin/verification/{userId}/reject', 'AdminVerificationController@apiReject');
+    $router->post('/admin/verification/{userId}/revoke', 'AdminVerificationController@apiRevoke');
     $router->post('/admin/tutors/{id}/verify', 'AdminController@apiToggleVerifyTutor');
     $router->post('/admin/tutors/{id}/reject', 'AdminController@apiRejectTutor');
     $router->get('/admin/users', 'AdminController@apiUsers');

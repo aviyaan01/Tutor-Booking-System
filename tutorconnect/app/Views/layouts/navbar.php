@@ -142,6 +142,13 @@ if ($currentUser && !empty($currentUser['name'])) {
                             <?= $isNavActive('/tutor/profile', true) ? 'aria-current="page"' : '' ?>
                         >Profile</a>
                     </li>
+                    <li class="nav-item">
+                        <a
+                            class="nav-link<?= $isNavActive('/tutor/verification') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/verification')) ?>"
+                            <?= $isNavActive('/tutor/verification') ? 'aria-current="page"' : '' ?>
+                        >Verification</a>
+                    </li>
                 <?php elseif ($userRole === 'admin'): ?>
                     <li class="nav-item">
                         <a

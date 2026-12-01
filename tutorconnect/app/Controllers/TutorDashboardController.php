@@ -26,6 +26,7 @@ class TutorDashboardController extends Controller
         $tutor = $this->requireRole(['tutor'], false);
 
         $isVerified = false;
+        $verificationStatus = VerificationStatus::UNVERIFIED;
         $dashboard = [
             'stats' => ['pending' => 0, 'upcoming' => 0, 'completed' => 0, 'total_earnings' => 0.0],
             'pending' => [],
@@ -34,8 +35,18 @@ class TutorDashboardController extends Controller
         ];
 
         try {
-            $profile = (new TutorProfile())->findByUserId((int) $tutor['id']);
+            $profileModel = new TutorProfile();
+            $profile = $profileModel->findByUserId((int) $tutor['id']);
             $isVerified = $profile !== null && (int) ($profile['verified'] ?? 0) === 1;
+            $verificationStatus = $isVerified ? VerificationStatus::VERIFIED : VerificationStatus::UNVERIFIED;
+            try {
+                $details = $profileModel->findVerificationDetails((int) $tutor['id']);
+                if (!empty($details['verification_status'])) {
+                    $verificationStatus = (string) $details['verification_status'];
+                }
+            } catch (\Throwable $ve) {
+                // Keep compatibility if verification migration is not imported yet
+            }
             $dashboard = (new Booking())->getDashboardForTutor((int) $tutor['id']);
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::index failed to load dashboard', $e);
@@ -45,6 +56,7 @@ class TutorDashboardController extends Controller
             'pageTitle' => 'Tutor Dashboard',
             'user' => $tutor,
             'isVerified' => $isVerified,
+            'verificationStatus' => $verificationStatus,
             'stats' => $dashboard['stats'],
             'pending' => $dashboard['pending'],
             'upcoming' => $dashboard['upcoming'],

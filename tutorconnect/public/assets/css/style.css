@@ -3365,3 +3365,50 @@ h1, h2, h3, h4,
         transition-duration: 0.01ms !important;
     }
 }
+
+/* Verification document drag-drop zone & list */
+.tc-dropzone {
+    border: 2px dashed var(--tc-border);
+    border-radius: 14px;
+    padding: 1rem 1.25rem;
+    background-color: var(--tc-surface-subtle, rgba(13, 148, 136, 0.03));
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.tc-dropzone:hover,
+.tc-dropzone:focus-visible,
+.tc-dropzone.tc-dropzone-active {
+    border-color: var(--tc-primary);
+    background-color: rgba(13, 148, 136, 0.07);
+    outline: none;
+}
+
+.tc-doc-thumb {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--tc-border);
+    flex-shrink: 0;
+}
+
+.tc-doc-pdf-badge {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    border: 1px solid var(--tc-border);
+    background-color: rgba(220, 38, 38, 0.08);
+    color: var(--tc-danger);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tc-doc-row {
+    padding: 0.8rem 0.95rem;
+    border-radius: 12px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface);
+}

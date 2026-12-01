@@ -159,9 +159,15 @@ $makeInitials = static function (string $name): string {
                             <?php endif; ?>
 
                             <div class="flex-grow-1 min-w-0">
-                                <div class="d-flex align-items-center gap-1">
+                                <div class="d-flex flex-wrap align-items-center gap-1">
                                     <h3 class="tc-tutor-name mb-0 text-truncate"><?= e($tutorName) ?></h3>
-                                    <?php if (!empty($tutor['verified'])): ?>
+                                    <?php if (!empty($tutor['badges']['fully_verified'])): ?>
+                                        <?php
+                                        $verificationBadges = $tutor['badges'];
+                                        $badgeMode = 'compact';
+                                        require dirname(__DIR__) . '/partials/verification_badges.php';
+                                        ?>
+                                    <?php elseif (!empty($tutor['verified'])): ?>
                                         <i class="bi bi-patch-check-fill tc-verified-icon" title="Verified tutor" aria-label="Verified tutor"></i>
                                     <?php endif; ?>
                                 </div>

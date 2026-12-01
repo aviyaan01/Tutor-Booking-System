@@ -384,13 +384,21 @@ require dirname(__DIR__) . '/partials/page-header.php';
         <div class="col-12 col-lg-4">
             <aside class="card tc-booking-sticky" aria-labelledby="verificationStatusHeading">
                 <div class="card-body p-4">
+                    <?php
+                    $statusLabel = match ($verificationStatus) {
+                        'verified' => 'Verified',
+                        'pending' => 'Pending review',
+                        'rejected' => 'Rejected',
+                        'expired' => 'Expired',
+                        default => 'Unverified',
+                    };
+                    $statusBadgeClass = $verificationStatus === 'verified'
+                        ? 'tc-badge-completed'
+                        : (in_array($verificationStatus, ['rejected', 'expired'], true) ? 'tc-badge-cancelled' : 'tc-badge-pending');
+                    ?>
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                         <span class="tc-eyebrow">Verification</span>
-                        <?php if ($isVerified): ?>
-                            <span class="badge tc-badge-completed">Verified</span>
-                        <?php else: ?>
-                            <span class="badge tc-badge-pending">Pending</span>
-                        <?php endif; ?>
+                        <span class="badge <?= e($statusBadgeClass) ?>"><?= e($statusLabel) ?></span>
                     </div>
 
                     <?php if ($isVerified): ?>
@@ -401,22 +409,41 @@ require dirname(__DIR__) . '/partials/page-header.php';
                         <p class="small text-muted mb-3">
                             Your profile is live in the public tutor directory and students can book your open slots.
                         </p>
-                        <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-outline-primary w-100">
-                            <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-                            <span>Manage availability</span>
-                        </a>
+                        <div class="mb-3">
+                            <?php
+                            $verificationBadges = $badges;
+                            $badgeMode = 'full';
+                            require dirname(__DIR__) . '/partials/verification_badges.php';
+                            ?>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <a href="<?= e(url('tutor/verification')) ?>" class="btn btn-outline-primary w-100">
+                                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                                <span>Open Verification Center</span>
+                            </a>
+                            <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-outline-secondary w-100">
+                                <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                                <span>Manage availability</span>
+                            </a>
+                        </div>
                     <?php else: ?>
                         <div class="tc-state-icon tc-state-icon-warn mb-3">
-                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                            <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
                         </div>
-                        <h2 id="verificationStatusHeading" class="tc-section-serif h4 mb-2">Pending verification</h2>
+                        <h2 id="verificationStatusHeading" class="tc-section-serif h4 mb-2"><?= e($statusLabel) ?></h2>
                         <p class="small text-muted mb-3">
-                            An administrator reviews every new tutor profile before it appears in public search. Complete all four sections so your account can be approved quickly.
+                            Complete your profile details, verify your email and phone (OTP), and submit your institution proof in the Verification Center to appear in public search.
                         </p>
-                        <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-outline-secondary w-100">
-                            <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-                            <span>Set up slots early</span>
-                        </a>
+                        <div class="d-grid gap-2">
+                            <a href="<?= e(url('tutor/verification')) ?>" class="btn btn-primary w-100">
+                                <i class="bi bi-patch-check" aria-hidden="true"></i>
+                                <span>Open Verification Center</span>
+                            </a>
+                            <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-outline-secondary w-100">
+                                <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                                <span>Set up slots early</span>
+                            </a>
+                        </div>
                     <?php endif; ?>
                 </div>
             </aside>

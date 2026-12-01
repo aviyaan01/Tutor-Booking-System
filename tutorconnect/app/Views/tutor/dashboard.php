@@ -27,15 +27,33 @@ $formatMoney = static function (float $amount): string {
 ?>
 
 <?php if (!$isVerified): ?>
-    <div class="alert tc-alert tc-alert-warning align-items-center justify-content-between flex-wrap gap-3 mb-4" role="alert" id="unverifiedBanner">
+    <?php
+    $vStatus = (string) ($verificationStatus ?? 'unverified');
+    $bannerTone = in_array($vStatus, ['rejected', 'expired'], true) ? 'tc-alert-danger' : 'tc-alert-warning';
+    $bannerTitle = match ($vStatus) {
+        'pending' => 'Verification under review:',
+        'rejected' => 'Verification needs attention:',
+        'expired' => 'Student verification expired:',
+        default => 'Complete tutor verification:',
+    };
+    $bannerText = match ($vStatus) {
+        'pending' => 'Your verification submission is in the administrator review queue. Check your progress in the Verification Center.',
+        'rejected' => 'Your previous verification submission was declined. Open the Verification Center to view the reason and resubmit.',
+        'expired' => 'Your student tutor status has expired and your profile is hidden from search. Renew it in the Verification Center.',
+        default => 'Verify your email, phone (OTP), and institution proof in the Verification Center so students can find and book you.',
+    };
+    ?>
+    <div class="alert tc-alert <?= e($bannerTone) ?> align-items-center justify-content-between flex-wrap gap-3 mb-4" role="alert" id="unverifiedBanner">
         <div class="d-flex align-items-start gap-2 flex-grow-1">
-            <i class="bi bi-exclamation-triangle-fill tc-alert-icon" aria-hidden="true"></i>
+            <i class="bi bi-shield-exclamation tc-alert-icon" aria-hidden="true"></i>
             <div class="tc-alert-body">
-                <strong>Account pending verification:</strong>
-                Your tutor profile is not verified yet. Students cannot find or book you until an administrator approves your profile.
+                <strong><?= e($bannerTitle) ?></strong>
+                <?= e($bannerText) ?>
             </div>
         </div>
-        <a href="<?= e(url('tutor/profile')) ?>" class="btn btn-outline-secondary btn-sm flex-shrink-0">Review profile</a>
+        <a href="<?= e(url('tutor/verification')) ?>" class="btn btn-primary btn-sm flex-shrink-0">
+            <i class="bi bi-patch-check me-1" aria-hidden="true"></i>Verification Center
+        </a>
     </div>
 <?php endif; ?>
 

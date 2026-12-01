@@ -10,9 +10,14 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Models\EmailToken;
 use App\Models\PhoneOtp;
+use App\Models\TutorLocation;
 use App\Models\TutorProfile;
+use App\Models\VerificationDocument;
 use App\Services\Mailer;
+use App\Services\Notifier;
 use App\Services\RateLimiter;
+use App\Services\VerificationStatus;
+use App\Services\VerificationUploader;
 
 class VerificationController extends Controller
 {
@@ -20,9 +25,10 @@ class VerificationController extends Controller
     public const EMAIL_COOLDOWN_SECONDS = 60;
     public const PHONE_COOLDOWN_SECONDS = 60;
     public const PHONE_HOURLY_LIMIT = 5;
+    public const MAX_PENDING_PER_TYPE = 3;
 
     /**
-     * GET /tutor/verification — tutor verification hub (Email card now; expanded in later steps).
+     * GET /tutor/verification — tutor Verification Center.
      */
     public function index(): void
     {
@@ -30,15 +36,17 @@ class VerificationController extends Controller
 
         try {
             $tutorId = (int) $tutor['id'];
-            $profileModel = new TutorProfile();
-            $details = $profileModel->findVerificationDetails($tutorId);
-            $badges = $profileModel->badges($tutorId);
+            $pdo = Database::getConnection();
+            $eval = $this->evaluateChecklist($tutorId, $pdo);
 
             $this->render('tutor/verification', [
-                'pageTitle' => 'Tutor Verification',
+                'pageTitle' => 'Verification Center',
                 'user' => $tutor,
-                'details' => $details,
-                'badges' => $badges,
+                'profile' => $eval['profile'],
+                'details' => $eval['details'],
+                'badges' => $eval['badges'],
+                'documents' => array_map([$this, 'serializeDocumentForTutor'], $eval['documents']),
+                'checklist' => $eval,
             ]);
         } catch (\Throwable $e) {
             log_error('VerificationController::index failed', $e);
@@ -430,5 +438,508 @@ class VerificationController extends Controller
             log_error('VerificationController::apiConfirmPhoneOtp failed', $e);
             $this->json(false, 'Could not verify code. Please try again.', null, 500);
         }
+    }
+
+    /**
+     * GET /api/verify/documents — list the authenticated tutor's own documents (never exposes file_path or id_hash).
+     */
+    public function apiListDocuments(): void
+    {
+        $tutor = $this->requireRole(['tutor'], true);
+
+        try {
+            $docs = (new VerificationDocument())->forUser((int) $tutor['id']);
+            $serialized = array_map([$this, 'serializeDocumentForTutor'], $docs);
+
+            $this->json(true, 'OK', [
+                'documents' => $serialized,
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('VerificationController::apiListDocuments failed', $e);
+            $this->json(false, 'Could not load your uploaded documents.', null, 500);
+        }
+    }
+
+    /**
+     * POST /api/verify/documents — multipart upload of an identity document (tutor-only, CSRF).
+     * Replaces any previous pending upload of the same doc_type (deleting the old file).
+     */
+    public function apiUploadDocument(): void
+    {
+        $tutor = $this->requireRole(['tutor'], true);
+
+        // Guard against oversized multipart payloads that PHP empties before CSRF/input parsing
+        if ($this->exceededPostMaxSize()) {
+            $maxMb = (int) round((defined('MAX_VERIFICATION_BYTES') ? MAX_VERIFICATION_BYTES : 5 * 1024 * 1024) / (1024 * 1024));
+            $this->json(false, "Uploaded file exceeds the maximum allowed size of {$maxMb} MB.", null, 413);
+        }
+
+        $this->requireCsrf(true);
+
+        $tutorId = (int) $tutor['id'];
+        $docType = strtolower(trim((string) ($_POST['doc_type'] ?? '')));
+        if (!in_array($docType, VerificationDocument::VALID_DOC_TYPES, true)) {
+            $this->json(false, 'Please select a valid document type.', null, 422);
+        }
+
+        $consentRaw = strtolower(trim((string) ($_POST['consent'] ?? '')));
+        if (!in_array($consentRaw, ['1', 'true', 'on', 'yes'], true)) {
+            $this->json(false, 'Please confirm consent before uploading verification documents.', null, 422);
+        }
+
+        // Compute salted SHA-256 hash + last 4 characters of optional ID number, then discard raw input immediately
+        $idHash = null;
+        $idLast4 = null;
+        $rawIdNumber = (string) ($_POST['id_number'] ?? '');
+        $normalizedId = strtoupper((string) preg_replace('/[\s\-]+/', '', trim($rawIdNumber)));
+        unset($rawIdNumber);
+
+        if ($normalizedId !== '') {
+            if (!preg_match('/^[A-Z0-9\/._]{4,64}$/', $normalizedId)) {
+                unset($normalizedId);
+                $this->json(
+                    false,
+                    'ID number must be 4 to 64 characters (letters, digits, /, ., or _).',
+                    null,
+                    422
+                );
+            }
+            $salt = defined('ID_HASH_SALT') ? (string) ID_HASH_SALT : '';
+            $idHash = hash('sha256', $salt . $normalizedId);
+            $idLast4 = mb_substr($normalizedId, -4);
+        }
+        unset($normalizedId);
+
+        try {
+            $pdo = Database::getConnection();
+            $details = (new TutorProfile($pdo))->findVerificationDetails($tutorId);
+            $tutorType = strtolower(trim((string) ($details['tutor_type'] ?? '')));
+
+            if ($docType === 'teacher_id' && $tutorType !== 'teacher') {
+                $msg = $tutorType === 'student'
+                    ? 'Student tutors should upload a Student ID rather than a Teacher ID.'
+                    : 'Please select Teacher or Student tutor on your profile before uploading an ID card.';
+                $this->json(false, $msg, null, 422);
+            }
+            if ($docType === 'student_id' && $tutorType !== 'student') {
+                $msg = $tutorType === 'teacher'
+                    ? 'Teachers should upload a Teacher ID rather than a Student ID.'
+                    : 'Please select Teacher or Student tutor on your profile before uploading an ID card.';
+                $this->json(false, $msg, null, 422);
+            }
+
+            $docModel = new VerificationDocument($pdo);
+            $existingPending = $docModel->pendingForUserByType($tutorId, $docType);
+            if (count($existingPending) >= self::MAX_PENDING_PER_TYPE) {
+                $this->json(
+                    false,
+                    'You have reached the limit of ' . self::MAX_PENDING_PER_TYPE . ' pending documents for this type.',
+                    null,
+                    422
+                );
+            }
+
+            $uploader = new VerificationUploader();
+            $file = $_FILES['file'] ?? [];
+            $upload = $uploader->upload($tutorId, is_array($file) ? $file : []);
+            if (!$upload['ok']) {
+                $this->json(false, $upload['message'], null, 422);
+            }
+
+            $originalName = null;
+            if (is_array($file) && !empty($file['name'])) {
+                $safeBase = basename(str_replace('\\', '/', (string) $file['name']));
+                $originalName = $safeBase !== '' ? mb_substr($safeBase, 0, 150) : null;
+            }
+
+            $oldPaths = [];
+            $newDocId = 0;
+
+            $pdo->beginTransaction();
+            try {
+                // Replace any previous pending document of the same type
+                foreach ($existingPending as $prev) {
+                    if (!empty($prev['file_path'])) {
+                        $oldPaths[] = (string) $prev['file_path'];
+                    }
+                    $docModel->deletePendingById((int) $prev['id'], $tutorId);
+                }
+
+                $newDocId = $docModel->create([
+                    'user_id' => $tutorId,
+                    'doc_type' => $docType,
+                    'file_path' => $upload['path'],
+                    'original_name' => $originalName,
+                    'id_hash' => $idHash,
+                    'id_last4' => $idLast4,
+                    'consent_at' => gmdate('Y-m-d H:i:s'),
+                    'status' => 'pending',
+                ]);
+
+                $pdo->commit();
+            } catch (\Throwable $txErr) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                $uploader->deleteFile($upload['path']);
+                throw $txErr;
+            }
+
+            // Delete replaced pending file(s) from disk after transaction commit
+            foreach ($oldPaths as $oldPath) {
+                $uploader->deleteFile($oldPath);
+            }
+
+            $allDocs = array_map([$this, 'serializeDocumentForTutor'], $docModel->forUser($tutorId));
+            $createdDoc = null;
+            foreach ($allDocs as $item) {
+                if ((int) $item['id'] === $newDocId) {
+                    $createdDoc = $item;
+                    break;
+                }
+            }
+
+            $message = !empty($oldPaths)
+                ? 'Previous pending document replaced and uploaded for review.'
+                : 'Document uploaded for verification review.';
+
+            $this->json(true, $message, [
+                'document' => $createdDoc,
+                'documents' => $allDocs,
+                'replaced' => !empty($oldPaths),
+            ], 201);
+        } catch (\Throwable $e) {
+            log_error('VerificationController::apiUploadDocument failed', $e);
+            $this->json(false, 'Could not upload your document. Please try again.', null, 500);
+        }
+    }
+
+    /**
+     * Strip private fields (file_path, id_hash) so tutors only ever see status metadata.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function serializeDocumentForTutor(array $row): array
+    {
+        return [
+            'id' => (int) ($row['id'] ?? 0),
+            'doc_type' => (string) ($row['doc_type'] ?? ''),
+            'status' => (string) ($row['status'] ?? 'pending'),
+            'reject_reason' => $row['reject_reason'] ?? null,
+            'id_last4' => $row['id_last4'] ?? null,
+            'created_at' => $row['created_at'] ?? null,
+            'reviewed_at' => $row['reviewed_at'] ?? null,
+        ];
+    }
+
+    /**
+     * Detect when a multipart POST exceeds PHP's post_max_size (causing empty $_POST and $_FILES).
+     */
+    private function exceededPostMaxSize(): bool
+    {
+        $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($contentLength <= 0 || !empty($_POST) || !empty($_FILES)) {
+            return false;
+        }
+        $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+        if (str_contains($contentType, 'application/json')) {
+            return false;
+        }
+        $postMax = $this->parseIniBytes((string) ini_get('post_max_size'));
+        return $postMax > 0 && $contentLength > $postMax;
+    }
+
+    private function parseIniBytes(string $val): int
+    {
+        $trimmed = trim($val);
+        if ($trimmed === '') {
+            return 0;
+        }
+        $unit = strtolower(substr($trimmed, -1));
+        $num = (float) $trimmed;
+        return match ($unit) {
+            'g' => (int) ($num * 1024 * 1024 * 1024),
+            'm' => (int) ($num * 1024 * 1024),
+            'k' => (int) ($num * 1024),
+            default => (int) $num,
+        };
+    }
+
+    /**
+     * POST /api/verify/submit — server-authoritative verification submission.
+     * Re-checks all master requirements. Path A -> immediate 'verified'; Path B -> 'pending' + notify admins.
+     */
+    public function apiSubmit(): void
+    {
+        $tutor = $this->requireRole(['tutor'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        $tutorId = (int) $tutor['id'];
+
+        try {
+            $pdo = Database::getConnection();
+            $eval = $this->evaluateChecklist($tutorId, $pdo);
+            $currentStatus = (string) $eval['verification_status'];
+
+            if ($currentStatus === VerificationStatus::VERIFIED) {
+                $this->json(false, 'Your tutor profile is already verified.', [
+                    'verification_status' => $currentStatus,
+                    'badges' => $eval['badges'],
+                ], 422);
+            }
+
+            if (!empty($eval['missing'])) {
+                $this->json(
+                    false,
+                    'Please complete all required steps before submitting: ' . implode(' ', $eval['missing']),
+                    ['missing' => $eval['missing']],
+                    422
+                );
+            }
+
+            if ($currentStatus === VerificationStatus::PENDING && !$eval['has_path_a']) {
+                $this->json(false, 'Your verification request is already pending administrator review.', [
+                    'verification_status' => $currentStatus,
+                    'badges' => $eval['badges'],
+                ], 422);
+            }
+
+            $profileModel = new TutorProfile($pdo);
+            $nowUtc = gmdate('Y-m-d H:i:s');
+
+            $pdo->beginTransaction();
+            try {
+                // Step 1: transition to pending if not already pending
+                if ($currentStatus !== VerificationStatus::PENDING) {
+                    $profileModel->setVerificationStatus($tutorId, VerificationStatus::PENDING);
+                }
+                $profileModel->saveVerificationState($tutorId, [
+                    'verification_submitted_at' => $nowUtc,
+                ]);
+
+                // Step 2: Path A proof present -> transition pending -> verified immediately (verified = 1)
+                if ($eval['has_path_a']) {
+                    $profileModel->setVerificationStatus($tutorId, VerificationStatus::VERIFIED);
+                    $finalStatus = VerificationStatus::VERIFIED;
+                    $pathUsed = 'A';
+                } else {
+                    $finalStatus = VerificationStatus::PENDING;
+                    $pathUsed = 'B';
+                }
+
+                $pdo->commit();
+            } catch (\Throwable $txErr) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $txErr;
+            }
+
+            $notifier = new Notifier($pdo);
+            if ($finalStatus === VerificationStatus::VERIFIED) {
+                $notifier->tutorVerificationApproved($tutorId);
+                $message = 'Your tutor profile is now verified! Students can find and book your open slots.';
+            } else {
+                $tutorName = trim((string) ($tutor['name'] ?? 'A tutor'));
+                $notifier->notifyAdmins("New tutor verification submitted by {$tutorName}. Please review in the admin verification queue.");
+                $message = 'Verification submitted! An administrator will review your identity document shortly.';
+            }
+
+            $badges = $profileModel->badges($tutorId);
+
+            $this->json(true, $message, [
+                'verification_status' => $finalStatus,
+                'path' => $pathUsed,
+                'submitted_at' => $nowUtc,
+                'badges' => $badges,
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('VerificationController::apiSubmit failed', $e);
+            $this->json(false, 'Could not submit verification right now. Please try again.', null, 500);
+        }
+    }
+
+    /**
+     * Evaluate all 5 Verification Center steps and server-authoritative submission requirements.
+     *
+     * @return array<string, mixed>
+     */
+    private function evaluateChecklist(int $tutorId, \PDO $pdo): array
+    {
+        $profileModel = new TutorProfile($pdo);
+        $profile = $profileModel->findByUserId($tutorId) ?? [];
+        $details = $profileModel->findVerificationDetails($tutorId);
+        $badges = $profileModel->badges($tutorId);
+        $documents = (new VerificationDocument($pdo))->forUser($tutorId);
+
+        $tutorType = strtolower(trim((string) ($details['tutor_type'] ?? '')));
+        $hasInstitution = !empty($details['institution_id']) || trim((string) ($details['institution_other'] ?? '')) !== '';
+        $isAdult = !empty($details['is_adult_confirmed']);
+        $studentValidOk = true;
+        if ($tutorType === 'student') {
+            $validUntil = trim((string) ($details['student_valid_until'] ?? ''));
+            $studentValidOk = ($validUntil !== '' && strtotime($validUntil) !== false && strtotime($validUntil) > strtotime(date('Y-m-d')));
+        }
+
+        $hasBio = trim((string) ($profile['bio'] ?? '')) !== '';
+        $hasSubjects = !empty($profile['subject_ids']);
+        $hasRate = (float) ($profile['hourly_rate'] ?? 0) > 0;
+
+        $step1Missing = [];
+        if (!in_array($tutorType, ['teacher', 'student'], true)) {
+            $step1Missing[] = 'Select Teacher or Student tutor on your profile.';
+        }
+        if (!$hasInstitution) {
+            $step1Missing[] = 'Choose your institution on your profile.';
+        }
+        if ($tutorType === 'student' && !$studentValidOk) {
+            $step1Missing[] = 'Set a valid future "Student status valid until" date on your profile.';
+        }
+        if (!$isAdult) {
+            $step1Missing[] = 'Confirm that you are 18 years or older on your profile.';
+        }
+        if (!$hasBio) {
+            $step1Missing[] = 'Add a short bio on your profile.';
+        }
+        if (!$hasSubjects) {
+            $step1Missing[] = 'Select at least one subject you teach on your profile.';
+        }
+        if (!$hasRate) {
+            $step1Missing[] = 'Set your hourly rate (greater than 0) on your profile.';
+        }
+
+        $step1Status = empty($step1Missing) ? 'done' : 'todo';
+
+        // Step 2: Email verified
+        $emailVerified = !empty($details['email_verified_at']);
+        $step2Status = $emailVerified ? 'done' : 'todo';
+
+        // Step 3: Phone verified (OTP)
+        $phoneVerified = !empty($details['phone_verified_at']);
+        $step3Status = $phoneVerified ? 'done' : 'todo';
+
+        // Step 4: Institution proof (Path A institution email OR Path B required ID card)
+        $hasPathA = !empty($details['institution_email_verified_at']);
+        $requiredDocType = $tutorType === 'student' ? 'student_id' : ($tutorType === 'teacher' ? 'teacher_id' : '');
+        $hasApprovedIdDoc = false;
+        $hasPendingIdDoc = false;
+        $hasRejectedIdDoc = false;
+        $latestRejectReason = null;
+
+        foreach ($documents as $doc) {
+            $dType = (string) ($doc['doc_type'] ?? '');
+            $dStatus = (string) ($doc['status'] ?? '');
+            if ($dStatus === 'rejected' && $latestRejectReason === null && !empty($doc['reject_reason'])) {
+                $latestRejectReason = (string) $doc['reject_reason'];
+            }
+            if ($requiredDocType !== '' && $dType === $requiredDocType) {
+                if ($dStatus === 'approved') {
+                    $hasApprovedIdDoc = true;
+                } elseif ($dStatus === 'pending') {
+                    $hasPendingIdDoc = true;
+                } elseif ($dStatus === 'rejected') {
+                    $hasRejectedIdDoc = true;
+                }
+            }
+        }
+
+        $hasPathBDoc = $hasApprovedIdDoc || $hasPendingIdDoc;
+        if ($hasPathA || $hasApprovedIdDoc) {
+            $step4Status = 'done';
+        } elseif ($hasPendingIdDoc) {
+            $step4Status = 'pending';
+        } elseif ($hasRejectedIdDoc) {
+            $step4Status = 'rejected';
+        } else {
+            $step4Status = 'todo';
+        }
+
+        // Step 5: Teaching areas (placeholder until Step 11; done for online-only or if areas already saved)
+        $mode = strtolower(trim((string) ($profile['mode'] ?? 'online')));
+        $savedAreas = [];
+        try {
+            $savedAreas = (new TutorLocation($pdo))->forTutor($tutorId);
+        } catch (\Throwable $e) {
+            $savedAreas = [];
+        }
+        $step5Status = ($mode === 'online' || !empty($savedAreas)) ? 'done' : 'todo';
+
+        // Missing requirements for server-side submission
+        $missing = $step1Missing;
+        if (!$emailVerified) {
+            $missing[] = 'Verify your email address (Step 2).';
+        }
+        if (!$phoneVerified) {
+            $missing[] = 'Verify your phone number via OTP (Step 3).';
+        }
+        if (!$hasPathA && !$hasPathBDoc) {
+            $missing[] = $tutorType === 'student'
+                ? 'Provide institution proof: verify your institution email (Path A) or upload your Student ID card (Path B).'
+                : 'Provide institution proof: verify your institution email (Path A) or upload your Teacher ID card (Path B).';
+        }
+
+        // Count completed steps (out of 5)
+        $doneCount = 0;
+        foreach ([$step1Status, $step2Status, $step3Status, $step4Status, $step5Status] as $st) {
+            if ($st === 'done') {
+                $doneCount++;
+            }
+        }
+
+        $verificationStatus = (string) ($details['verification_status'] ?? VerificationStatus::UNVERIFIED);
+
+        // If rejected and no doc reject_reason found, check latest audit_logs reject reason
+        if ($verificationStatus === VerificationStatus::REJECTED && $latestRejectReason === null) {
+            try {
+                $aStmt = $pdo->prepare(
+                    'SELECT details FROM audit_logs
+                     WHERE target_type = ? AND target_id = ? AND action IN (?, ?)
+                     ORDER BY created_at DESC, id DESC
+                     LIMIT 1'
+                );
+                $aStmt->execute(['tutor', $tutorId, 'tutor_reject', 'verification_reject']);
+                $aRow = $aStmt->fetch();
+                if ($aRow && !empty($aRow['details'])) {
+                    $decoded = json_decode((string) $aRow['details'], true);
+                    if (is_array($decoded) && !empty($decoded['reason'])) {
+                        $latestRejectReason = (string) $decoded['reason'];
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Ignore if audit_logs unavailable
+            }
+        }
+
+        $canSubmit = empty($missing)
+            && $verificationStatus !== VerificationStatus::VERIFIED
+            && !($verificationStatus === VerificationStatus::PENDING && !$hasPathA);
+
+        return [
+            'profile' => $profile,
+            'details' => $details,
+            'badges' => $badges,
+            'documents' => $documents,
+            'verification_status' => $verificationStatus,
+            'steps' => [
+                'profile' => $step1Status,
+                'email' => $step2Status,
+                'phone' => $step3Status,
+                'proof' => $step4Status,
+                'areas' => $step5Status,
+            ],
+            'step1_missing' => $step1Missing,
+            'done_count' => $doneCount,
+            'total_steps' => 5,
+            'missing' => $missing,
+            'can_submit' => $canSubmit,
+            'has_path_a' => $hasPathA,
+            'has_path_b_doc' => $hasPathBDoc,
+            'required_doc_type' => $requiredDocType,
+            'reject_reason' => $latestRejectReason,
+            'mode' => $mode,
+            'saved_areas_count' => count($savedAreas),
+        ];
     }
 }

@@ -72,13 +72,29 @@ foreach ($slotsByDate as $dayGroup) {
                     <?php endif; ?>
 
                     <div class="flex-grow-1 min-w-0">
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                             <h1 id="tutorProfileName" class="tc-profile-name mb-0"><?= e($tutorName) ?></h1>
-                            <span class="tc-chip-teal tc-verified-chip">
-                                <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
-                                <span>Verified</span>
-                            </span>
+                            <?php if (empty($badges) || empty($badges['fully_verified'])): ?>
+                                <span class="tc-chip-teal tc-verified-chip">
+                                    <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
+                                    <span>Verified</span>
+                                </span>
+                            <?php endif; ?>
                         </div>
+                        <?php if (!empty($badges['headline'])): ?>
+                            <div class="small text-body-secondary mb-2">
+                                <i class="bi bi-mortarboard me-1" aria-hidden="true"></i><?= e((string) $badges['headline']) ?>
+                            </div>
+                        <?php endif; ?>
+                        <?php if (!empty($badges)): ?>
+                            <div class="mb-2">
+                                <?php
+                                $verificationBadges = $badges;
+                                $badgeMode = 'full';
+                                require dirname(__DIR__) . '/partials/verification_badges.php';
+                                ?>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <?php

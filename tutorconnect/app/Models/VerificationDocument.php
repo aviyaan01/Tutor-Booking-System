@@ -212,6 +212,35 @@ class VerificationDocument extends Model
     }
 
     /**
+     * Return all pending verification documents for a user and document type.
+     */
+    public function pendingForUserByType(int $userId, string $docType): array
+    {
+        $cleanType = strtolower(trim($docType));
+        $stmt = $this->db()->prepare(
+            'SELECT id, user_id, doc_type, file_path, original_name, status, created_at
+             FROM verification_documents
+             WHERE user_id = ? AND doc_type = ? AND status = ?
+             ORDER BY created_at DESC, id DESC'
+        );
+        $stmt->execute([$userId, $cleanType, 'pending']);
+        return array_map([$this, 'normalizeRow'], $stmt->fetchAll());
+    }
+
+    /**
+     * Delete a pending verification document row owned by a user (used when replacing a pending upload).
+     */
+    public function deletePendingById(int $id, int $userId): bool
+    {
+        $stmt = $this->db()->prepare(
+            'DELETE FROM verification_documents
+             WHERE id = ? AND user_id = ? AND status = ?'
+        );
+        $stmt->execute([$id, $userId, 'pending']);
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
      * Null out file_path after retention deletion while preserving the audit row.
      */
     public function setFileNull(int $id): bool

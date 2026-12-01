@@ -295,7 +295,7 @@
                 phoneStatusChip.classList.add('tc-badge-confirmed');
                 const icon = phoneStatusChip.querySelector('i');
                 if (icon) icon.className = 'bi bi-check-circle-fill me-1';
-                phoneStatusText.textContent = 'Verified';
+                phoneStatusText.textContent = 'Done';
             }
             if (checklistPhoneIcon) {
                 checklistPhoneIcon.className = 'bi bi-check-circle-fill text-success';
@@ -314,4 +314,444 @@
             confirmOtpBtn.innerHTML = origConfirmHtml;
         }
     });
+
+    // 4. Identity Document Upload Card (Path B) on /tutor/verification
+    const docForm = document.getElementById('docUploadForm');
+    if (docForm) {
+        const docTypeSelect = document.getElementById('docTypeSelect');
+        const docIdNumberInput = document.getElementById('docIdNumberInput');
+        const docDropZone = document.getElementById('docDropZone');
+        const docFileInput = document.getElementById('docFileInput');
+        const docDropPrompt = document.getElementById('docDropPrompt');
+        const docPreviewWrap = document.getElementById('docPreviewWrap');
+        const docPreviewImg = document.getElementById('docPreviewImg');
+        const docPreviewPdfBadge = document.getElementById('docPreviewPdfBadge');
+        const docPreviewName = document.getElementById('docPreviewName');
+        const docPreviewMeta = document.getElementById('docPreviewMeta');
+        const docClearFileBtn = document.getElementById('docClearFileBtn');
+        const docFileError = document.getElementById('docFileError');
+        const docConsentCheck = document.getElementById('docConsentCheck');
+        const docConsentError = document.getElementById('docConsentError');
+        const docProgressWrap = document.getElementById('docUploadProgressWrap');
+        const docProgressBar = document.getElementById('docUploadProgressBar');
+        const docProgressPct = document.getElementById('docUploadProgressPct');
+        const docProgressLabel = document.getElementById('docUploadProgressLabel');
+        const docFormError = document.getElementById('docFormError');
+        const docUploadBtn = document.getElementById('docUploadBtn');
+        const docListContainer = document.getElementById('docListContainer');
+
+        const MAX_DOC_BYTES = 5 * 1024 * 1024;
+        const ALLOWED_DOC_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+        const DOC_TYPE_LABELS = {
+            teacher_id: 'Teacher ID card',
+            student_id: 'Student ID card',
+            selfie: 'Selfie with ID',
+            certificate: 'Institution certificate / appointment letter',
+        };
+
+        let selectedFile = null;
+        let previewObjectUrl = null;
+        let isUploading = false;
+        const origUploadBtnHtml = docUploadBtn ? docUploadBtn.innerHTML : 'Upload document';
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function showError(el, msg) {
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('d-none');
+        }
+
+        function hideError(el) {
+            if (!el) return;
+            el.textContent = '';
+            el.classList.add('d-none');
+        }
+
+        function clearSelectedFile() {
+            selectedFile = null;
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+            if (docFileInput) docFileInput.value = '';
+            if (docPreviewImg) {
+                docPreviewImg.src = '';
+                docPreviewImg.classList.add('d-none');
+            }
+            docPreviewPdfBadge?.classList.add('d-none');
+            docPreviewWrap?.classList.add('d-none');
+            docDropPrompt?.classList.remove('d-none');
+            hideError(docFileError);
+        }
+
+        function selectFile(file) {
+            hideError(docFileError);
+            hideError(docFormError);
+
+            if (!file) {
+                clearSelectedFile();
+                return;
+            }
+
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            const mimeOk = ALLOWED_DOC_TYPES.includes(file.type)
+                || (file.type === '' && ['jpg', 'jpeg', 'png', 'pdf'].includes(ext));
+
+            if (!mimeOk) {
+                clearSelectedFile();
+                showError(docFileError, 'Only JPG, PNG, and PDF files are allowed.');
+                return;
+            }
+
+            if (file.size <= 0 || file.size > MAX_DOC_BYTES) {
+                clearSelectedFile();
+                showError(docFileError, 'File size must be between 1 byte and 5 MB.');
+                return;
+            }
+
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+
+            selectedFile = file;
+            if (docPreviewName) docPreviewName.textContent = file.name;
+            if (docPreviewMeta) {
+                const kind = file.type === 'application/pdf' || ext === 'pdf' ? 'PDF document' : 'Image preview (local only)';
+                docPreviewMeta.textContent = `${kind} · ${formatBytes(file.size)}`;
+            }
+
+            if (file.type === 'application/pdf' || ext === 'pdf') {
+                docPreviewImg?.classList.add('d-none');
+                docPreviewPdfBadge?.classList.remove('d-none');
+            } else {
+                previewObjectUrl = URL.createObjectURL(file);
+                if (docPreviewImg) {
+                    docPreviewImg.src = previewObjectUrl;
+                    docPreviewImg.classList.remove('d-none');
+                }
+                docPreviewPdfBadge?.classList.add('d-none');
+            }
+
+            docDropPrompt?.classList.add('d-none');
+            docPreviewWrap?.classList.remove('d-none');
+        }
+
+        docDropZone?.addEventListener('click', (event) => {
+            if (event.target === docClearFileBtn || docClearFileBtn?.contains(event.target)) {
+                return;
+            }
+            docFileInput?.click();
+        });
+
+        docDropZone?.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                docFileInput?.click();
+            }
+        });
+
+        docClearFileBtn?.addEventListener('click', (event) => {
+            event.stopPropagation();
+            clearSelectedFile();
+        });
+
+        docFileInput?.addEventListener('change', () => {
+            const file = docFileInput.files && docFileInput.files[0] ? docFileInput.files[0] : null;
+            selectFile(file);
+        });
+
+        ['dragenter', 'dragover'].forEach((evtName) => {
+            docDropZone?.addEventListener(evtName, (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                docDropZone.classList.add('tc-dropzone-active');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach((evtName) => {
+            docDropZone?.addEventListener(evtName, (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                docDropZone.classList.remove('tc-dropzone-active');
+            });
+        });
+
+        docDropZone?.addEventListener('drop', (event) => {
+            const file = event.dataTransfer?.files?.[0] || null;
+            selectFile(file);
+        });
+
+        docConsentCheck?.addEventListener('change', () => {
+            if (docConsentCheck.checked) hideError(docConsentError);
+        });
+
+        function formatDocDate(iso) {
+            if (!iso) return '';
+            const d = new Date(iso.replace(' ', 'T') + 'Z');
+            if (Number.isNaN(d.getTime())) return iso;
+            return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        function renderDocumentList(documents) {
+            if (!docListContainer) return;
+            docListContainer.innerHTML = '';
+
+            if (!Array.isArray(documents) || documents.length === 0) {
+                const p = document.createElement('p');
+                p.className = 'small text-body-secondary mb-0';
+                p.textContent = 'No verification documents uploaded yet.';
+                docListContainer.appendChild(p);
+                return;
+            }
+
+            const stack = document.createElement('div');
+            stack.className = 'vstack gap-2';
+
+            documents.forEach((doc) => {
+                const row = document.createElement('div');
+                row.className = 'tc-doc-row';
+
+                const top = document.createElement('div');
+                top.className = 'd-flex flex-wrap align-items-center justify-content-between gap-2';
+
+                const left = document.createElement('div');
+                const title = document.createElement('div');
+                title.className = 'fw-semibold small';
+                title.textContent = DOC_TYPE_LABELS[doc.doc_type] || String(doc.doc_type || 'Document');
+
+                const meta = document.createElement('div');
+                meta.className = 'small text-body-secondary';
+                const dateText = formatDocDate(doc.created_at);
+                meta.appendChild(document.createTextNode(dateText ? `Uploaded ${dateText}` : 'Uploaded'));
+                if (doc.id_last4) {
+                    meta.appendChild(document.createTextNode(' · ID ending in '));
+                    const code = document.createElement('code');
+                    code.textContent = String(doc.id_last4);
+                    meta.appendChild(code);
+                }
+
+                left.appendChild(title);
+                left.appendChild(meta);
+
+                const right = document.createElement('div');
+                right.className = 'd-flex align-items-center gap-2';
+
+                const status = String(doc.status || 'pending').toLowerCase();
+                const badge = document.createElement('span');
+                badge.className = 'tc-badge ' + (
+                    status === 'approved'
+                        ? 'tc-badge-confirmed'
+                        : (status === 'rejected' ? 'tc-badge-cancelled' : 'tc-badge-pending')
+                );
+                badge.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+                right.appendChild(badge);
+
+                if (status !== 'approved') {
+                    const reBtn = document.createElement('button');
+                    reBtn.type = 'button';
+                    reBtn.className = 'btn btn-sm btn-outline-primary tc-doc-reupload-btn';
+                    reBtn.dataset.docType = String(doc.doc_type || '');
+                    reBtn.textContent = 'Re-upload';
+                    right.appendChild(reBtn);
+                }
+
+                top.appendChild(left);
+                top.appendChild(right);
+                row.appendChild(top);
+
+                if (status === 'rejected' && doc.reject_reason) {
+                    const reasonDiv = document.createElement('div');
+                    reasonDiv.className = 'small text-danger mt-2';
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-exclamation-circle me-1';
+                    icon.setAttribute('aria-hidden', 'true');
+                    const strong = document.createElement('strong');
+                    strong.textContent = 'Reason: ';
+                    reasonDiv.appendChild(icon);
+                    reasonDiv.appendChild(strong);
+                    reasonDiv.appendChild(document.createTextNode(String(doc.reject_reason)));
+                    row.appendChild(reasonDiv);
+                }
+
+                stack.appendChild(row);
+            });
+
+            docListContainer.appendChild(stack);
+        }
+
+        // Delegate Re-upload button clicks to pre-select doc_type and focus upload area
+        docListContainer?.addEventListener('click', (event) => {
+            const btn = event.target.closest('.tc-doc-reupload-btn');
+            if (!btn) return;
+            const targetType = btn.dataset.docType || '';
+            if (docTypeSelect && targetType) {
+                const hasOpt = Array.from(docTypeSelect.options).some((opt) => opt.value === targetType);
+                if (hasOpt) {
+                    docTypeSelect.value = targetType;
+                }
+            }
+            clearSelectedFile();
+            docForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            docDropZone?.focus();
+            window.showToast('Choose a new file to replace this document.', 'info');
+        });
+
+        function setProgress(pct, label) {
+            if (docProgressBar) {
+                docProgressBar.style.width = `${pct}%`;
+                docProgressBar.setAttribute('aria-valuenow', String(pct));
+            }
+            if (docProgressPct) docProgressPct.textContent = `${pct}%`;
+            if (docProgressLabel && label) docProgressLabel.textContent = label;
+        }
+
+        docForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (isUploading) return;
+
+            hideError(docFileError);
+            hideError(docConsentError);
+            hideError(docFormError);
+
+            if (!selectedFile) {
+                showError(docFileError, 'Please choose a JPG, PNG, or PDF file to upload.');
+                docDropZone?.focus();
+                return;
+            }
+
+            if (!docConsentCheck?.checked) {
+                showError(docConsentError, 'Please confirm consent before uploading verification documents.');
+                docConsentCheck?.focus();
+                return;
+            }
+
+            const uploadUrl = docForm.dataset.uploadUrl || '/api/verify/documents';
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+            const formData = new FormData();
+            formData.append('doc_type', docTypeSelect ? docTypeSelect.value : '');
+            formData.append('consent', '1');
+            if (docIdNumberInput && docIdNumberInput.value.trim() !== '') {
+                formData.append('id_number', docIdNumberInput.value.trim());
+            }
+            formData.append('file', selectedFile);
+            formData.append('_csrf', csrfToken);
+
+            isUploading = true;
+            if (docUploadBtn) {
+                docUploadBtn.disabled = true;
+                docUploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Uploading...';
+            }
+            docProgressWrap?.classList.remove('d-none');
+            setProgress(0, 'Uploading document...');
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', uploadUrl, true);
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            if (csrfToken) {
+                xhr.setRequestHeader('X-CSRF-Token', csrfToken);
+            }
+
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable && e.total > 0) {
+                    const pct = Math.min(100, Math.round((e.loaded / e.total) * 100));
+                    setProgress(pct, pct >= 100 ? 'Processing document...' : 'Uploading document...');
+                }
+            });
+
+            xhr.addEventListener('load', () => {
+                isUploading = false;
+                if (docUploadBtn) {
+                    docUploadBtn.disabled = false;
+                    docUploadBtn.innerHTML = origUploadBtnHtml;
+                }
+
+                let payload = null;
+                try {
+                    payload = JSON.parse(xhr.responseText);
+                } catch (_) {
+                    payload = null;
+                }
+
+                if (xhr.status >= 200 && xhr.status < 300 && payload && payload.success) {
+                    setProgress(100, 'Upload complete');
+                    window.showToast(payload.message || 'Document uploaded for review.', 'success');
+                    clearSelectedFile();
+                    if (docIdNumberInput) docIdNumberInput.value = '';
+                    if (Array.isArray(payload.data?.documents)) {
+                        renderDocumentList(payload.data.documents);
+                    }
+                    setTimeout(() => {
+                        docProgressWrap?.classList.add('d-none');
+                    }, 900);
+                } else {
+                    docProgressWrap?.classList.add('d-none');
+                    const errMsg = payload?.message || 'Could not upload your document. Please try again.';
+                    showError(docFormError, errMsg);
+                    window.showToast(errMsg, 'error');
+                }
+            });
+
+            xhr.addEventListener('error', () => {
+                isUploading = false;
+                if (docUploadBtn) {
+                    docUploadBtn.disabled = false;
+                    docUploadBtn.innerHTML = origUploadBtnHtml;
+                }
+                docProgressWrap?.classList.add('d-none');
+                showError(docFormError, 'Network error while uploading. Please try again.');
+                window.showToast('Network error while uploading.', 'error');
+            });
+
+            xhr.send(formData);
+        });
+    }
+
+    // 5. Verification Center Submit Button (POST /api/verify/submit)
+    const submitVerifyBtn = document.getElementById('submitVerificationBtn');
+    const submitVerifyError = document.getElementById('submitVerifyError');
+    if (submitVerifyBtn) {
+        const origSubmitHtml = submitVerifyBtn.innerHTML;
+        submitVerifyBtn.addEventListener('click', async () => {
+            if (submitVerifyBtn.disabled) return;
+
+            submitVerifyBtn.disabled = true;
+            submitVerifyBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Submitting...';
+            if (submitVerifyError) {
+                submitVerifyError.textContent = '';
+                submitVerifyError.classList.add('d-none');
+            }
+
+            try {
+                const res = await window.apiFetch('/api/verify/submit', {
+                    method: 'POST',
+                    body: JSON.stringify({}),
+                });
+
+                window.showToast(res.message || 'Verification submitted!', 'success');
+                setTimeout(() => {
+                    window.location.reload();
+                }, 700);
+            } catch (err) {
+                submitVerifyBtn.disabled = false;
+                submitVerifyBtn.innerHTML = origSubmitHtml;
+                if (submitVerifyError) {
+                    const missing = err?.payload?.data?.missing;
+                    if (Array.isArray(missing) && missing.length > 0) {
+                        submitVerifyError.textContent = missing.join(' ');
+                    } else {
+                        submitVerifyError.textContent = err?.message || 'Could not submit verification.';
+                    }
+                    submitVerifyError.classList.remove('d-none');
+                }
+            }
+        });
+    }
 })();

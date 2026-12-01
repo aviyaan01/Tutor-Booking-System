@@ -71,6 +71,45 @@ class AuditLog
         return $stmt->fetchAll();
     }
 
+    /**
+     * Return a paginated list of all audit log entries (newest first) for /admin/audit-log.
+     *
+     * @return array{items: array<int, array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
+     */
+    public function paginated(int $page = 1, int $perPage = 20): array
+    {
+        $perPage = max(1, min(100, $perPage));
+        $page = max(1, $page);
+
+        $countStmt = $this->db->prepare('SELECT COUNT(*) FROM audit_logs');
+        $countStmt->execute();
+        $total = (int) $countStmt->fetchColumn();
+
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $totalPages));
+        $offset = ($page - 1) * $perPage;
+
+        $stmt = $this->db->prepare(
+            'SELECT al.id, al.admin_id, al.action, al.target_type, al.target_id, al.details, al.created_at,
+                    u.name AS admin_name, u.email AS admin_email
+             FROM audit_logs al
+             INNER JOIN users u ON u.id = al.admin_id
+             ORDER BY al.created_at DESC, al.id DESC
+             LIMIT ? OFFSET ?'
+        );
+        $stmt->bindValue(1, $perPage, PDO::PARAM_INT);
+        $stmt->bindValue(2, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return [
+            'items' => $stmt->fetchAll(),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => $totalPages,
+        ];
+    }
+
     private function db(): PDO
     {
         return $this->db;

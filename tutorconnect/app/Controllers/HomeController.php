@@ -20,8 +20,17 @@ class HomeController extends Controller
 
         try {
             $subjects = (new Subject())->allActive();
-            $topResult = (new TutorProfile())->searchPaginated(['sort' => 'rating'], 1, 3);
+            $tutorModel = new TutorProfile();
+            $topResult = $tutorModel->searchPaginated(['sort' => 'rating'], 1, 3);
             $topTutors = $topResult['items'] ?? [];
+            foreach ($topTutors as &$tt) {
+                try {
+                    $tt['badges'] = $tutorModel->badges((int) ($tt['user_id'] ?? 0));
+                } catch (\Throwable $be) {
+                    $tt['badges'] = [];
+                }
+            }
+            unset($tt);
             $courseResult = (new Course())->search(['sort' => 'popular'], 1, 3);
             $popularCourses = $courseResult['items'] ?? [];
         } catch (\Throwable $e) {

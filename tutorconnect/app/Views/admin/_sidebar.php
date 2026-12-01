@@ -3,10 +3,11 @@
 $activeAdminNav = $activeAdminNav ?? 'dashboard';
 $navItems = [
     ['key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'href' => url('admin')],
-    ['key' => 'tutors', 'label' => 'Tutors', 'icon' => 'bi-patch-check', 'href' => url('admin/tutors'), 'badgeId' => 'sidebarPendingBadge'],
+    ['key' => 'verification', 'label' => 'Verification', 'icon' => 'bi-patch-check', 'href' => url('admin/verification'), 'badgeId' => 'sidebarPendingBadge'],
     ['key' => 'courses', 'label' => 'Courses', 'icon' => 'bi-collection-play', 'href' => url('admin/courses'), 'badgeId' => 'sidebarPendingCoursesBadge'],
     ['key' => 'users', 'label' => 'Users', 'icon' => 'bi-people', 'href' => url('admin/users')],
     ['key' => 'subjects', 'label' => 'Subjects', 'icon' => 'bi-book', 'href' => url('admin/subjects')],
+    ['key' => 'audit_log', 'label' => 'Audit log', 'icon' => 'bi-journal-text', 'href' => url('admin/audit-log')],
 ];
 ?>
 <!-- Mobile Admin Menu trigger bar (< 992px) -->

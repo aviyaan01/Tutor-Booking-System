@@ -36,7 +36,7 @@ class VerificationStatus
     public const TRANSITIONS = [
         self::UNVERIFIED => [self::PENDING],
         self::PENDING => [self::VERIFIED, self::REJECTED],
-        self::VERIFIED => [self::EXPIRED],
+        self::VERIFIED => [self::EXPIRED, self::REJECTED],
         self::REJECTED => [self::PENDING],
         self::EXPIRED => [self::PENDING],
     ];

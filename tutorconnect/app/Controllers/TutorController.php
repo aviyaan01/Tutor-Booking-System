@@ -77,10 +77,17 @@ class TutorController extends Controller
             }
 
             $reviews = (new Review())->getForTutor($tutorId);
+            $badges = [];
+            try {
+                $badges = $tutorModel->badges($tutorId);
+            } catch (\Throwable $be) {
+                $badges = [];
+            }
 
             $this->render('tutors/show', [
                 'pageTitle' => $tutor['name'] . ' — Tutor Profile',
                 'tutor' => $tutor,
+                'badges' => $badges,
                 'slotsByDate' => $slotsByDate,
                 'reviews' => $reviews,
             ]);
