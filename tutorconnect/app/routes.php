@@ -44,6 +44,8 @@ $router->get('/tutor/dashboard', 'TutorDashboardController@index');
 $router->get('/tutor/profile', 'TutorDashboardController@showProfile');
 $router->post('/tutor/profile', 'TutorDashboardController@updateProfile');
 $router->post('/tutor/type', 'TutorDashboardController@saveType');
+$router->get('/tutor/verification', 'VerificationController@index');
+$router->get('/verify/email/{token}', 'VerificationController@confirmEmail');
 $router->get('/tutor/availability', 'TutorDashboardController@showAvailability');
 $router->post('/tutor/availability', 'TutorDashboardController@createAvailability');
 $router->get('/tutor/courses', 'TutorCourseController@index');
@@ -83,6 +85,9 @@ $router->group('/api', function (Router $router): void {
 
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
     $router->post('/tutor/type', 'TutorDashboardController@apiSaveType');
+    $router->post('/verify/email/send', 'VerificationController@apiSendEmail');
+    $router->post('/verify/phone/send', 'VerificationController@apiSendPhoneOtp');
+    $router->post('/verify/phone/confirm', 'VerificationController@apiConfirmPhoneOtp');
     $router->get('/tutor/course-stats', 'TutorCourseController@apiCourseStats');
     $router->post('/tutor/availability', 'TutorDashboardController@apiAddAvailability');
     $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');
