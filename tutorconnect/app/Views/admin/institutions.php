@@ -45,13 +45,13 @@ $activeAdminNav = $activeAdminNav ?? 'institutions';
                         </select>
                     </div>
                     <div class="col-12 col-sm-6 col-md-4">
-                        <label for="newInstDomain" class="form-label small fw-semibold mb-1">Email domain <span class="text-body-secondary fw-normal">(optional)</span></label>
+                        <label for="newInstDomain" class="form-label small fw-semibold mb-1">Email domains <span class="text-body-secondary fw-normal">(comma separated, optional)</span></label>
                         <input
                             type="text"
                             id="newInstDomain"
                             class="form-control"
-                            maxlength="100"
-                            placeholder="e.g. cou.ac.bd"
+                            maxlength="300"
+                            placeholder="e.g. cou.ac.bd, student.cou.ac.bd"
                         >
                     </div>
                     <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -104,7 +104,7 @@ $activeAdminNav = $activeAdminNav ?? 'institutions';
                             <tr>
                                 <th scope="col">Name</th>
                                 <th scope="col">Type</th>
-                                <th scope="col">Email domain</th>
+                                <th scope="col">Email domains</th>
                                 <th scope="col">Tutors</th>
                                 <th scope="col">Status</th>
                                 <th scope="col" class="text-end">Actions</th>
@@ -144,9 +144,15 @@ $activeAdminNav = $activeAdminNav ?? 'institutions';
                         </select>
                     </div>
                     <div class="mb-0">
-                        <label for="editInstDomain" class="form-label small fw-semibold">Email domain <span class="text-body-secondary fw-normal">(optional)</span></label>
-                        <input type="text" id="editInstDomain" class="form-control" maxlength="100" placeholder="e.g. cou.ac.bd">
-                        <div class="form-text">Used for Path A automatic institutional email verification.</div>
+                        <label for="editInstDomainAdd" class="form-label small fw-semibold">Email domains <span class="text-body-secondary fw-normal">(optional)</span></label>
+                        <div class="d-flex flex-wrap gap-1 mb-2" id="editInstDomainsChips"></div>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="editInstDomainAdd" class="form-control" maxlength="100" placeholder="e.g. student.cou.ac.bd">
+                            <button type="button" id="editInstDomainAddBtn" class="btn btn-outline-primary">
+                                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add domain
+                            </button>
+                        </div>
+                        <div class="form-text">Add one or more domains (e.g. <code>cou.ac.bd</code>, <code>student.cou.ac.bd</code>) for Path A institutional verification.</div>
                     </div>
                 </div>
                 <div class="modal-footer">

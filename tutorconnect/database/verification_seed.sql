@@ -22,7 +22,19 @@ INSERT INTO institutions (id, name, type, email_domain, is_active) VALUES
 (5, 'Chittagong University of Engineering & Technology (CUET)', 'university', 'cuet.ac.bd', 1),
 (6, 'Sylhet MC College', 'college', NULL, 1),
 (7, 'Comilla Zilla School', 'school', NULL, 1),
-(8, 'Udvash Academic & Admission Care', 'coaching', NULL, 1);
+(8, 'Udvash Academic & Admission Care', 'coaching', NULL, 1),
+(9, 'Demo University', 'university', NULL, 1);
+
+-- 1b. Seeded Institution Domains (if institution_domains table exists)
+INSERT IGNORE INTO institution_domains (institution_id, domain) VALUES
+(1, 'cou.ac.bd'),
+(1, 'student.cou.ac.bd'),
+(2, 'du.ac.bd'),
+(3, 'buet.ac.bd'),
+(4, 'sust.edu'),
+(5, 'cuet.ac.bd'),
+(9, 'demo.edu.bd'),
+(9, 'student.demo.edu.bd');
 
 -- 2. Seeded Locations: 8 Divisions of Bangladesh -> Districts -> Areas/Upazilas
 -- Divisions (IDs 1..8)

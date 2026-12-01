@@ -39,6 +39,27 @@ class EmailToken extends Model
     }
 
     /**
+     * Find any token row by its SHA-256 hash regardless of expiry or used state (for specific error messages).
+     */
+    public function findByHash(string $tokenHash): ?array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT id, user_id, email, token_hash, purpose, expires_at, used_at, created_at
+             FROM email_tokens
+             WHERE token_hash = ?
+             LIMIT 1'
+        );
+        $stmt->execute([trim($tokenHash)]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+        $row['id'] = (int) $row['id'];
+        $row['user_id'] = (int) $row['user_id'];
+        return $row;
+    }
+
+    /**
      * Find an unused, unexpired token by its SHA-256 hash (optionally scoped to a purpose).
      */
     public function findValidByHash(string $tokenHash, ?string $purpose = null): ?array

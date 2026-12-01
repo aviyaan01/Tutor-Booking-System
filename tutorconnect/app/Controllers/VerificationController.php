@@ -9,6 +9,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Models\EmailToken;
+use App\Models\Institution;
 use App\Models\PhoneOtp;
 use App\Models\TutorLocation;
 use App\Models\TutorProfile;
@@ -73,7 +74,27 @@ class VerificationController extends Controller
     }
 
     /**
+     * GET /api/verify/status — tutor-only live verification status snapshot (polled every 5s while visible).
+     */
+    public function apiStatus(): void
+    {
+        $tutor = $this->requireRole(['tutor'], true);
+
+        try {
+            $tutorId = (int) $tutor['id'];
+            $pdo = Database::getConnection();
+            $eval = $this->evaluateChecklist($tutorId, $pdo);
+            $this->json(true, 'Status loaded.', $this->buildStatusPayload($eval), 200);
+        } catch (\Throwable $e) {
+            log_error('VerificationController::apiStatus failed', $e);
+            $this->json(false, 'Could not load verification status.', null, 500);
+        }
+    }
+
+    /**
      * POST /api/verify/email/send — tutor-only endpoint to send a 24h single-use verification link.
+     * Supports multi-domain institution matching (Path A), student/teacher emails, and academic fallback
+     * (.ac.bd / .edu.bd / .edu -> admin review) when the institution has no registered domain.
      */
     public function apiSendEmail(): void
     {
@@ -83,38 +104,63 @@ class VerificationController extends Controller
 
         $tutorId = (int) $tutor['id'];
         $email = strtolower(trim((string) ($body['email'] ?? ($_POST['email'] ?? ''))));
+        $scope = strtolower(trim((string) ($body['scope'] ?? ($_POST['scope'] ?? 'auto'))));
 
         if ($email === '' || mb_strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $this->json(false, 'Please enter a valid email address.', null, 422);
         }
 
         try {
-            $profileModel = new TutorProfile();
+            $pdo = Database::getConnection();
+            $profileModel = new TutorProfile($pdo);
             $details = $profileModel->findVerificationDetails($tutorId);
 
-            $instDomain = strtolower(trim((string) ($details['institution_domain'] ?? '')));
-            $instName = trim((string) ($details['institution_name'] ?? 'your selected institution'));
+            $instId = (int) ($details['institution_id'] ?? 0);
+            $registeredDomains = $instId > 0 ? (new Institution($pdo))->domainsFor($instId) : [];
+            $instName = trim((string) ($details['institution_name'] ?? ($details['institution_other'] ?? 'your selected institution')));
+
+            $emailParts = explode('@', $email, 2);
+            $emailDomain = strtolower(trim($emailParts[1] ?? ''));
             $purpose = 'account_email';
+            $requiresAdminReview = false;
 
-            if ($instDomain !== '') {
-                $emailParts = explode('@', $email, 2);
-                $emailDomain = strtolower(trim($emailParts[1] ?? ''));
-                $isExactMatch = ($emailDomain === $instDomain);
-                $isSubdomainMatch = str_ends_with($emailDomain, '.' . $instDomain);
-
-                if (!$isExactMatch && !$isSubdomainMatch) {
+            if (!empty($registeredDomains)) {
+                if (!$this->matchesRegisteredDomains($emailDomain, $registeredDomains)) {
+                    $domainLabels = implode(', ', array_map(static fn(string $d): string => '@' . $d, $registeredDomains));
                     $this->json(
                         false,
-                        "Email domain must match {$instName} (@{$instDomain} or a subdomain of {$instDomain}).",
+                        "Email domain must match {$instName} ({$domainLabels} or a subdomain). Please use your institution or student email, or upload your ID card (Path B).",
                         null,
                         422
                     );
                 }
                 $purpose = 'institution_email';
+            } elseif ($scope === 'institution') {
+                // Institution has no registered domain: accept academic emails (.ac.bd, .edu.bd, .edu) for admin review
+                if ($this->isAcademicDomain($emailDomain)) {
+                    $purpose = 'institution_email_pending';
+                    $requiresAdminReview = true;
+                } else {
+                    $this->json(
+                        false,
+                        'Please use your institution or student email, or upload your ID card (Path B)',
+                        null,
+                        422
+                    );
+                }
+            } else {
+                // Account email card when institution has no registered domain:
+                // academic emails also count as institution_email_pending; any valid email verifies account email
+                if ($this->isAcademicDomain($emailDomain)) {
+                    $purpose = 'institution_email_pending';
+                    $requiresAdminReview = true;
+                } else {
+                    $purpose = 'account_email';
+                }
             }
 
             // Rate limits: 60s resend cooldown + 3 per hour per user
-            $limiter = new RateLimiter();
+            $limiter = new RateLimiter($pdo);
             $cooldownKey = "verify_email_cd:user:{$tutorId}";
             if ($limiter->tooMany($cooldownKey, 1, self::EMAIL_COOLDOWN_SECONDS)) {
                 $wait = $limiter->remainingSeconds($cooldownKey, 1, self::EMAIL_COOLDOWN_SECONDS);
@@ -142,7 +188,7 @@ class VerificationController extends Controller
             $tokenHash = hash('sha256', $rawToken);
             $ttlHours = defined('EMAIL_TOKEN_TTL_HOURS') ? (int) EMAIL_TOKEN_TTL_HOURS : 24;
 
-            (new EmailToken())->create($tutorId, $email, $tokenHash, $purpose, $ttlHours);
+            (new EmailToken($pdo))->create($tutorId, $email, $tokenHash, $purpose, $ttlHours);
 
             $limiter->hit($cooldownKey);
             $limiter->hit($hourlyKey);
@@ -150,7 +196,7 @@ class VerificationController extends Controller
             $relativeLink = url('verify/email/' . $rawToken);
             $fullLink = $this->absoluteUrl($relativeLink);
 
-            $subject = $purpose === 'institution_email'
+            $subject = in_array($purpose, ['institution_email', 'institution_email_pending'], true)
                 ? 'Verify your institution email — ' . APP_NAME
                 : 'Verify your email address — ' . APP_NAME;
 
@@ -161,9 +207,14 @@ class VerificationController extends Controller
 
             (new Mailer())->send($email, $subject, $mailBody);
 
-            $this->json(true, 'Verification link sent to ' . maskEmail($email) . '.', [
+            $msg = $requiresAdminReview
+                ? 'Verification link sent to ' . maskEmail($email) . '. Your institution has no registered email domain, so an admin will review this after confirmation.'
+                : 'Verification link sent to ' . maskEmail($email) . '.';
+
+            $this->json(true, $msg, [
                 'masked_email' => maskEmail($email),
                 'purpose' => $purpose,
+                'requires_admin_review' => $requiresAdminReview,
                 'cooldown_seconds' => self::EMAIL_COOLDOWN_SECONDS,
                 'dev_verify_url' => isDev() ? $relativeLink : null,
             ], 200);
@@ -180,7 +231,7 @@ class VerificationController extends Controller
     {
         $cleanToken = trim($token);
         if ($cleanToken === '' || !ctype_xdigit($cleanToken) || strlen($cleanToken) !== 64) {
-            $this->renderResult(false, 'This verification link is invalid or malformed.');
+            $this->renderResult(false, 'This verification link is invalid or malformed.', [], 'invalid');
             return;
         }
 
@@ -188,23 +239,34 @@ class VerificationController extends Controller
             $tokenHash = hash('sha256', $cleanToken);
             $pdo = Database::getConnection();
             $tokenModel = new EmailToken($pdo);
-            $record = $tokenModel->findValidByHash($tokenHash);
+            $rawRecord = $tokenModel->findByHash($tokenHash);
 
-            if (!$record || !hash_equals((string) $record['token_hash'], $tokenHash)) {
-                $this->renderResult(false, 'This verification link has expired or has already been used. Please request a new link.');
+            if (!$rawRecord || !hash_equals((string) $rawRecord['token_hash'], $tokenHash)) {
+                $this->renderResult(false, 'This verification link is invalid or no longer exists. Please request a new link.', [], 'invalid');
                 return;
             }
 
-            $userId = (int) $record['user_id'];
-            $verifiedEmail = (string) $record['email'];
-            $purpose = (string) $record['purpose'];
+            if (!empty($rawRecord['used_at'])) {
+                $this->renderResult(false, 'This verification link has already been used. If you still need to verify, send a new link.', [], 'used');
+                return;
+            }
+
+            $expiresTs = strtotime((string) $rawRecord['expires_at'] . ' UTC');
+            if ($expiresTs === false || $expiresTs <= time()) {
+                $this->renderResult(false, 'This verification link has expired. Please request a new verification link.', [], 'expired');
+                return;
+            }
+
+            $userId = (int) $rawRecord['user_id'];
+            $verifiedEmail = (string) $rawRecord['email'];
+            $purpose = (string) $rawRecord['purpose'];
             $nowUtc = gmdate('Y-m-d H:i:s');
 
             $pdo->beginTransaction();
             try {
-                if (!$tokenModel->markUsed((int) $record['id'])) {
+                if (!$tokenModel->markUsed((int) $rawRecord['id'])) {
                     $pdo->rollBack();
-                    $this->renderResult(false, 'This verification link has already been used.');
+                    $this->renderResult(false, 'This verification link has already been used.', [], 'used');
                     return;
                 }
 
@@ -212,8 +274,8 @@ class VerificationController extends Controller
                 $uStmt = $pdo->prepare('UPDATE users SET email_verified_at = ? WHERE id = ?');
                 $uStmt->execute([$nowUtc, $userId]);
 
-                // Path A auto-accept: when institution_email is confirmed, record institution proof
-                if ($purpose === 'institution_email') {
+                // Record institution email proof for Path A (auto or academic admin-review fallback)
+                if (in_array($purpose, ['institution_email', 'institution_email_pending'], true)) {
                     $tpStmt = $pdo->prepare(
                         'UPDATE tutor_profiles
                          SET institution_email = ?, institution_email_verified_at = ?
@@ -230,21 +292,25 @@ class VerificationController extends Controller
                 throw $txErr;
             }
 
-            // Recompute badges (does NOT auto-set final verification_status to 'verified'; handled in Step 8)
             $badges = (new TutorProfile($pdo))->badges($userId);
 
-            $message = $purpose === 'institution_email'
-                ? 'Your institution email (' . maskEmail($verifiedEmail) . ') is verified! Institution proof has been accepted automatically.'
-                : 'Your email address (' . maskEmail($verifiedEmail) . ') has been verified.';
+            if ($purpose === 'institution_email') {
+                $message = 'Your institution email (' . maskEmail($verifiedEmail) . ') is verified! Institution proof has been accepted automatically.';
+            } elseif ($purpose === 'institution_email_pending') {
+                $message = 'Your academic email (' . maskEmail($verifiedEmail) . ') is confirmed! Your institution has no registered email domain, so an admin will review this when you submit.';
+            } else {
+                $message = 'Your email address (' . maskEmail($verifiedEmail) . ') has been verified.';
+            }
 
-            $this->renderResult(true, $message, $badges);
+            flash('success', $message);
+            $this->renderResult(true, $message, $badges, 'ok');
         } catch (\Throwable $e) {
             log_error('VerificationController::confirmEmail failed', $e);
-            $this->renderResult(false, 'Something went wrong while verifying your email. Please try again.');
+            $this->renderResult(false, 'Something went wrong while verifying your email. Please try again.', [], 'error');
         }
     }
 
-    private function renderResult(bool $ok, string $message, array $badges = []): void
+    private function renderResult(bool $ok, string $message, array $badges = [], string $reason = ''): void
     {
         if (!$ok) {
             http_response_code(400);
@@ -254,6 +320,7 @@ class VerificationController extends Controller
             'ok' => $ok,
             'message' => $message,
             'badges' => $badges,
+            'reason' => $reason,
         ]);
     }
 
@@ -417,10 +484,20 @@ class VerificationController extends Controller
                 $attempts = $otpModel->incrementAttempts((int) $otp['id']);
                 if ($attempts >= $maxAttempts) {
                     $otpModel->delete((int) $otp['id']);
-                    $this->json(false, 'Too many wrong attempts. This code is locked — please request a new code.', null, 422);
+                    $this->json(
+                        false,
+                        'Too many wrong attempts. This code is locked — please request a new code.',
+                        ['remaining_attempts' => 0, 'locked' => true],
+                        422
+                    );
                 }
                 $left = $maxAttempts - $attempts;
-                $this->json(false, "Incorrect verification code. {$left} attempt(s) remaining.", null, 422);
+                $this->json(
+                    false,
+                    "Incorrect verification code. {$left} " . ($left === 1 ? 'attempt' : 'attempts') . ' remaining.',
+                    ['remaining_attempts' => $left, 'locked' => false],
+                    422
+                );
             }
 
             // Re-verify uniqueness before persisting
@@ -445,12 +522,14 @@ class VerificationController extends Controller
             $updStmt->execute([$verifiedPhone, gmdate('Y-m-d H:i:s'), $tutorId]);
             $otpModel->deleteForUser($tutorId);
 
-            $badges = (new TutorProfile($pdo))->badges($tutorId);
+            $eval = $this->evaluateChecklist($tutorId, $pdo);
 
             $this->json(true, 'Phone number verified!', [
                 'phone' => $verifiedPhone,
+                'masked_phone' => self::maskPhone($verifiedPhone),
                 'phone_verified' => true,
-                'badges' => $badges,
+                'badges' => $eval['badges'],
+                'status' => $this->buildStatusPayload($eval),
             ], 200);
         } catch (\Throwable $e) {
             log_error('VerificationController::apiConfirmPhoneOtp failed', $e);
@@ -848,8 +927,22 @@ class VerificationController extends Controller
         $phoneVerified = !empty($details['phone_verified_at']);
         $step3Status = $phoneVerified ? 'done' : 'todo';
 
-        // Step 4: Institution proof (Path A institution email OR Path B required ID card)
-        $hasPathA = !empty($details['institution_email_verified_at']);
+        // Step 4: Institution proof (Path A registered domain auto-accept, Path A academic fallback -> pending admin review, or Path B required ID card)
+        $instId = (int) ($details['institution_id'] ?? 0);
+        $registeredDomains = $instId > 0 ? (new Institution($pdo))->domainsFor($instId) : [];
+        $instEmail = strtolower(trim((string) ($details['institution_email'] ?? '')));
+        $instEmailVerifiedAt = !empty($details['institution_email_verified_at']);
+        $instEmailDomain = '';
+        if ($instEmail !== '' && strpos($instEmail, '@') !== false) {
+            $instEmailDomain = strtolower(trim(explode('@', $instEmail, 2)[1] ?? ''));
+        }
+
+        $hasPathAAuto = $instEmailVerifiedAt
+            && !empty($registeredDomains)
+            && $this->matchesRegisteredDomains($instEmailDomain, $registeredDomains);
+        $hasPathAPending = $instEmailVerifiedAt && !$hasPathAAuto;
+        $hasPathA = $hasPathAAuto;
+
         $requiredDocType = $tutorType === 'student' ? 'student_id' : ($tutorType === 'teacher' ? 'teacher_id' : '');
         $hasApprovedIdDoc = false;
         $hasPendingIdDoc = false;
@@ -874,9 +967,9 @@ class VerificationController extends Controller
         }
 
         $hasPathBDoc = $hasApprovedIdDoc || $hasPendingIdDoc;
-        if ($hasPathA || $hasApprovedIdDoc) {
+        if ($hasPathAAuto || $hasApprovedIdDoc) {
             $step4Status = 'done';
-        } elseif ($hasPendingIdDoc) {
+        } elseif ($hasPathAPending || $hasPendingIdDoc) {
             $step4Status = 'pending';
         } elseif ($hasRejectedIdDoc) {
             $step4Status = 'rejected';
@@ -930,7 +1023,7 @@ class VerificationController extends Controller
                 'message' => $msg,
             ];
         }
-        if (!$hasPathA && !$hasPathBDoc) {
+        if (!$hasPathA && !$hasPathAPending && !$hasPathBDoc) {
             $msg = $tutorType === 'student'
                 ? 'Provide institution proof: verify your institution email (Path A) or upload your Student ID card (Path B).'
                 : 'Provide institution proof: verify your institution email (Path A) or upload your Teacher ID card (Path B).';
@@ -1011,13 +1104,89 @@ class VerificationController extends Controller
             'incomplete_steps' => $incompleteSteps,
             'can_submit' => $canSubmit,
             'has_path_a' => $hasPathA,
+            'has_path_a_pending' => $hasPathAPending,
             'has_path_b_doc' => $hasPathBDoc,
+            'registered_domains' => $registeredDomains,
+            'masked_phone' => !empty($details['phone']) ? self::maskPhone((string) $details['phone']) : '',
+            'masked_email' => !empty($profile['email']) ? maskEmail((string) $profile['email']) : '',
             'required_doc_type' => $requiredDocType,
             'reject_reason' => $latestRejectReason,
             'mode' => $mode,
             'saved_areas' => $savedAreas,
             'saved_venues' => $savedVenues,
             'saved_areas_count' => count($savedAreas),
+        ];
+    }
+
+    private function matchesRegisteredDomains(string $emailDomain, array $registeredDomains): bool
+    {
+        $clean = strtolower(trim($emailDomain));
+        if ($clean === '') {
+            return false;
+        }
+        foreach ($registeredDomains as $dom) {
+            $d = strtolower(ltrim(trim((string) $dom), '@'));
+            if ($d === '') {
+                continue;
+            }
+            if ($clean === $d || str_ends_with($clean, '.' . $d)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function isAcademicDomain(string $emailDomain): bool
+    {
+        $clean = strtolower(trim($emailDomain));
+        if ($clean === '' || strpos($clean, '.') === false) {
+            return false;
+        }
+        return str_ends_with($clean, '.ac.bd')
+            || str_ends_with($clean, '.edu.bd')
+            || str_ends_with($clean, '.edu');
+    }
+
+    public static function maskPhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', trim($phone)) ?? '';
+        if (str_starts_with($digits, '880') && strlen($digits) === 13) {
+            $local = '0' . substr($digits, 3);
+        } elseif (strlen($digits) === 11 && str_starts_with($digits, '01')) {
+            $local = $digits;
+        } else {
+            return $phone;
+        }
+        return substr($local, 0, 3) . '******' . substr($local, -2);
+    }
+
+    /**
+     * Build a compact, safe JSON payload for GET /api/verify/status and live client updates.
+     */
+    private function buildStatusPayload(array $eval): array
+    {
+        $details = $eval['details'] ?? [];
+        $steps = $eval['steps'] ?? [];
+        $doneCount = (int) ($eval['done_count'] ?? 0);
+        $totalSteps = (int) ($eval['total_steps'] ?? 5);
+        $progressPct = $totalSteps > 0 ? (int) round(($doneCount / $totalSteps) * 100) : 0;
+
+        return [
+            'verification_status' => (string) ($eval['verification_status'] ?? VerificationStatus::UNVERIFIED),
+            'steps' => $steps,
+            'done_count' => $doneCount,
+            'total_steps' => $totalSteps,
+            'progress_pct' => $progressPct,
+            'email_verified' => !empty($details['email_verified_at']),
+            'masked_email' => (string) ($eval['masked_email'] ?? ''),
+            'phone_verified' => !empty($details['phone_verified_at']),
+            'masked_phone' => (string) ($eval['masked_phone'] ?? ''),
+            'inst_email_verified' => !empty($details['institution_email_verified_at']),
+            'inst_email_masked' => !empty($details['institution_email']) ? maskEmail((string) $details['institution_email']) : '',
+            'has_path_a' => !empty($eval['has_path_a']),
+            'has_path_a_pending' => !empty($eval['has_path_a_pending']),
+            'can_submit' => !empty($eval['can_submit']),
+            'incomplete_steps' => $eval['incomplete_steps'] ?? [],
         ];
     }
 }

@@ -15,7 +15,7 @@
         const redirectUrl = resultRoot.dataset.autoRedirect || '';
         const secEl = document.getElementById('verifyRedirectSec');
         if (redirectUrl) {
-            let remaining = 4;
+            let remaining = 1;
             const timer = setInterval(() => {
                 remaining -= 1;
                 if (remaining <= 0) {
@@ -24,94 +24,304 @@
                 } else if (secEl) {
                     secEl.textContent = String(remaining);
                 }
+            }, 900);
+        }
+        return;
+    }
+
+    const verifyPageRoot = document.getElementById('verificationProgressHeader');
+    if (!verifyPageRoot) return;
+
+    function setStatusChip(el, state, customLabel) {
+        if (!el) return;
+        const map = {
+            done: { cls: 'tc-status-chip-done', icon: 'bi-check-circle-fill', label: 'Done' },
+            pending: { cls: 'tc-status-chip-pending', icon: 'bi-hourglass-split', label: 'Pending' },
+            required: { cls: 'tc-status-chip-required', icon: 'bi-exclamation-circle-fill', label: 'Required' },
+            rejected: { cls: 'tc-status-chip-rejected', icon: 'bi-x-circle-fill', label: 'Rejected' },
+            todo: { cls: 'tc-status-chip-todo', icon: 'bi-circle', label: 'To do' },
+        };
+        const meta = map[state] || map.todo;
+        el.className = `tc-status-chip ${meta.cls}`;
+        el.innerHTML = `<i class="bi ${meta.icon}" aria-hidden="true"></i><span>${customLabel || meta.label}</span>`;
+    }
+
+    function applyStatusSnapshot(st) {
+        if (!st || typeof st !== 'object') return;
+        const steps = st.steps || {};
+
+        // Progress header
+        const doneText = document.getElementById('verifyStepsDoneText');
+        const pctText = document.getElementById('verifyProgressPctText');
+        const pctBar = document.getElementById('verifyProgressBar');
+        if (doneText && st.done_count !== undefined && st.total_steps !== undefined) {
+            doneText.textContent = `${st.done_count} of ${st.total_steps} steps done`;
+        }
+        if (pctText && st.progress_pct !== undefined) {
+            pctText.textContent = `${st.progress_pct}% complete`;
+        }
+        if (pctBar && st.progress_pct !== undefined) {
+            pctBar.style.width = `${st.progress_pct}%`;
+            pctBar.setAttribute('aria-valuenow', String(st.progress_pct));
+        }
+
+        // Email card live update
+        if (steps.email) {
+            setStatusChip(document.getElementById('stepEmailStatusChip'), steps.email);
+            if (steps.email === 'done') {
+                document.getElementById('emailVerifyCard')?.classList.remove('tc-card-incomplete');
+                document.getElementById('emailVerifyFormWrap')?.classList.add('d-none');
+                const sum = document.getElementById('emailVerifiedSummary');
+                const txt = document.getElementById('emailVerifiedMaskedText');
+                if (txt && (st.inst_email_masked || st.masked_email)) {
+                    txt.textContent = st.inst_email_masked || st.masked_email;
+                }
+                sum?.classList.remove('d-none');
+            }
+        }
+
+        // Phone card live update
+        if (steps.phone) {
+            setStatusChip(document.getElementById('phoneVerifyStatusChip'), steps.phone);
+            if (steps.phone === 'done') {
+                document.getElementById('phoneVerifyCard')?.classList.remove('tc-card-incomplete');
+                document.getElementById('phoneVerifyFormWrap')?.classList.add('d-none');
+                const sum = document.getElementById('phoneVerifiedSummary');
+                const txt = document.getElementById('phoneVerifiedMaskedText');
+                if (txt && st.masked_phone) {
+                    txt.textContent = st.masked_phone;
+                }
+                sum?.classList.remove('d-none');
+            }
+        }
+
+        // Proof card live update
+        if (steps.proof) {
+            setStatusChip(document.getElementById('stepProofStatusChip'), steps.proof);
+            if (steps.proof === 'done' || steps.proof === 'pending') {
+                document.getElementById('docUploadCard')?.classList.remove('tc-card-incomplete');
+            }
+            if (st.has_path_a) {
+                document.getElementById('pathAFormWrap')?.classList.add('d-none');
+                document.getElementById('pathAVerifiedPendingBox')?.classList.add('d-none');
+                const emailEl = document.getElementById('pathAVerifiedEmailAuto');
+                if (emailEl && st.inst_email_masked) emailEl.textContent = st.inst_email_masked;
+                document.getElementById('pathAVerifiedAutoBox')?.classList.remove('d-none');
+            } else if (st.has_path_a_pending) {
+                document.getElementById('pathAFormWrap')?.classList.add('d-none');
+                document.getElementById('pathAVerifiedAutoBox')?.classList.add('d-none');
+                const emailEl = document.getElementById('pathAVerifiedEmailPending');
+                if (emailEl && st.inst_email_masked) emailEl.textContent = st.inst_email_masked;
+                document.getElementById('pathAVerifiedPendingBox')?.classList.remove('d-none');
+            }
+        }
+
+        // Areas card live update
+        if (steps.areas) {
+            setStatusChip(document.getElementById('stepAreasStatusChip'), steps.areas);
+            if (steps.areas === 'done') {
+                document.getElementById('stepAreasCard')?.classList.remove('tc-card-incomplete');
+            }
+        }
+
+        // Checklist icons
+        const setCheckIcon = (id, ok) => {
+            const el = document.getElementById(id);
+            if (el) el.className = ok ? 'bi bi-check-circle-fill text-success' : 'bi bi-circle text-body-secondary';
+        };
+        setCheckIcon('checklistProfileIcon', steps.profile === 'done');
+        setCheckIcon('checklistEmailIcon', steps.email === 'done');
+        setCheckIcon('checklistPhoneIcon', steps.phone === 'done');
+        setCheckIcon('checklistProofIcon', steps.proof === 'done' || steps.proof === 'pending');
+        setCheckIcon('checklistAreasIcon', steps.areas === 'done');
+
+        // Submit button live state
+        const submitBtn = document.getElementById('submitVerificationBtn');
+        if (submitBtn && !submitBtn.disabled) {
+            const inc = Array.isArray(st.incomplete_steps) ? st.incomplete_steps : [];
+            submitBtn.dataset.canSubmit = st.can_submit ? '1' : '0';
+            submitBtn.dataset.incompleteSteps = JSON.stringify(inc);
+            if (st.can_submit) {
+                submitBtn.classList.remove('tc-btn-submit-warning');
+                submitBtn.classList.add('btn-primary');
+                submitBtn.innerHTML = `<i class="bi bi-send-check me-1" aria-hidden="true"></i>${st.has_path_a ? 'Complete instant verification' : 'Submit for review'}`;
+                document.getElementById('verifyIncompleteBanner')?.classList.add('d-none');
+                document.getElementById('submitMissingBox')?.classList.add('d-none');
+            } else if (inc.length > 0) {
+                submitBtn.classList.remove('btn-primary');
+                submitBtn.classList.add('tc-btn-submit-warning');
+                submitBtn.innerHTML = `<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Submit for review (${inc.length} ${inc.length === 1 ? 'step' : 'steps'} left)`;
+            }
+        }
+    }
+
+    // Poll GET /api/verify/status every 5s while page is visible (for cross-tab email confirmation)
+    let statusPollTimer = null;
+    async function pollVerificationStatus() {
+        if (document.visibilityState !== 'visible') return;
+        try {
+            const res = await window.apiFetch('/api/verify/status', {
+                method: 'GET',
+                suppressErrorToast: true,
+            });
+            if (res?.data) {
+                applyStatusSnapshot(res.data);
+                if (res.data.verification_status === 'verified' && statusPollTimer) {
+                    clearInterval(statusPollTimer);
+                    statusPollTimer = null;
+                }
+            }
+        } catch (_) {
+            // Silent background poll
+        }
+    }
+    statusPollTimer = setInterval(pollVerificationStatus, 5000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            pollVerificationStatus();
+        }
+    });
+
+    // Reusable email-send form binder (used by Step 2 Email card & Step 4 Path A card)
+    function bindEmailVerifyForm(opts) {
+        const f = document.getElementById(opts.formId);
+        if (!f) return;
+        const input = document.getElementById(opts.inputId);
+        const errEl = document.getElementById(opts.errorId);
+        const btn = document.getElementById(opts.btnId);
+        const fbEl = document.getElementById(opts.feedbackId);
+        const devWrap = document.getElementById(opts.devWrapId);
+        const devAnchor = document.getElementById(opts.devAnchorId);
+
+        let cdTimer = null;
+        const origHtml = btn ? btn.innerHTML : 'Send link';
+
+        function startCd(seconds) {
+            if (!btn) return;
+            let left = Math.max(1, Number(seconds || 60));
+            clearInterval(cdTimer);
+            btn.disabled = true;
+            btn.textContent = `Resend in ${left}s`;
+            cdTimer = setInterval(() => {
+                left -= 1;
+                if (left <= 0) {
+                    clearInterval(cdTimer);
+                    cdTimer = null;
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                } else {
+                    btn.textContent = `Resend in ${left}s`;
+                }
             }, 1000);
         }
-    }
 
-    // 2. Email Verification Card on /tutor/verification
-    const form = document.getElementById('verifyEmailForm');
-    if (!form) return;
+        input?.addEventListener('input', () => {
+            input.classList.remove('is-invalid');
+        });
 
-    const emailInput = document.getElementById('verifyEmailInput');
-    const emailError = document.getElementById('verifyEmailError');
-    const sendBtn = document.getElementById('sendEmailVerifyBtn');
-    const feedbackEl = document.getElementById('emailSentFeedback');
-    const devLinkWrap = document.getElementById('devEmailLinkWrap');
-    const devLinkAnchor = document.getElementById('devEmailLinkAnchor');
+        f.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!input || !btn) return;
 
-    let cooldownTimer = null;
-    const origBtnHtml = sendBtn ? sendBtn.innerHTML : 'Send link';
-
-    function startCooldown(seconds) {
-        if (!sendBtn) return;
-        let left = Math.max(1, Number(seconds || 60));
-        clearInterval(cooldownTimer);
-        sendBtn.disabled = true;
-        sendBtn.textContent = `Resend in ${left}s`;
-
-        cooldownTimer = setInterval(() => {
-            left -= 1;
-            if (left <= 0) {
-                clearInterval(cooldownTimer);
-                cooldownTimer = null;
-                sendBtn.disabled = false;
-                sendBtn.innerHTML = origBtnHtml;
-            } else {
-                sendBtn.textContent = `Resend in ${left}s`;
+            const email = input.value.trim();
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                input.classList.add('is-invalid');
+                if (errEl) errEl.textContent = 'Please enter a valid email address.';
+                input.focus();
+                return;
             }
-        }, 1000);
+
+            input.classList.remove('is-invalid');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Sending...';
+
+            try {
+                const payloadBody = { email };
+                if (opts.scope) payloadBody.scope = opts.scope;
+                const res = await window.apiFetch('/api/verify/email/send', {
+                    method: 'POST',
+                    body: JSON.stringify(payloadBody),
+                });
+
+                const data = res?.data || {};
+                window.showToast(res.message || 'Verification link sent.', 'success');
+
+                if (fbEl) {
+                    fbEl.innerHTML = `<i class="bi bi-check-circle-fill tc-alert-icon" aria-hidden="true"></i><div class="tc-alert-body"></div>`;
+                    fbEl.querySelector('.tc-alert-body').textContent = res.message || `Verification link sent to ${data.masked_email || email}.`;
+                    fbEl.classList.remove('d-none');
+                }
+
+                if (devWrap && devAnchor && data.dev_verify_url) {
+                    devAnchor.href = data.dev_verify_url;
+                    devWrap.classList.remove('d-none');
+                }
+
+                startCd(data.cooldown_seconds || 60);
+            } catch (err) {
+                const retryAfter = err?.payload?.data?.retry_after;
+                if (err?.message && errEl) {
+                    input.classList.add('is-invalid');
+                    errEl.textContent = err.message;
+                }
+                if (retryAfter && Number(retryAfter) > 0) {
+                    startCd(Number(retryAfter));
+                } else {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            }
+        });
     }
 
-    emailInput?.addEventListener('input', () => {
-        emailInput.classList.remove('is-invalid');
+    // 2. Step 2 Account Email & Step 4 Path A Email Forms
+    bindEmailVerifyForm({
+        formId: 'verifyEmailForm',
+        inputId: 'verifyEmailInput',
+        errorId: 'verifyEmailError',
+        btnId: 'sendEmailVerifyBtn',
+        feedbackId: 'emailSentFeedback',
+        devWrapId: 'devEmailLinkWrap',
+        devAnchorId: 'devEmailLinkAnchor',
+        scope: 'auto',
     });
 
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (!emailInput || !sendBtn) return;
+    bindEmailVerifyForm({
+        formId: 'verifyPathAEmailForm',
+        inputId: 'verifyPathAEmailInput',
+        errorId: 'verifyPathAEmailError',
+        btnId: 'sendPathAEmailBtn',
+        feedbackId: 'pathASentFeedback',
+        devWrapId: 'devPathALinkWrap',
+        devAnchorId: 'devPathALinkAnchor',
+        scope: 'institution',
+    });
 
-        const email = emailInput.value.trim();
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            emailInput.classList.add('is-invalid');
-            if (emailError) emailError.textContent = 'Please enter a valid email address.';
-            emailInput.focus();
-            return;
-        }
-
-        emailInput.classList.remove('is-invalid');
-        sendBtn.disabled = true;
-        sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Sending...';
-
+    // Remember Path A / Path B tab choice in localStorage
+    const PROOF_TAB_KEY = 'tc_verify_proof_tab';
+    const proofTabBtns = document.querySelectorAll('#proofTabs button[data-bs-toggle="tab"]');
+    if (proofTabBtns.length > 0) {
         try {
-            const res = await window.apiFetch('/api/verify/email/send', {
-                method: 'POST',
-                body: JSON.stringify({ email }),
-            });
-
-            const data = res?.data || {};
-            window.showToast(res.message || 'Verification link sent.', 'success');
-
-            if (feedbackEl) {
-                feedbackEl.textContent = res.message || 'Check your inbox for the one-time verification link.';
-                feedbackEl.classList.remove('d-none');
+            const savedTabId = window.localStorage.getItem(PROOF_TAB_KEY);
+            if (savedTabId) {
+                const savedBtn = document.getElementById(savedTabId);
+                if (savedBtn && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
+                    bootstrap.Tab.getOrCreateInstance(savedBtn).show();
+                }
             }
-
-            if (devLinkWrap && devLinkAnchor && data.dev_verify_url) {
-                devLinkAnchor.href = data.dev_verify_url;
-                devLinkWrap.classList.remove('d-none');
-            }
-
-            startCooldown(data.cooldown_seconds || 60);
-        } catch (err) {
-            const retryAfter = err?.payload?.data?.retry_after;
-            if (retryAfter && Number(retryAfter) > 0) {
-                startCooldown(Number(retryAfter));
-            } else {
-                sendBtn.disabled = false;
-                sendBtn.innerHTML = origBtnHtml;
-            }
+        } catch (_) {
+            // ignore storage errors
         }
-    });
+        proofTabBtns.forEach((btn) => {
+            btn.addEventListener('shown.bs.tab', () => {
+                try {
+                    window.localStorage.setItem(PROOF_TAB_KEY, btn.id);
+                } catch (_) {
+                    // ignore
+                }
+            });
+        });
+    }
 
     // 3. Phone Verification (OTP) Card on /tutor/verification
     const sendPhoneForm = document.getElementById('sendPhoneOtpForm');
@@ -156,8 +366,14 @@
         return otpDigits.map((el) => (el.value || '').replace(/\D/g, '')).join('');
     }
 
+    function syncOtpBtnState() {
+        if (!confirmOtpBtn) return;
+        confirmOtpBtn.disabled = readOtpCode().length !== 6;
+    }
+
     function clearOtpBoxes() {
         otpDigits.forEach((el) => { el.value = ''; });
+        syncOtpBtnState();
     }
 
     // 6-box auto-advance, backspace, and paste support
@@ -169,12 +385,14 @@
                 for (let i = 0; i < otpDigits.length; i++) {
                     otpDigits[i].value = digits[i] || '';
                 }
+                syncOtpBtnState();
                 const nextFocus = Math.min(digits.length, otpDigits.length - 1);
                 otpDigits[nextFocus]?.focus();
                 return;
             }
             input.value = digits;
             otpConfirmError?.classList.add('d-none');
+            syncOtpBtnState();
             if (digits.length === 1 && idx < otpDigits.length - 1) {
                 otpDigits[idx + 1]?.focus();
             }
@@ -199,6 +417,7 @@
                 otpDigits[i].value = digits[i] || '';
             }
             otpConfirmError?.classList.add('d-none');
+            syncOtpBtnState();
             const targetIdx = Math.min(digits.length, otpDigits.length - 1);
             otpDigits[targetIdx]?.focus();
         });
@@ -290,15 +509,17 @@
 
             window.showToast(res.message || 'Phone number verified!', 'success');
 
-            if (phoneStatusChip && phoneStatusText) {
-                phoneStatusChip.classList.remove('tc-badge-pending');
-                phoneStatusChip.classList.add('tc-badge-confirmed');
-                const icon = phoneStatusChip.querySelector('i');
-                if (icon) icon.className = 'bi bi-check-circle-fill me-1';
-                phoneStatusText.textContent = 'Done';
-            }
-            if (checklistPhoneIcon) {
-                checklistPhoneIcon.className = 'bi bi-check-circle-fill text-success';
+            if (res?.data?.status) {
+                applyStatusSnapshot(res.data.status);
+            } else {
+                setStatusChip(phoneStatusChip, 'done');
+                if (checklistPhoneIcon) {
+                    checklistPhoneIcon.className = 'bi bi-check-circle-fill text-success';
+                }
+                const txt = document.getElementById('phoneVerifiedMaskedText');
+                if (txt && res?.data?.masked_phone) txt.textContent = res.data.masked_phone;
+                document.getElementById('phoneVerifyFormWrap')?.classList.add('d-none');
+                document.getElementById('phoneVerifiedSummary')?.classList.remove('d-none');
             }
 
             confirmOtpForm.classList.add('d-none');
@@ -309,9 +530,12 @@
                 otpConfirmError.textContent = err?.message || 'Verification failed. Please try again.';
                 otpConfirmError.classList.remove('d-none');
             }
+            if (err?.payload?.data?.locked) {
+                clearOtpBoxes();
+            }
         } finally {
-            confirmOtpBtn.disabled = false;
             confirmOtpBtn.innerHTML = origConfirmHtml;
+            syncOtpBtnState();
         }
     });
 
@@ -544,10 +768,10 @@
 
                 const status = String(doc.status || 'pending').toLowerCase();
                 const badge = document.createElement('span');
-                badge.className = 'tc-badge ' + (
+                badge.className = 'tc-status-chip ' + (
                     status === 'approved'
-                        ? 'tc-badge-confirmed'
-                        : (status === 'rejected' ? 'tc-badge-cancelled' : 'tc-badge-pending')
+                        ? 'tc-status-chip-done'
+                        : (status === 'rejected' ? 'tc-status-chip-rejected' : 'tc-status-chip-pending')
                 );
                 badge.textContent = status.charAt(0).toUpperCase() + status.slice(1);
                 right.appendChild(badge);
@@ -742,8 +966,7 @@
             }
             const chip = step.chip_id ? document.getElementById(step.chip_id) : null;
             if (chip) {
-                chip.className = 'tc-badge tc-badge-required';
-                chip.innerHTML = '<i class="bi bi-exclamation-circle-fill me-1" aria-hidden="true"></i>Required';
+                setStatusChip(chip, 'required', 'Required');
             }
         });
 

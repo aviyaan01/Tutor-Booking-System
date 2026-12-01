@@ -144,13 +144,13 @@
         const card = createEl('article', 'card tc-card-hover tc-tutor-card h-100');
         const body = createEl('div', 'card-body tc-tutor-card-body d-flex flex-column');
 
-        // Top row: 56px solid-color avatar (or photo) + Name + Verified chip + Star row
-        const header = createEl('div', 'd-flex align-items-start gap-3 mb-3');
+        // Header: Avatar + Name + Verified chip + Type/Institution + Rating (zero-overflow grid)
+        const header = createEl('div', 'tc-tutor-card-header mb-3');
         header.appendChild(createAvatarNode(tutor));
 
-        const info = createEl('div', 'flex-grow-1 min-w-0');
-        const nameRow = createEl('div', 'd-flex align-items-center flex-wrap gap-2 mb-1');
-        const nameHeading = createEl('h2', 'tc-tutor-card-name mb-0 text-truncate', tutor.name || 'Tutor');
+        const info = createEl('div', 'tc-tutor-card-meta');
+        const nameRow = createEl('div', 'tc-tutor-card-name-row mb-1');
+        const nameHeading = createEl('h2', 'tc-tutor-card-name mb-0', tutor.name || 'Tutor');
         nameRow.appendChild(nameHeading);
 
         if (Number(tutor.verified) === 1) {
@@ -167,21 +167,23 @@
         }
 
         if (tutor.matches_area) {
-            const matchChip = createEl('span', 'tc-badge tc-badge-confirmed');
-            const pin = createEl('i', 'bi bi-geo-alt-fill me-1');
+            const matchChip = createEl('span', 'tc-status-chip tc-status-chip-done');
+            const pin = createEl('i', 'bi bi-geo-alt-fill');
             pin.setAttribute('aria-hidden', 'true');
             matchChip.appendChild(pin);
-            matchChip.appendChild(document.createTextNode('Teaches in your area'));
+            matchChip.appendChild(createEl('span', '', 'Teaches in your area'));
             nameRow.appendChild(matchChip);
         }
         info.appendChild(nameRow);
 
         if (tutor.institution_name) {
-            const instRow = createEl('div', 'small text-body-secondary mb-1 text-truncate');
-            const mIcon = createEl('i', 'bi bi-mortarboard me-1');
+            const instRow = createEl('div', 'tc-tutor-card-inst small text-body-secondary mb-1');
+            instRow.setAttribute('title', String(tutor.institution_name));
+            const mIcon = createEl('i', 'bi bi-mortarboard flex-shrink-0');
             mIcon.setAttribute('aria-hidden', 'true');
+            const instText = createEl('span', 'tc-tutor-card-inst-text', tutor.institution_name);
             instRow.appendChild(mIcon);
-            instRow.appendChild(document.createTextNode(tutor.institution_name));
+            instRow.appendChild(instText);
             info.appendChild(instRow);
         }
 
@@ -198,8 +200,11 @@
         header.appendChild(info);
         body.appendChild(header);
 
-        // Subject chips (neutral)
-        const subjectsWrap = createEl('div', 'd-flex flex-wrap gap-1 mb-3');
+        // Mode & Subject chips (wrapping safely inside padding box)
+        const subjectsWrap = createEl('div', 'tc-tutor-card-chips mb-3');
+        const modeKey = String(tutor.mode || 'online');
+        subjectsWrap.appendChild(createEl('span', 'tc-chip-coral', MODE_LABELS[modeKey] || 'Online'));
+
         const subjects = Array.isArray(tutor.subjects) ? tutor.subjects : [];
         if (subjects.length > 0) {
             const visibleSubjects = subjects.slice(0, 4);
@@ -217,7 +222,7 @@
         // Up to 2 area chips + "+N" for in-person tutors
         const areas = Array.isArray(tutor.areas) ? tutor.areas : [];
         if (areas.length > 0) {
-            const areasWrap = createEl('div', 'd-flex flex-wrap align-items-center gap-1 mb-2');
+            const areasWrap = createEl('div', 'tc-tutor-card-chips mb-2');
             areas.slice(0, 2).forEach((area) => {
                 const aChip = createEl('span', 'tc-chip tc-chip-teal');
                 const pin = createEl('i', 'bi bi-geo-alt me-1');
@@ -241,7 +246,7 @@
         // 1px divider
         body.appendChild(createEl('hr', 'tc-tutor-card-divider'));
 
-        // Footer: Price (৳1,200/hr) + coral-tint mode chip + small primary "View profile" stretched-link
+        // Bottom row: Price left ("৳500 /hr") + "View profile" button right (stacks < 320px)
         const footer = createEl('div', 'tc-tutor-card-footer mt-auto');
 
         const priceWrap = createEl('div', 'tc-tutor-price');
@@ -249,15 +254,10 @@
         priceWrap.appendChild(createEl('span', 'tc-tutor-price-unit', '/hr'));
         footer.appendChild(priceWrap);
 
-        const rightMeta = createEl('div', 'd-flex align-items-center flex-wrap gap-2 justify-content-end');
-        const modeKey = String(tutor.mode || 'online');
-        rightMeta.appendChild(createEl('span', 'tc-chip-coral', MODE_LABELS[modeKey] || 'Online'));
-
         const profileLink = createEl('a', 'btn btn-primary btn-sm tc-tutor-profile-btn stretched-link', 'View profile');
         profileLink.href = buildAppUrl(`tutors/${encodeURIComponent(String(tutor.user_id))}`);
-        rightMeta.appendChild(profileLink);
+        footer.appendChild(profileLink);
 
-        footer.appendChild(rightMeta);
         body.appendChild(footer);
 
         card.appendChild(body);

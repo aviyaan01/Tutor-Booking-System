@@ -94,6 +94,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
     $router->post('/tutor/type', 'TutorDashboardController@apiSaveType');
     $router->post('/tutor/locations', 'TutorDashboardController@apiSaveLocations');
+    $router->get('/verify/status', 'VerificationController@apiStatus');
     $router->post('/verify/email/send', 'VerificationController@apiSendEmail');
     $router->post('/verify/phone/send', 'VerificationController@apiSendPhoneOtp');
     $router->post('/verify/phone/confirm', 'VerificationController@apiConfirmPhoneOtp');

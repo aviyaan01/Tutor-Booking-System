@@ -241,7 +241,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
                             <div class="tc-booking-right">
                                 <span class="js-status-cell">
-                                    <span class="badge tc-badge-confirmed booking-status-badge">Confirmed</span>
+                                    <span class="tc-status-chip tc-status-chip-done booking-status-badge"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Confirmed</span>
                                 </span>
 
                                 <div class="tc-booking-actions">
@@ -363,7 +363,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
                             <div class="tc-booking-right">
                                 <span class="js-status-cell">
-                                    <span class="badge tc-badge-pending booking-status-badge">Pending</span>
+                                    <span class="tc-status-chip tc-status-chip-todo booking-status-badge"><i class="bi bi-hourglass-split" aria-hidden="true"></i>Pending</span>
                                 </span>
 
                                 <div class="tc-booking-actions">
@@ -414,10 +414,10 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     <?php
                     $status = (string) ($booking['status'] ?? 'completed');
                     $badgeClass = match ($status) {
-                        'completed' => 'tc-badge-completed',
-                        'rejected' => 'tc-badge-rejected',
-                        'cancelled' => 'tc-badge-cancelled',
-                        default => 'tc-badge-cancelled',
+                        'completed' => 'tc-status-chip-done',
+                        'rejected' => 'tc-status-chip-rejected',
+                        'cancelled' => 'tc-status-chip-pending',
+                        default => 'tc-status-chip-pending',
                     };
                     $startTs = strtotime((string) ($booking['start_time'] ?? 'now')) ?: $nowTs;
                     $endTs = strtotime((string) ($booking['end_time'] ?? 'now')) ?: $nowTs;
@@ -442,7 +442,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                             </div>
 
                             <div class="tc-booking-right">
-                                <span class="badge <?= e($badgeClass) ?> text-capitalize booking-status-badge"><?= e($status) ?></span>
+                                <span class="tc-status-chip <?= e($badgeClass) ?> text-capitalize booking-status-badge"><?= e($status) ?></span>
                             </div>
                         </div>
                     </article>

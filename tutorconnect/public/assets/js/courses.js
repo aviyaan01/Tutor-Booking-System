@@ -120,7 +120,7 @@
     function renderCourseCard(course) {
         const id = Number(course.id);
         const priceInfo = formatPrice(course.price);
-        const priceBadgeCls = priceInfo.isFree ? 'tc-badge tc-badge-confirmed' : 'tc-badge tc-badge-coral';
+        const priceBadgeCls = priceInfo.isFree ? 'tc-course-price-pill tc-status-chip-done' : 'tc-course-price-pill tc-badge-coral';
         const lessonCount = Number(course.lesson_count || 0);
         const enrolledCount = Number(course.enrollment_count || 0);
         const durationText = formatTotalDuration(course.total_duration);
@@ -139,7 +139,7 @@
                 <article class="card tc-card-hover tc-course-card h-100 overflow-hidden d-flex flex-column">
                     <a href="${escapeHtml(courseHref)}" class="tc-course-thumb-wrap position-relative d-block text-decoration-none">
                         ${thumbHtml}
-                        <span class="${priceBadgeCls} tc-course-status-pill position-absolute top-0 end-0 m-3">
+                        <span class="${priceBadgeCls} position-absolute top-0 end-0 m-3">
                             ${escapeHtml(priceInfo.label)}
                         </span>
                     </a>

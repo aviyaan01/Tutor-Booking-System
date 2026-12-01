@@ -6,7 +6,9 @@
 $ok = (bool) ($ok ?? false);
 $message = (string) ($message ?? '');
 $badges = $badges ?? [];
+$reason = (string) ($reason ?? '');
 $redirectTarget = url('tutor/verification');
+$resendTarget = url('tutor/verification') . '#emailVerifyCard';
 ?>
 
 <div
@@ -20,12 +22,15 @@ $redirectTarget = url('tutor/verification');
                 <i class="bi <?= $ok ? 'bi-envelope-check-fill' : 'bi-exclamation-triangle-fill' ?>"></i>
             </div>
 
-            <span class="tc-badge <?= $ok ? 'tc-badge-confirmed' : 'tc-badge-cancelled' ?> mb-2">
-                <?= $ok ? 'Verified' : 'Verification failed' ?>
-            </span>
+            <div class="mb-2">
+                <span class="tc-status-chip <?= $ok ? 'tc-status-chip-done' : 'tc-status-chip-rejected' ?>">
+                    <i class="bi <?= $ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill' ?>" aria-hidden="true"></i>
+                    <span><?= $ok ? 'Verified' : ($reason === 'expired' ? 'Link expired' : ($reason === 'used' ? 'Already used' : 'Invalid link')) ?></span>
+                </span>
+            </div>
 
             <h1 class="tc-serif-title h3 mb-2">
-                <?= $ok ? 'Email confirmed!' : 'Could not verify link' ?>
+                <?= $ok ? 'Email confirmed!' : ($reason === 'expired' ? 'Verification link expired' : ($reason === 'used' ? 'Verification link already used' : 'Could not verify link')) ?>
             </h1>
 
             <p class="text-body-secondary mb-4"><?= e($message) ?></p>
@@ -42,13 +47,20 @@ $redirectTarget = url('tutor/verification');
             <?php endif; ?>
 
             <div class="d-grid gap-2">
-                <a href="<?= e($redirectTarget) ?>" class="btn btn-primary">
-                    <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Go to Tutor Verification
-                </a>
                 <?php if ($ok): ?>
+                    <a href="<?= e($redirectTarget) ?>" class="btn btn-primary">
+                        <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Continue to Verification Center
+                    </a>
                     <p class="small text-body-secondary mb-0">
-                        Redirecting automatically in <span id="verifyRedirectSec">4</span>s...
+                        Redirecting automatically in <span id="verifyRedirectSec">1</span>s...
                     </p>
+                <?php else: ?>
+                    <a href="<?= e($resendTarget) ?>" class="btn btn-primary">
+                        <i class="bi bi-envelope-arrow-up me-1" aria-hidden="true"></i>Send a new link
+                    </a>
+                    <a href="<?= e($redirectTarget) ?>" class="btn btn-outline-secondary">
+                        Back to Verification Center
+                    </a>
                 <?php endif; ?>
             </div>
         </section>

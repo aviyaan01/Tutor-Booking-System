@@ -61,7 +61,7 @@ class AdminDirectoryController extends Controller
             $id = $model->create(
                 $validated['name'],
                 $validated['type'],
-                $validated['email_domain'],
+                $validated['domains'],
                 true
             );
             $item = $model->findById($id);
@@ -107,7 +107,7 @@ class AdminDirectoryController extends Controller
                 ? (bool) $body['is_active']
                 : (bool) $existing['is_active'];
 
-            $model->update($instId, $validated['name'], $validated['type'], $validated['email_domain'], $isActive);
+            $model->update($instId, $validated['name'], $validated['type'], $validated['domains'], $isActive);
             $updated = $model->findById($instId);
 
             $this->json(true, 'Institution updated.', ['institution' => $updated], 200);
@@ -180,34 +180,48 @@ class AdminDirectoryController extends Controller
     }
 
     /**
-     * Validate institution name, type, and optional domain (e.g. cou.ac.bd).
+     * Validate institution name, type, and optional list of email domains (e.g. cou.ac.bd, student.cou.ac.bd).
      *
-     * @return array{ok:bool, message:string, name:string, type:string, email_domain:?string}
+     * @return array{ok:bool, message:string, name:string, type:string, domains:string[]}
      */
     private function validateInstitutionPayload(array $body): array
     {
         $name = trim((string) ($body['name'] ?? ($_POST['name'] ?? '')));
         $type = strtolower(trim((string) ($body['type'] ?? ($_POST['type'] ?? ''))));
-        $rawDomain = trim((string) ($body['email_domain'] ?? ($_POST['email_domain'] ?? '')));
 
         if (mb_strlen($name) < 2 || mb_strlen($name) > 150) {
-            return ['ok' => false, 'message' => 'Institution name must be between 2 and 150 characters.', 'name' => '', 'type' => '', 'email_domain' => null];
+            return ['ok' => false, 'message' => 'Institution name must be between 2 and 150 characters.', 'name' => '', 'type' => '', 'domains' => []];
         }
 
         if (!in_array($type, Institution::VALID_TYPES, true)) {
-            return ['ok' => false, 'message' => 'Please choose a valid institution type.', 'name' => '', 'type' => '', 'email_domain' => null];
+            return ['ok' => false, 'message' => 'Please choose a valid institution type.', 'name' => '', 'type' => '', 'domains' => []];
         }
 
-        $domain = null;
-        if ($rawDomain !== '') {
-            $cleanDomain = strtolower(ltrim($rawDomain, '@'));
+        $rawDomains = [];
+        if (isset($body['domains']) && is_array($body['domains'])) {
+            $rawDomains = $body['domains'];
+        } else {
+            $rawStr = trim((string) ($body['domains'] ?? ($body['email_domain'] ?? ($_POST['email_domain'] ?? ''))));
+            if ($rawStr !== '') {
+                $rawDomains = preg_split('/[\s,]+/', $rawStr) ?: [];
+            }
+        }
+
+        $domains = [];
+        foreach ($rawDomains as $raw) {
+            $cleanDomain = strtolower(ltrim(trim((string) $raw), '@'));
+            if ($cleanDomain === '') {
+                continue;
+            }
             if (
                 mb_strlen($cleanDomain) > 100
                 || !preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/', $cleanDomain)
             ) {
-                return ['ok' => false, 'message' => 'Email domain must be a valid domain like cou.ac.bd or du.ac.bd.', 'name' => '', 'type' => '', 'email_domain' => null];
+                return ['ok' => false, 'message' => "Invalid email domain \"{$cleanDomain}\". Use a domain like cou.ac.bd or student.cou.ac.bd.", 'name' => '', 'type' => '', 'domains' => []];
             }
-            $domain = $cleanDomain;
+            if (!in_array($cleanDomain, $domains, true)) {
+                $domains[] = $cleanDomain;
+            }
         }
 
         return [
@@ -215,7 +229,7 @@ class AdminDirectoryController extends Controller
             'message' => 'OK',
             'name' => $name,
             'type' => $type,
-            'email_domain' => $domain,
+            'domains' => $domains,
         ];
     }
 

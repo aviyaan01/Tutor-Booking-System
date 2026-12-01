@@ -26,12 +26,16 @@ $missingItems = is_array($checklist['missing'] ?? null) ? $checklist['missing'] 
 $step1Missing = is_array($checklist['step1_missing'] ?? null) ? $checklist['step1_missing'] : [];
 $canSubmit = !empty($checklist['can_submit']);
 $hasPathA = !empty($checklist['has_path_a']);
+$hasPathAPending = !empty($checklist['has_path_a_pending']);
+$registeredDomains = is_array($checklist['registered_domains'] ?? null) ? $checklist['registered_domains'] : [];
+$maskedPhone = (string) ($checklist['masked_phone'] ?? '');
+$maskedAccountEmail = (string) ($checklist['masked_email'] ?? (!empty($user['email']) ? maskEmail((string) $user['email']) : ''));
 $rejectReason = $checklist['reject_reason'] ?? null;
 $verificationStatus = (string) ($checklist['verification_status'] ?? ($details['verification_status'] ?? 'unverified'));
 $mode = (string) ($checklist['mode'] ?? ($profile['mode'] ?? 'online'));
 $savedAreasCount = (int) ($checklist['saved_areas_count'] ?? 0);
 
-$instDomain = trim((string) ($details['institution_domain'] ?? ''));
+$instDomain = !empty($registeredDomains) ? (string) $registeredDomains[0] : trim((string) ($details['institution_domain'] ?? ''));
 $instName = trim((string) ($details['institution_name'] ?? ($details['institution_other'] ?? '')));
 $tutorType = strtolower(trim((string) ($details['tutor_type'] ?? '')));
 $emailVerified = !empty($badges['email_verified']);
@@ -39,7 +43,7 @@ $phoneVerified = !empty($badges['phone_verified']);
 $instEmailVerified = !empty($details['institution_email_verified_at']);
 $storedPhone = trim((string) ($details['phone'] ?? ''));
 
-$defaultEmail = $instDomain !== ''
+$defaultEmail = !empty($registeredDomains)
     ? (string) ($details['institution_email'] ?? '')
     : (string) ($user['email'] ?? '');
 
@@ -62,48 +66,49 @@ $availableDocTypes['certificate'] = 'Institution certificate / appointment lette
 $renderStepChip = static function (string $state, string $id = ''): string {
     $idAttr = $id !== '' ? ' id="' . e($id) . '"' : '';
     return match ($state) {
-        'done' => '<span' . $idAttr . ' class="tc-badge tc-badge-confirmed"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Done</span>',
-        'pending' => '<span' . $idAttr . ' class="tc-badge tc-badge-pending"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Pending</span>',
-        'rejected' => '<span' . $idAttr . ' class="tc-badge tc-badge-cancelled"><i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i>Rejected</span>',
-        default => '<span' . $idAttr . ' class="tc-badge tc-badge-pending"><i class="bi bi-circle me-1" aria-hidden="true"></i>To do</span>',
+        'done' => '<span' . $idAttr . ' class="tc-status-chip tc-status-chip-done"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Done</span></span>',
+        'pending' => '<span' . $idAttr . ' class="tc-status-chip tc-status-chip-pending"><i class="bi bi-hourglass-split" aria-hidden="true"></i><span>Pending</span></span>',
+        'required' => '<span' . $idAttr . ' class="tc-status-chip tc-status-chip-required"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i><span>Required</span></span>',
+        'rejected' => '<span' . $idAttr . ' class="tc-status-chip tc-status-chip-rejected"><i class="bi bi-x-circle-fill" aria-hidden="true"></i><span>Rejected</span></span>',
+        default => '<span' . $idAttr . ' class="tc-status-chip tc-status-chip-todo"><i class="bi bi-circle" aria-hidden="true"></i><span>To do</span></span>',
     };
 };
 
 $statusMeta = match ($verificationStatus) {
     'verified' => [
         'label' => 'Verified',
-        'badge' => 'tc-badge-confirmed',
+        'badge' => 'tc-status-chip-done',
         'icon' => 'bi-patch-check-fill',
         'desc' => 'Your tutor profile is verified and live in public search. Students can discover and book your open slots.',
     ],
     'pending' => [
         'label' => 'Pending review',
-        'badge' => 'tc-badge-pending',
+        'badge' => 'tc-status-chip-pending',
         'icon' => 'bi-hourglass-split',
         'desc' => 'Your verification submission is in the administrator review queue. You will be notified as soon as a decision is made.',
     ],
     'rejected' => [
         'label' => 'Rejected',
-        'badge' => 'tc-badge-cancelled',
+        'badge' => 'tc-status-chip-rejected',
         'icon' => 'bi-exclamation-octagon-fill',
         'desc' => 'Your previous verification submission was declined. Review the reason below, update your details or re-upload your ID, and submit again.',
     ],
     'expired' => [
         'label' => 'Expired',
-        'badge' => 'tc-badge-cancelled',
+        'badge' => 'tc-status-chip-required',
         'icon' => 'bi-calendar-x-fill',
         'desc' => 'Your student tutor verification has expired. Update your student validity date and submit fresh proof to become visible again.',
     ],
     default => [
         'label' => 'Unverified',
-        'badge' => 'tc-badge-pending',
+        'badge' => 'tc-status-chip-todo',
         'icon' => 'bi-shield-exclamation',
         'desc' => 'Complete the steps below and submit for review to earn your Verified badge and appear in student search.',
     ],
 };
 
-// Pick default tab for Step 4 (Institution proof): Path A if institution has domain & no Path B docs yet, else Path B
-$defaultPathB = ($instDomain === '' && !$instEmailVerified) || (!empty($documents) && !$instEmailVerified);
+// Pick default tab for Step 4 (Institution proof): Path B only if documents already uploaded and no Path A verified yet
+$defaultPathB = !empty($documents) && !$instEmailVerified;
 
 $headerEyebrow = 'Tutor trust & verification';
 $headerTitle = 'Verification center';
@@ -161,9 +166,9 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                     <h2 id="verifyProgressHeading" class="tc-section-serif h4 mb-0">
                         <span id="verifyStepsDoneText"><?= $doneCount ?> of <?= $totalSteps ?> steps done</span>
                     </h2>
-                    <span id="verifyOverallStatusBadge" class="tc-badge <?= e($statusMeta['badge']) ?>">
-                        <i class="bi <?= e($statusMeta['icon']) ?> me-1" aria-hidden="true"></i>
-                        <?= e($statusMeta['label']) ?>
+                    <span id="verifyOverallStatusBadge" class="tc-status-chip <?= e($statusMeta['badge']) ?>">
+                        <i class="bi <?= e($statusMeta['icon']) ?>" aria-hidden="true"></i>
+                        <span><?= e($statusMeta['label']) ?></span>
                     </span>
                 </div>
                 <p id="verifyOverallStatusDesc" class="small text-body-secondary mb-0">
@@ -172,12 +177,13 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
             </div>
 
             <div class="text-end">
-                <span class="small fw-semibold text-primary"><?= $progressPct ?>% complete</span>
+                <span id="verifyProgressPctText" class="small fw-semibold text-primary"><?= $progressPct ?>% complete</span>
             </div>
         </div>
 
         <div class="progress mb-3" style="height: 10px;" aria-label="Verification progress">
             <div
+                id="verifyProgressBar"
                 class="progress-bar bg-primary"
                 role="progressbar"
                 style="width: <?= $progressPct ?>%;"
@@ -256,57 +262,70 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                     <?= $renderStepChip((string) ($steps['email'] ?? 'todo'), 'stepEmailStatusChip') ?>
                 </div>
 
-                <?php if ($instDomain !== ''): ?>
-                    <p class="small text-body-secondary mb-3">
-                        Because you selected <strong><?= e($instName) ?></strong>, enter your institutional email ending in
-                        <code>@<?= e($instDomain) ?></code> (or a subdomain). Confirming this link also accepts your institution proof automatically (Path A).
-                    </p>
-                <?php else: ?>
-                    <p class="small text-body-secondary mb-3">
-                        Confirm your email address using a one-time verification link (valid for 24 hours).
-                    </p>
-                <?php endif; ?>
-
-                <form id="verifyEmailForm" novalidate>
-                    <div class="row g-2 align-items-start">
-                        <div class="col-12 col-sm">
-                            <label for="verifyEmailInput" class="visually-hidden">Email address</label>
-                            <input
-                                type="email"
-                                id="verifyEmailInput"
-                                name="email"
-                                class="form-control"
-                                maxlength="150"
-                                value="<?= e($defaultEmail) ?>"
-                                placeholder="<?= $instDomain !== '' ? 'your.name@' . e($instDomain) : 'you@example.com' ?>"
-                                required
-                            >
-                            <div class="invalid-feedback" id="verifyEmailError">Please enter a valid email address.</div>
-                        </div>
-                        <div class="col-12 col-sm-auto">
-                            <button type="submit" id="sendEmailVerifyBtn" class="btn btn-primary w-100">
-                                <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>Send link
-                            </button>
-                        </div>
+                <div id="emailVerifiedSummary" class="alert tc-alert tc-alert-success py-2 px-3 small mb-0<?= $emailVerified ? '' : ' d-none' ?>" role="status">
+                    <i class="bi bi-check-circle-fill tc-alert-icon" aria-hidden="true"></i>
+                    <div class="tc-alert-body">
+                        <strong>Verified:</strong>
+                        <span id="emailVerifiedMaskedText"><?= e($instEmailVerified && !empty($details['institution_email']) ? maskEmail((string) $details['institution_email']) : $maskedAccountEmail) ?></span>
                     </div>
-                </form>
+                </div>
 
-                <div id="emailSentFeedback" class="small text-body-secondary mt-3 d-none" aria-live="polite"></div>
+                <div id="emailVerifyFormWrap" class="<?= $emailVerified ? 'd-none' : '' ?>">
+                    <?php if (!empty($registeredDomains)): ?>
+                        <p class="small text-body-secondary mb-3">
+                            Because you selected <strong><?= e($instName) ?></strong>, enter your institutional or student email matching
+                            <?php foreach ($registeredDomains as $dIdx => $rDom): ?>
+                                <?= $dIdx > 0 ? ' or ' : '' ?><code>@<?= e($rDom) ?></code>
+                            <?php endforeach; ?>
+                            (or a subdomain). Confirming this link also accepts your institution proof automatically (Path A).
+                        </p>
+                    <?php else: ?>
+                        <p class="small text-body-secondary mb-3">
+                            Confirm your email address using a one-time verification link (valid for 24 hours).
+                        </p>
+                    <?php endif; ?>
 
-                <?php if (isDev()): ?>
-                    <div class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0" role="note">
-                        <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
-                        <div class="tc-alert-body">
-                            <strong>Development mode:</strong> Outgoing emails are simulated and appended to
-                            <code>storage/logs/mail.log</code>.
-                            <div id="devEmailLinkWrap" class="mt-2 d-none">
-                                <a href="#" id="devEmailLinkAnchor" class="fw-semibold text-decoration-none">
-                                    Open simulated verification link &rarr;
-                                </a>
+                    <form id="verifyEmailForm" novalidate>
+                        <div class="row g-2 align-items-start">
+                            <div class="col-12 col-sm">
+                                <label for="verifyEmailInput" class="visually-hidden">Email address</label>
+                                <input
+                                    type="email"
+                                    id="verifyEmailInput"
+                                    name="email"
+                                    class="form-control"
+                                    maxlength="150"
+                                    value="<?= e($defaultEmail) ?>"
+                                    placeholder="<?= $instDomain !== '' ? 'your.name@' . e($instDomain) : 'you@example.com' ?>"
+                                    required
+                                >
+                                <div class="invalid-feedback" id="verifyEmailError">Please enter a valid email address.</div>
+                            </div>
+                            <div class="col-12 col-sm-auto">
+                                <button type="submit" id="sendEmailVerifyBtn" class="btn btn-primary w-100">
+                                    <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>Send link
+                                </button>
                             </div>
                         </div>
-                    </div>
-                <?php endif; ?>
+                    </form>
+
+                    <div id="emailSentFeedback" class="alert tc-alert tc-alert-success py-2 px-3 small mt-3 mb-0 d-none" aria-live="polite"></div>
+
+                    <?php if (isDev()): ?>
+                        <div class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0" role="note">
+                            <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
+                            <div class="tc-alert-body">
+                                <strong>Development mode:</strong> Outgoing emails are simulated and appended to
+                                <code>storage/logs/mail.log</code>.
+                                <div id="devEmailLinkWrap" class="mt-2 d-none">
+                                    <a href="#" id="devEmailLinkAnchor" class="tc-dev-notice-link" target="_blank" rel="noopener">
+                                        Open simulated verification link &rarr;
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
         </section>
 
@@ -319,77 +338,84 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                         <h2 id="phoneVerifyHeading" class="tc-section-serif h4 mb-0">Phone verification (OTP)</h2>
                     </div>
 
-                    <span id="phoneVerifyStatusChip" class="tc-badge <?= $phoneVerified ? 'tc-badge-confirmed' : 'tc-badge-pending' ?>">
-                        <i class="bi <?= $phoneVerified ? 'bi-check-circle-fill' : 'bi-circle' ?> me-1" aria-hidden="true"></i>
-                        <span id="phoneVerifyStatusText"><?= $phoneVerified ? 'Done' : 'To do' ?></span>
-                    </span>
+                    <?= $renderStepChip($phoneVerified ? 'done' : 'todo', 'phoneVerifyStatusChip') ?>
                 </div>
 
-                <p class="small text-body-secondary mb-3">
-                    Enter your Bangladesh mobile number (<code>01XXXXXXXXX</code> or <code>+8801XXXXXXXXX</code>) to receive a 6-digit one-time verification code (valid for 5 minutes).
-                </p>
-
-                <form id="sendPhoneOtpForm" novalidate>
-                    <div class="row g-2 align-items-start">
-                        <div class="col-12 col-sm">
-                            <label for="verifyPhoneInput" class="visually-hidden">Bangladesh mobile number</label>
-                            <input
-                                type="tel"
-                                id="verifyPhoneInput"
-                                name="phone"
-                                class="form-control"
-                                maxlength="20"
-                                value="<?= e($storedPhone) ?>"
-                                placeholder="017XXXXXXXX"
-                                required
-                            >
-                            <div class="invalid-feedback" id="verifyPhoneError">Please enter a valid Bangladesh mobile number.</div>
-                        </div>
-                        <div class="col-12 col-sm-auto">
-                            <button type="submit" id="sendPhoneOtpBtn" class="btn btn-primary w-100">
-                                <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Send code
-                            </button>
-                        </div>
+                <div id="phoneVerifiedSummary" class="alert tc-alert tc-alert-success py-2 px-3 small mb-0<?= $phoneVerified ? '' : ' d-none' ?>" role="status">
+                    <i class="bi bi-check-circle-fill tc-alert-icon" aria-hidden="true"></i>
+                    <div class="tc-alert-body">
+                        <strong>Verified:</strong>
+                        <span id="phoneVerifiedMaskedText"><?= e($maskedPhone !== '' ? $maskedPhone : $storedPhone) ?></span>
                     </div>
-                </form>
-
-                <!-- Dev-only OTP display -->
-                <div id="devOtpBox" class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0 d-none" role="note" aria-live="polite">
-                    <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
-                    <div class="tc-alert-body" id="devOtpText"></div>
                 </div>
 
-                <!-- 6-Box OTP Code Input -->
-                <form id="confirmPhoneOtpForm" class="mt-3 pt-3 border-top d-none" novalidate>
-                    <label class="form-label small fw-semibold d-block mb-2" for="otpDigit0">
-                        Enter the 6-digit verification code
-                    </label>
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3" id="otpBoxesWrap">
-                        <?php for ($d = 0; $d < 6; $d++): ?>
-                            <input
-                                type="text"
-                                id="otpDigit<?= $d ?>"
-                                class="form-control text-center fw-bold tc-otp-digit"
-                                inputmode="numeric"
-                                pattern="[0-9]*"
-                                maxlength="1"
-                                autocomplete="<?= $d === 0 ? 'one-time-code' : 'off' ?>"
-                                aria-label="Digit <?= $d + 1 ?> of 6"
-                            >
-                        <?php endfor; ?>
-                    </div>
-                    <div id="otpConfirmError" class="small text-danger mb-2 d-none" role="alert"></div>
-                    <button type="submit" id="confirmPhoneOtpBtn" class="btn btn-primary">
-                        <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Verify code
-                    </button>
-                </form>
+                <div id="phoneVerifyFormWrap" class="<?= $phoneVerified ? 'd-none' : '' ?>">
+                    <p class="small text-body-secondary mb-3">
+                        Enter your Bangladesh mobile number (<code>01XXXXXXXXX</code> or <code>+8801XXXXXXXXX</code>) to receive a 6-digit one-time verification code (valid for 5 minutes).
+                    </p>
 
-                <?php if (isDev()): ?>
-                    <div class="small text-body-secondary mt-3">
-                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                        Development mode: OTP codes are simulated and logged to <code>storage/logs/otp.log</code>.
+                    <form id="sendPhoneOtpForm" novalidate>
+                        <div class="row g-2 align-items-start">
+                            <div class="col-12 col-sm">
+                                <label for="verifyPhoneInput" class="visually-hidden">Bangladesh mobile number</label>
+                                <input
+                                    type="tel"
+                                    id="verifyPhoneInput"
+                                    name="phone"
+                                    class="form-control"
+                                    maxlength="20"
+                                    value="<?= e($storedPhone) ?>"
+                                    placeholder="017XXXXXXXX"
+                                    required
+                                >
+                                <div class="invalid-feedback" id="verifyPhoneError">Please enter a valid Bangladesh mobile number.</div>
+                            </div>
+                            <div class="col-12 col-sm-auto">
+                                <button type="submit" id="sendPhoneOtpBtn" class="btn btn-primary w-100">
+                                    <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Send code
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Dev-only OTP display -->
+                    <div id="devOtpBox" class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0 d-none" role="note" aria-live="polite">
+                        <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
+                        <div class="tc-alert-body" id="devOtpText"></div>
                     </div>
-                <?php endif; ?>
+
+                    <!-- 6-Box OTP Code Input -->
+                    <form id="confirmPhoneOtpForm" class="mt-3 pt-3 border-top d-none" novalidate>
+                        <label class="form-label small fw-semibold d-block mb-2" for="otpDigit0">
+                            Enter the 6-digit verification code
+                        </label>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3" id="otpBoxesWrap">
+                            <?php for ($d = 0; $d < 6; $d++): ?>
+                                <input
+                                    type="text"
+                                    id="otpDigit<?= $d ?>"
+                                    class="form-control text-center fw-bold tc-otp-digit"
+                                    inputmode="numeric"
+                                    pattern="[0-9]*"
+                                    maxlength="1"
+                                    autocomplete="<?= $d === 0 ? 'one-time-code' : 'off' ?>"
+                                    aria-label="Digit <?= $d + 1 ?> of 6"
+                                >
+                            <?php endfor; ?>
+                        </div>
+                        <div id="otpConfirmError" class="small text-danger mb-2 d-none" role="alert"></div>
+                        <button type="submit" id="confirmPhoneOtpBtn" class="btn btn-primary" disabled>
+                            <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Verify code
+                        </button>
+                    </form>
+
+                    <?php if (isDev()): ?>
+                        <div class="small text-body-secondary mt-3">
+                            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                            Development mode: OTP codes are simulated and logged to <code>storage/logs/otp.log</code>.
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
         </section>
 
@@ -437,36 +463,85 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                 </ul>
 
                 <div class="tab-content" id="proofTabsContent">
-                    <!-- Tab 1: Path A (Institution email) -->
+                    <!-- Tab 1: Path A (Institution or student email) -->
                     <div
                         class="tab-pane fade<?= !$defaultPathB ? ' show active' : '' ?>"
                         id="proof-path-a-pane"
                         role="tabpanel"
                         aria-labelledby="proof-path-a-tab"
                     >
-                        <?php if ($instEmailVerified): ?>
-                            <div class="alert tc-alert tc-alert-success py-2 px-3 small mb-0" role="status">
-                                <i class="bi bi-patch-check-fill tc-alert-icon" aria-hidden="true"></i>
-                                <div class="tc-alert-body">
-                                    <strong>Institution email verified!</strong>
-                                    Your institutional email (<code><?= e(maskEmail((string) ($details['institution_email'] ?? ''))) ?></code>) was confirmed.
-                                    Submitting below will verify your profile immediately without waiting for manual document review.
-                                </div>
+                        <div id="pathAVerifiedAutoBox" class="alert tc-alert tc-alert-success py-2 px-3 small mb-0<?= $hasPathA ? '' : ' d-none' ?>" role="status">
+                            <i class="bi bi-patch-check-fill tc-alert-icon" aria-hidden="true"></i>
+                            <div class="tc-alert-body">
+                                <strong>Institution email verified!</strong>
+                                Your institutional email (<code id="pathAVerifiedEmailAuto"><?= e(maskEmail((string) ($details['institution_email'] ?? ''))) ?></code>) was confirmed.
+                                Submitting below will verify your profile immediately without waiting for manual document review.
                             </div>
-                        <?php elseif ($instDomain !== ''): ?>
-                            <p class="small text-body-secondary mb-3">
-                                <strong><?= e($instName) ?></strong> supports instant institutional email verification (<code>@<?= e($instDomain) ?></code>).
-                                Verify your <code>@<?= e($instDomain) ?></code> email in <strong>Step 2</strong> above to skip manual ID review.
-                            </p>
-                            <a href="#emailVerifyCard" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-arrow-up me-1" aria-hidden="true"></i>Go to Step 2: Email verification
-                            </a>
-                        <?php else: ?>
-                            <p class="small text-body-secondary mb-0">
-                                Your selected institution does not have a registered institutional email domain for automatic verification.
-                                Please use the <strong>ID card (Path B)</strong> tab to upload your institutional ID for administrator review.
-                            </p>
-                        <?php endif; ?>
+                        </div>
+
+                        <div id="pathAVerifiedPendingBox" class="alert tc-alert tc-alert-info py-2 px-3 small mb-0<?= $hasPathAPending ? '' : ' d-none' ?>" role="status">
+                            <i class="bi bi-hourglass-split tc-alert-icon" aria-hidden="true"></i>
+                            <div class="tc-alert-body">
+                                <strong>Academic email confirmed!</strong>
+                                (<code id="pathAVerifiedEmailPending"><?= e(maskEmail((string) ($details['institution_email'] ?? ''))) ?></code>).
+                                Your institution has no registered email domain, so an admin will review this when you submit.
+                            </div>
+                        </div>
+
+                        <div id="pathAFormWrap" class="<?= ($hasPathA || $hasPathAPending) ? 'd-none' : '' ?>">
+                            <?php if (!empty($registeredDomains)): ?>
+                                <p class="small text-body-secondary mb-3">
+                                    <strong><?= e($instName) ?></strong> supports instant institutional &amp; student email verification for
+                                    <?php foreach ($registeredDomains as $dIdx => $rDom): ?>
+                                        <?= $dIdx > 0 ? ', ' : '' ?><code>@<?= e($rDom) ?></code>
+                                    <?php endforeach; ?>
+                                    (including subdomains). Both teachers and student tutors can verify here.
+                                </p>
+                            <?php else: ?>
+                                <p class="small text-body-secondary mb-3">
+                                    <strong><?= e($instName !== '' ? $instName : 'Your institution') ?></strong> has no registered email domain yet.
+                                    You can still verify with an academic address ending in <code>.ac.bd</code>, <code>.edu.bd</code>, or <code>.edu</code> (an admin will review it), or switch to the <strong>ID card (Path B)</strong> tab.
+                                </p>
+                            <?php endif; ?>
+
+                            <form id="verifyPathAEmailForm" novalidate>
+                                <div class="row g-2 align-items-start">
+                                    <div class="col-12 col-sm">
+                                        <label for="verifyPathAEmailInput" class="visually-hidden">Institution or student email</label>
+                                        <input
+                                            type="email"
+                                            id="verifyPathAEmailInput"
+                                            name="email"
+                                            class="form-control"
+                                            maxlength="150"
+                                            value="<?= e((string) ($details['institution_email'] ?? '')) ?>"
+                                            placeholder="<?= $instDomain !== '' ? 'your.name@' . e($instDomain) : 'your.name@university.edu.bd' ?>"
+                                            required
+                                        >
+                                        <div class="invalid-feedback" id="verifyPathAEmailError">Please enter a valid institution or student email.</div>
+                                    </div>
+                                    <div class="col-12 col-sm-auto">
+                                        <button type="submit" id="sendPathAEmailBtn" class="btn btn-primary w-100">
+                                            <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>Send link
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <div id="pathASentFeedback" class="alert tc-alert tc-alert-success py-2 px-3 small mt-3 mb-0 d-none" aria-live="polite"></div>
+
+                            <?php if (isDev()): ?>
+                                <div id="devPathALinkWrap" class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0 d-none" role="note">
+                                    <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
+                                    <div class="tc-alert-body">
+                                        <strong>Development mode:</strong>
+                                        <a href="#" id="devPathALinkAnchor" class="tc-dev-notice-link ms-1" target="_blank" rel="noopener">
+                                            Open simulated verification link &rarr;
+                                        </a>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
                     <!-- Tab 2: Path B (ID card upload) -->
@@ -625,8 +700,8 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                                             $dLabel = $docTypeLabels[$dType] ?? ucfirst(str_replace('_', ' ', $dType));
                                             $dStatus = (string) ($doc['status'] ?? 'pending');
                                             $badgeClass = $dStatus === 'approved'
-                                                ? 'tc-badge-confirmed'
-                                                : ($dStatus === 'rejected' ? 'tc-badge-cancelled' : 'tc-badge-pending');
+                                                ? 'tc-status-chip-done'
+                                                : ($dStatus === 'rejected' ? 'tc-status-chip-rejected' : 'tc-status-chip-pending');
                                             $dDate = !empty($doc['created_at']) ? date('M j, Y', strtotime((string) $doc['created_at'])) : '';
                                             ?>
                                             <div class="tc-doc-row">
@@ -641,7 +716,7 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                                                         </div>
                                                     </div>
                                                     <div class="d-flex align-items-center gap-2">
-                                                        <span class="tc-badge <?= e($badgeClass) ?>"><?= e(ucfirst($dStatus)) ?></span>
+                                                        <span class="tc-status-chip <?= e($badgeClass) ?>"><?= e(ucfirst($dStatus)) ?></span>
                                                         <?php if ($dStatus !== 'approved'): ?>
                                                             <button
                                                                 type="button"
@@ -700,11 +775,11 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
 
             <ul class="list-unstyled small mb-3 d-flex flex-column gap-2">
                 <li class="d-flex align-items-center gap-2">
-                    <i class="bi <?= $steps['profile'] === 'done' ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
+                    <i id="checklistProfileIcon" class="bi <?= $steps['profile'] === 'done' ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
                     <span>1. Profile type, institution &amp; 18+</span>
                 </li>
                 <li class="d-flex align-items-center gap-2">
-                    <i class="bi <?= $steps['email'] === 'done' ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
+                    <i id="checklistEmailIcon" class="bi <?= $steps['email'] === 'done' ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
                     <span>2. Email verified</span>
                 </li>
                 <li class="d-flex align-items-center gap-2" id="checklistPhoneItem">
@@ -712,11 +787,11 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                     <span>3. Phone verification (OTP)</span>
                 </li>
                 <li class="d-flex align-items-center gap-2">
-                    <i class="bi <?= in_array($steps['proof'], ['done', 'pending'], true) ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
+                    <i id="checklistProofIcon" class="bi <?= in_array($steps['proof'], ['done', 'pending'], true) ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
                     <span>4. Institution proof (Path A or B)</span>
                 </li>
                 <li class="d-flex align-items-center gap-2">
-                    <i class="bi <?= $steps['areas'] === 'done' ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
+                    <i id="checklistAreasIcon" class="bi <?= $steps['areas'] === 'done' ? 'bi-check-circle-fill text-success' : 'bi-circle text-body-secondary' ?>" aria-hidden="true"></i>
                     <span>5. Teaching areas</span>
                 </li>
             </ul>

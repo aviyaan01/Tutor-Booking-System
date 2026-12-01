@@ -135,6 +135,8 @@ $makeInitials = static function (string $name): string {
             $hourlyRate = (float) ($tutor['hourly_rate'] ?? 0);
             $modeKey = (string) ($tutor['mode'] ?? 'online');
             $modeLabel = $modeLabels[$modeKey] ?? 'Online';
+            $tutorTypeLabel = trim((string) ($tutor['tutor_type_label'] ?? ''));
+            $instName = trim((string) ($tutor['institution_name'] ?? ''));
             $tutorSubjects = is_array($tutor['subjects'] ?? null) ? $tutor['subjects'] : [];
             $shownSubjects = array_slice($tutorSubjects, 0, 3);
             $extraSubjects = max(0, count($tutorSubjects) - count($shownSubjects));
@@ -144,23 +146,23 @@ $makeInitials = static function (string $name): string {
             ?>
             <div class="col-12 col-md-6 col-lg-4">
                 <article class="card tc-card-hover tc-tutor-card h-100">
-                    <div class="card-body p-4 d-flex flex-column">
-                        <div class="d-flex align-items-start gap-3 mb-3">
+                    <div class="card-body tc-tutor-card-body d-flex flex-column">
+                        <div class="tc-tutor-card-header mb-3">
                             <?php if (!empty($tutor['avatar_url'])): ?>
                                 <img
                                     src="<?= e((string) $tutor['avatar_url']) ?>"
                                     alt="<?= e($tutorName) ?>"
-                                    class="tc-avatar rounded-circle object-fit-cover"
+                                    class="tc-avatar rounded-circle object-fit-cover flex-shrink-0"
                                 >
                             <?php else: ?>
-                                <span class="tc-avatar-placeholder <?= e($avatarClass) ?>" aria-hidden="true">
+                                <span class="tc-avatar-placeholder <?= e($avatarClass) ?> flex-shrink-0" aria-hidden="true">
                                     <?= e($makeInitials($tutorName)) ?>
                                 </span>
                             <?php endif; ?>
 
-                            <div class="flex-grow-1 min-w-0">
-                                <div class="d-flex flex-wrap align-items-center gap-1">
-                                    <h3 class="tc-tutor-name mb-0 text-truncate"><?= e($tutorName) ?></h3>
+                            <div class="tc-tutor-card-meta">
+                                <div class="tc-tutor-card-name-row mb-1">
+                                    <h3 class="tc-tutor-name mb-0"><?= e($tutorName) ?></h3>
                                     <?php if (!empty($tutor['badges']['fully_verified'])): ?>
                                         <?php
                                         $verificationBadges = $tutor['badges'];
@@ -168,10 +170,21 @@ $makeInitials = static function (string $name): string {
                                         require dirname(__DIR__) . '/partials/verification_badges.php';
                                         ?>
                                     <?php elseif (!empty($tutor['verified'])): ?>
-                                        <i class="bi bi-patch-check-fill tc-verified-icon" title="Verified tutor" aria-label="Verified tutor"></i>
+                                        <span class="tc-chip-teal tc-verified-chip">
+                                            <i class="bi bi-patch-check-fill" aria-hidden="true"></i>Verified
+                                        </span>
+                                    <?php endif; ?>
+                                    <?php if ($tutorTypeLabel !== ''): ?>
+                                        <span class="tc-chip"><?= e($tutorTypeLabel) ?></span>
                                     <?php endif; ?>
                                 </div>
-                                <div class="tc-tutor-rating mt-1">
+                                <?php if ($instName !== ''): ?>
+                                    <div class="tc-tutor-card-inst small text-body-secondary mb-1" title="<?= e($instName) ?>">
+                                        <i class="bi bi-mortarboard flex-shrink-0" aria-hidden="true"></i>
+                                        <span class="tc-tutor-card-inst-text"><?= e($instName) ?></span>
+                                    </div>
+                                <?php endif; ?>
+                                <div class="tc-tutor-card-rating">
                                     <?php
                                     $starRating = $avgRating;
                                     $starSize = 'tc-stars-sm';
@@ -181,15 +194,10 @@ $makeInitials = static function (string $name): string {
                                     <span class="text-muted">(<?= $reviewCount ?> <?= $reviewCount === 1 ? 'review' : 'reviews' ?>)</span>
                                 </div>
                             </div>
-
-                            <div class="tc-tutor-rate text-end">
-                                <span class="tc-tutor-rate-amount"><?= e(money($hourlyRate)) ?></span>
-                                <span class="tc-tutor-rate-unit">/hr</span>
-                            </div>
                         </div>
 
-                        <div class="d-flex flex-wrap gap-1 mb-3">
-                            <span class="tc-chip-teal"><?= e($modeLabel) ?></span>
+                        <div class="tc-tutor-card-chips mb-3">
+                            <span class="tc-chip-coral"><?= e($modeLabel) ?></span>
                             <?php foreach ($shownSubjects as $sub): ?>
                                 <span class="tc-chip"><?= e((string) ($sub['name'] ?? '')) ?></span>
                             <?php endforeach; ?>
@@ -198,11 +206,19 @@ $makeInitials = static function (string $name): string {
                             <?php endif; ?>
                         </div>
 
-                        <p class="tc-tutor-bio mb-4 flex-grow-1"><?= e($bioSnippet) ?></p>
+                        <p class="tc-tutor-card-bio mb-0 flex-grow-1"><?= e($bioSnippet) ?></p>
 
-                        <a href="<?= e(url('tutors/' . $tutorId)) ?>" class="btn btn-outline-primary w-100 mt-auto">
-                            View profile
-                        </a>
+                        <hr class="tc-tutor-card-divider">
+
+                        <div class="tc-tutor-card-footer mt-auto">
+                            <div class="tc-tutor-price">
+                                <span class="tc-tutor-price-value"><?= e(money($hourlyRate)) ?></span>
+                                <span class="tc-tutor-price-unit">/hr</span>
+                            </div>
+                            <a href="<?= e(url('tutors/' . $tutorId)) ?>" class="btn btn-primary btn-sm tc-tutor-profile-btn stretched-link">
+                                View profile
+                            </a>
+                        </div>
                     </div>
                 </article>
             </div>
@@ -260,7 +276,7 @@ $makeInitials = static function (string $name): string {
                                 <span class="small">Recorded course</span>
                             </div>
                         <?php endif; ?>
-                        <span class="tc-badge <?= $isFree ? 'tc-badge-confirmed' : 'tc-badge-coral' ?> tc-course-status-pill position-absolute top-0 end-0 m-3">
+                        <span class="tc-course-price-pill <?= $isFree ? 'tc-status-chip-done' : 'tc-badge-coral' ?> position-absolute top-0 end-0 m-3">
                             <?= e($priceLabel) ?>
                         </span>
                     </a>

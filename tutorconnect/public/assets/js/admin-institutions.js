@@ -30,7 +30,9 @@
     const editError = document.getElementById('editInstError');
     const editName = document.getElementById('editInstName');
     const editType = document.getElementById('editInstType');
-    const editDomain = document.getElementById('editInstDomain');
+    const editDomainsChips = document.getElementById('editInstDomainsChips');
+    const editDomainAddInput = document.getElementById('editInstDomainAdd');
+    const editDomainAddBtn = document.getElementById('editInstDomainAddBtn');
     const saveEditBtn = document.getElementById('saveEditInstBtn');
 
     // Delete Modal
@@ -47,6 +49,7 @@
     let currentQuery = '';
     let searchTimer = null;
     let editingId = null;
+    let editDomains = [];
     let deletingItem = null;
     let bsEditModal = null;
     let bsDeleteModal = null;
@@ -65,18 +68,87 @@
         return bsDeleteModal;
     }
 
-    function validateClient(name, domain) {
+    function parseDomains(raw) {
+        const parts = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,]+/);
+        const list = [];
+        for (const p of parts) {
+            const clean = String(p || '').trim().replace(/^@+/, '').toLowerCase();
+            if (!clean) continue;
+            if (!list.includes(clean)) list.push(clean);
+        }
+        return list;
+    }
+
+    function validateClient(name, domainsList) {
         if (name.length < 2 || name.length > 150) {
             return 'Institution name must be between 2 and 150 characters.';
         }
-        if (domain !== '') {
-            const clean = domain.replace(/^@+/, '').toLowerCase();
+        for (const clean of domainsList) {
             if (!DOMAIN_RE.test(clean)) {
-                return 'Email domain must be a valid domain like cou.ac.bd.';
+                return `Invalid domain "${clean}". Use a valid domain like cou.ac.bd or student.cou.ac.bd.`;
             }
         }
         return null;
     }
+
+    function renderEditDomainChips() {
+        if (!editDomainsChips) return;
+        editDomainsChips.innerHTML = '';
+        if (editDomains.length === 0) {
+            const empty = document.createElement('span');
+            empty.className = 'small text-body-secondary';
+            empty.textContent = 'No domains registered yet.';
+            editDomainsChips.appendChild(empty);
+            return;
+        }
+        editDomains.forEach((dom) => {
+            const chip = document.createElement('span');
+            chip.className = 'tc-chip tc-chip-teal d-inline-flex align-items-center gap-1';
+            const code = document.createElement('code');
+            code.textContent = dom;
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'tc-chip-remove-btn';
+            rm.setAttribute('aria-label', `Remove ${dom}`);
+            rm.innerHTML = '<i class="bi bi-x" aria-hidden="true"></i>';
+            rm.addEventListener('click', () => {
+                editDomains = editDomains.filter((d) => d !== dom);
+                renderEditDomainChips();
+            });
+            chip.appendChild(code);
+            chip.appendChild(rm);
+            editDomainsChips.appendChild(chip);
+        });
+    }
+
+    function addEditDomainFromInput() {
+        if (!editDomainAddInput) return;
+        const incoming = parseDomains(editDomainAddInput.value);
+        if (incoming.length === 0) return;
+        for (const dom of incoming) {
+            if (!DOMAIN_RE.test(dom)) {
+                if (editError) {
+                    editError.textContent = `Invalid domain "${dom}". Use a valid domain like student.cou.ac.bd.`;
+                    editError.classList.remove('d-none');
+                }
+                return;
+            }
+            if (!editDomains.includes(dom)) {
+                editDomains.push(dom);
+            }
+        }
+        editError?.classList.add('d-none');
+        editDomainAddInput.value = '';
+        renderEditDomainChips();
+    }
+
+    editDomainAddBtn?.addEventListener('click', addEditDomainFromInput);
+    editDomainAddInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addEditDomainFromInput();
+        }
+    });
 
     async function loadInstitutions() {
         loadingEl?.classList.remove('d-none');
@@ -132,10 +204,19 @@
             tdType.appendChild(typeChip);
 
             const tdDomain = document.createElement('td');
-            if (inst.email_domain) {
-                const code = document.createElement('code');
-                code.textContent = inst.email_domain;
-                tdDomain.appendChild(code);
+            const domList = Array.isArray(inst.domains) && inst.domains.length > 0
+                ? inst.domains
+                : (inst.email_domain ? [inst.email_domain] : []);
+            if (domList.length > 0) {
+                const wrap = document.createElement('div');
+                wrap.className = 'd-flex flex-wrap gap-1';
+                domList.forEach((d) => {
+                    const code = document.createElement('code');
+                    code.className = 'tc-chip';
+                    code.textContent = d;
+                    wrap.appendChild(code);
+                });
+                tdDomain.appendChild(wrap);
             } else {
                 tdDomain.className = 'text-body-secondary';
                 tdDomain.textContent = '—';
@@ -197,9 +278,9 @@
 
         const name = newName.value.trim();
         const type = newType.value;
-        const emailDomain = newDomain ? newDomain.value.trim() : '';
+        const domainsList = parseDomains(newDomain ? newDomain.value : '');
 
-        const errMsg = validateClient(name, emailDomain);
+        const errMsg = validateClient(name, domainsList);
         if (errMsg) {
             if (addError) {
                 addError.textContent = errMsg;
@@ -216,7 +297,7 @@
         try {
             const res = await window.apiFetch('/api/admin/institutions', {
                 method: 'POST',
-                body: JSON.stringify({ name, type, email_domain: emailDomain }),
+                body: JSON.stringify({ name, type, domains: domainsList }),
             });
             window.showToast(res.message || 'Institution added.', 'success');
             newName.value = '';
@@ -239,7 +320,9 @@
         editError?.classList.add('d-none');
         if (editName) editName.value = inst.name || '';
         if (editType) editType.value = inst.type || 'university';
-        if (editDomain) editDomain.value = inst.email_domain || '';
+        editDomains = Array.isArray(inst.domains) ? [...inst.domains] : (inst.email_domain ? [inst.email_domain] : []);
+        if (editDomainAddInput) editDomainAddInput.value = '';
+        renderEditDomainChips();
         getEditModal()?.show();
     }
 
@@ -247,11 +330,16 @@
         event.preventDefault();
         if (!editingId || !editName || !editType || !saveEditBtn) return;
 
+        // Commit any un-added text in the domain input box first
+        if (editDomainAddInput && editDomainAddInput.value.trim() !== '') {
+            addEditDomainFromInput();
+            if (editError && !editError.classList.contains('d-none')) return;
+        }
+
         const name = editName.value.trim();
         const type = editType.value;
-        const emailDomain = editDomain ? editDomain.value.trim() : '';
 
-        const errMsg = validateClient(name, emailDomain);
+        const errMsg = validateClient(name, editDomains);
         if (errMsg) {
             if (editError) {
                 editError.textContent = errMsg;
@@ -268,7 +356,7 @@
         try {
             const res = await window.apiFetch(`/api/admin/institutions/${editingId}/update`, {
                 method: 'POST',
-                body: JSON.stringify({ name, type, email_domain: emailDomain }),
+                body: JSON.stringify({ name, type, domains: editDomains }),
             });
             window.showToast(res.message || 'Institution updated.', 'success');
             getEditModal()?.hide();
