@@ -7,6 +7,9 @@
 namespace App\Models;
 
 use App\Core\Model;
+use App\Exceptions\InvalidTransitionException;
+use App\Services\VerificationStatus;
+use InvalidArgumentException;
 
 class TutorProfile extends Model
 {
@@ -388,5 +391,208 @@ class TutorProfile extends Model
     {
         $stmt = $this->db()->prepare('UPDATE tutor_profiles SET verified = ? WHERE user_id = ?');
         return $stmt->execute([$verified ? 1 : 0, $tutorId]);
+    }
+
+    /**
+     * Save tutor type (teacher|student), institution details, optional student expiry, and 18+ confirmation.
+     */
+    public function saveTypeAndInstitution(
+        int $tutorId,
+        string $tutorType,
+        ?int $institutionId,
+        ?string $institutionOther,
+        ?string $institutionEmail,
+        ?string $studentValidUntil,
+        bool $isAdultConfirmed
+    ): bool {
+        $cleanType = strtolower(trim($tutorType));
+        if (!in_array($cleanType, ['teacher', 'student'], true)) {
+            throw new InvalidArgumentException("Invalid tutor_type '{$tutorType}'.");
+        }
+
+        $cleanOther = ($institutionOther !== null && trim($institutionOther) !== '')
+            ? mb_substr(trim($institutionOther), 0, 150)
+            : null;
+        $cleanEmail = ($institutionEmail !== null && trim($institutionEmail) !== '')
+            ? strtolower(trim($institutionEmail))
+            : null;
+        $cleanValidUntil = ($cleanType === 'student' && $studentValidUntil !== null && trim($studentValidUntil) !== '')
+            ? trim($studentValidUntil)
+            : null;
+
+        $stmt = $this->db()->prepare(
+            'UPDATE tutor_profiles
+             SET tutor_type = ?,
+                 institution_id = ?,
+                 institution_other = ?,
+                 institution_email = ?,
+                 student_valid_until = ?,
+                 is_adult_confirmed = ?
+             WHERE user_id = ?'
+        );
+        return $stmt->execute([
+            $cleanType,
+            $institutionId,
+            $cleanOther,
+            $cleanEmail,
+            $cleanValidUntil,
+            $isAdultConfirmed ? 1 : 0,
+            $tutorId,
+        ]);
+    }
+
+    /**
+     * Update a whitelisted subset of verification/location columns on tutor_profiles.
+     */
+    public function saveVerificationState(int $tutorId, array $fields): bool
+    {
+        $allowed = [
+            'tutor_type',
+            'institution_id',
+            'institution_other',
+            'institution_email',
+            'institution_email_verified_at',
+            'student_valid_until',
+            'teaching_venues',
+            'is_adult_confirmed',
+            'verification_submitted_at',
+        ];
+
+        $sets = [];
+        $params = [];
+        foreach ($allowed as $col) {
+            if (!array_key_exists($col, $fields)) {
+                continue;
+            }
+            $val = $fields[$col];
+            if ($col === 'teaching_venues' && is_array($val)) {
+                $allowedVenues = ['student_home', 'tutor_place', 'public_place', 'campus'];
+                $cleanVenues = array_values(array_intersect($allowedVenues, array_map('strval', $val)));
+                $val = !empty($cleanVenues) ? implode(',', $cleanVenues) : null;
+            } elseif ($col === 'is_adult_confirmed') {
+                $val = !empty($val) ? 1 : 0;
+            }
+            $sets[] = "{$col} = ?";
+            $params[] = $val;
+        }
+
+        if (empty($sets)) {
+            return false;
+        }
+
+        $params[] = $tutorId;
+        $sql = 'UPDATE tutor_profiles SET ' . implode(', ', $sets) . ' WHERE user_id = ?';
+        $stmt = $this->db()->prepare($sql);
+        return $stmt->execute($params);
+    }
+
+    /**
+     * Transition tutor_profiles.verification_status using the central VerificationStatus state machine
+     * and keep tutor_profiles.verified strictly in sync (1 only when status = 'verified').
+     *
+     * @throws InvalidTransitionException
+     */
+    public function setVerificationStatus(int $tutorId, string $newStatus): bool
+    {
+        $target = strtolower(trim($newStatus));
+        $stmt = $this->db()->prepare(
+            'SELECT verification_status, tutor_type
+             FROM tutor_profiles
+             WHERE user_id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$tutorId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            throw new InvalidArgumentException("Tutor profile #{$tutorId} not found.");
+        }
+
+        $current = (string) ($row['verification_status'] ?? VerificationStatus::UNVERIFIED);
+        $tutorType = $row['tutor_type'] !== null ? (string) $row['tutor_type'] : null;
+
+        if (!VerificationStatus::canTransition($current, $target, $tutorType)) {
+            throw new InvalidTransitionException(
+                "Invalid verification transition from '{$current}' to '{$target}'."
+            );
+        }
+
+        $verifiedInt = ($target === VerificationStatus::VERIFIED) ? 1 : 0;
+        $updStmt = $this->db()->prepare(
+            'UPDATE tutor_profiles
+             SET verification_status = ?, verified = ?
+             WHERE user_id = ?'
+        );
+        return $updStmt->execute([$target, $verifiedInt, $tutorId]);
+    }
+
+    /**
+     * Recompute verification badges for a tutor.
+     */
+    public function badges(int $tutorId): array
+    {
+        return VerificationStatus::badgesForTutor($tutorId, $this->db());
+    }
+
+    /**
+     * Load verification/type/institution details for a tutor (kept separate from findByUserId for compatibility).
+     */
+    public function findVerificationDetails(int $tutorId): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT tp.tutor_type, tp.institution_id, tp.institution_other,
+                    tp.institution_email, tp.institution_email_verified_at,
+                    tp.student_valid_until, tp.teaching_venues, tp.is_adult_confirmed,
+                    tp.verification_status, tp.verification_submitted_at, tp.verified,
+                    i.name AS institution_name, i.email_domain AS institution_domain,
+                    u.phone, u.email_verified_at, u.phone_verified_at
+             FROM tutor_profiles tp
+             INNER JOIN users u ON u.id = tp.user_id
+             LEFT JOIN institutions i ON i.id = tp.institution_id
+             WHERE tp.user_id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$tutorId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return [
+                'tutor_type' => null,
+                'institution_id' => null,
+                'institution_other' => null,
+                'institution_name' => null,
+                'institution_domain' => null,
+                'institution_email' => null,
+                'institution_email_verified_at' => null,
+                'student_valid_until' => null,
+                'teaching_venues' => null,
+                'is_adult_confirmed' => 0,
+                'verification_status' => VerificationStatus::UNVERIFIED,
+                'verification_submitted_at' => null,
+                'verified' => 0,
+                'phone' => null,
+                'email_verified_at' => null,
+                'phone_verified_at' => null,
+            ];
+        }
+
+        $row['institution_id'] = $row['institution_id'] !== null ? (int) $row['institution_id'] : null;
+        $row['is_adult_confirmed'] = (int) ($row['is_adult_confirmed'] ?? 0);
+        $row['verified'] = (int) ($row['verified'] ?? 0);
+        return $row;
+    }
+
+    /**
+     * Reset a verified/pending tutor back to unverified when tutor_type or institution changes.
+     */
+    public function resetVerificationOnIdentityChange(int $tutorId): bool
+    {
+        $stmt = $this->db()->prepare(
+            'UPDATE tutor_profiles
+             SET verification_status = ?,
+                 verified = 0,
+                 institution_email_verified_at = NULL,
+                 verification_submitted_at = NULL
+             WHERE user_id = ?'
+        );
+        return $stmt->execute([VerificationStatus::UNVERIFIED, $tutorId]);
     }
 }

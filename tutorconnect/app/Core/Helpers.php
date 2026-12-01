@@ -239,3 +239,73 @@ if (!function_exists('day_name')) {
         return $days[$day] ?? 'Unknown';
     }
 }
+
+if (!function_exists('normalizePhone')) {
+    /**
+     * Normalize Bangladesh mobile numbers (01XXXXXXXXX, +8801XXXXXXXXX, 8801XXXXXXXXX, 008801XXXXXXXXX)
+     * into standard 11-digit 01XXXXXXXXX format. Returns null if invalid.
+     */
+    function normalizePhone(string $raw): ?string
+    {
+        $cleaned = preg_replace('/[\s\-\(\)\.]+/', '', trim($raw)) ?? '';
+        if ($cleaned === '') {
+            return null;
+        }
+
+        if (str_starts_with($cleaned, '+880')) {
+            $cleaned = '0' . substr($cleaned, 4);
+        } elseif (str_starts_with($cleaned, '00880')) {
+            $cleaned = '0' . substr($cleaned, 5);
+        } elseif (str_starts_with($cleaned, '880') && strlen($cleaned) === 13) {
+            $cleaned = '0' . substr($cleaned, 3);
+        }
+
+        if (!preg_match('/^01[3-9]\d{8}$/', $cleaned)) {
+            return null;
+        }
+
+        return $cleaned;
+    }
+}
+
+if (!function_exists('maskEmail')) {
+    /**
+     * Mask the local part of an email address for safe UI display (e.g. ma***@cou.ac.bd).
+     */
+    function maskEmail(string $email): string
+    {
+        $trimmed = trim($email);
+        $parts = explode('@', $trimmed, 2);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            return $trimmed;
+        }
+
+        $local = $parts[0];
+        $domain = $parts[1];
+        $len = mb_strlen($local);
+
+        if ($len <= 1) {
+            $maskedLocal = '*';
+        } elseif ($len === 2) {
+            $maskedLocal = mb_substr($local, 0, 1) . '*';
+        } else {
+            $maskedLocal = mb_substr($local, 0, 2) . str_repeat('*', min(5, $len - 2));
+        }
+
+        return $maskedLocal . '@' . $domain;
+    }
+}
+
+if (!function_exists('isDev')) {
+    /**
+     * Return true when APP_ENV is set to 'development'.
+     */
+    function isDev(): bool
+    {
+        $env = defined('APP_ENV')
+            ? (string) APP_ENV
+            : (string) app_config('env', 'development');
+
+        return strtolower(trim($env)) === 'development';
+    }
+}

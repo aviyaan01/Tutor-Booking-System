@@ -21,6 +21,10 @@ tutorconnect/public/uploads/courses/*
 tutorconnect/storage/videos/*
 !tutorconnect/storage/videos/.gitkeep
 
+# Private verification documents stored outside public webroot
+tutorconnect/storage/verification/*
+!tutorconnect/storage/verification/.gitkeep
+
 # Logs
 *.log
 tutorconnect/storage/logs/*

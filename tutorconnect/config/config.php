@@ -8,6 +8,9 @@ date_default_timezone_set('UTC');
 if (!defined('APP_NAME')) {
     define('APP_NAME', 'TutorConnect');
 }
+if (!defined('APP_ENV')) {
+    define('APP_ENV', 'development'); // Set to 'production' in live deployments
+}
 if (!defined('BASE_URL')) {
     $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
     $baseDir = rtrim(dirname($scriptName), '/');
@@ -34,6 +37,34 @@ if (!defined('MAX_THUMB_BYTES')) {
 if (!defined('COMMISSION_PERCENT')) {
     define('COMMISSION_PERCENT', 10); // Default platform fee % on course sales
 }
+if (!defined('VERIFICATION_STORAGE_PATH')) {
+    define('VERIFICATION_STORAGE_PATH', dirname(__DIR__) . '/storage/verification');
+}
+if (!defined('MAX_VERIFICATION_BYTES')) {
+    define('MAX_VERIFICATION_BYTES', 5 * 1024 * 1024); // 5 MB
+}
+if (!defined('VERIFICATION_RETENTION_DAYS')) {
+    define('VERIFICATION_RETENTION_DAYS', 30); // Delete ID files N days after review
+}
+if (!defined('ID_HASH_SALT')) {
+    // IMPORTANT: Replace this placeholder with a long random secret string in production.
+    define('ID_HASH_SALT', 'tc-dev-id-hash-salt-replace-in-production-9f8e7d6c5b4a');
+}
+if (!defined('OTP_TTL_SECONDS')) {
+    define('OTP_TTL_SECONDS', 300); // 5 minutes
+}
+if (!defined('OTP_MAX_ATTEMPTS')) {
+    define('OTP_MAX_ATTEMPTS', 3);
+}
+if (!defined('EMAIL_TOKEN_TTL_HOURS')) {
+    define('EMAIL_TOKEN_TTL_HOURS', 24);
+}
+if (!defined('MAX_TUTOR_AREAS')) {
+    define('MAX_TUTOR_AREAS', 5);
+}
+if (!defined('STUDENT_MAX_YEARS')) {
+    define('STUDENT_MAX_YEARS', 6);
+}
 if (!defined('SESSION_TIMEOUT')) {
     define('SESSION_TIMEOUT', 1800); // 30 minutes
 }
@@ -52,10 +83,20 @@ return [
     'MAX_THUMB_BYTES' => MAX_THUMB_BYTES,
     'COMMISSION_PERCENT' => COMMISSION_PERCENT,
     'commission_percent' => COMMISSION_PERCENT,
+    'APP_ENV' => APP_ENV,
+    'VERIFICATION_STORAGE_PATH' => VERIFICATION_STORAGE_PATH,
+    'MAX_VERIFICATION_BYTES' => MAX_VERIFICATION_BYTES,
+    'VERIFICATION_RETENTION_DAYS' => VERIFICATION_RETENTION_DAYS,
+    'ID_HASH_SALT' => ID_HASH_SALT,
+    'OTP_TTL_SECONDS' => OTP_TTL_SECONDS,
+    'OTP_MAX_ATTEMPTS' => OTP_MAX_ATTEMPTS,
+    'EMAIL_TOKEN_TTL_HOURS' => EMAIL_TOKEN_TTL_HOURS,
+    'MAX_TUTOR_AREAS' => MAX_TUTOR_AREAS,
+    'STUDENT_MAX_YEARS' => STUDENT_MAX_YEARS,
     'SESSION_TIMEOUT' => SESSION_TIMEOUT,
     'ITEMS_PER_PAGE' => ITEMS_PER_PAGE,
     'app_name' => APP_NAME,
-    'env' => 'development',
+    'env' => APP_ENV,
     // Slot duration in minutes used to split weekly availability into bookable slots.
     'slot_minutes' => 60,
     // Upload settings for tutor profile photos & course thumbnails.

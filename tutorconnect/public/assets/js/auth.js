@@ -273,6 +273,35 @@
                 },
             },
         });
+
+        // Show & enforce 18+ confirmation checkbox when Tutor role is selected
+        const adultWrap = document.getElementById('signupAdultConfirmWrap');
+        const adultCheckbox = document.getElementById('signupAdultConfirm');
+        const roleRadios = signupForm.querySelectorAll('input[name="role"]');
+
+        function syncAdultConfirmVisibility() {
+            const isTutor = Array.from(roleRadios).some((r) => r.checked && r.value === 'tutor');
+            adultWrap?.classList.toggle('d-none', !isTutor);
+            if (adultCheckbox && !isTutor) {
+                adultCheckbox.classList.remove('is-invalid');
+            }
+        }
+
+        roleRadios.forEach((r) => r.addEventListener('change', syncAdultConfirmVisibility));
+        adultCheckbox?.addEventListener('change', () => {
+            if (adultCheckbox.checked) adultCheckbox.classList.remove('is-invalid');
+        });
+        signupForm.addEventListener('submit', (event) => {
+            const isTutor = Array.from(roleRadios).some((r) => r.checked && r.value === 'tutor');
+            if (isTutor && adultCheckbox && !adultCheckbox.checked) {
+                event.preventDefault();
+                event.stopPropagation();
+                adultCheckbox.classList.add('is-invalid');
+                adultCheckbox.focus();
+                setSubmitLoading(signupForm, false);
+            }
+        });
+        syncAdultConfirmVisibility();
     }
 
     // Login form validation

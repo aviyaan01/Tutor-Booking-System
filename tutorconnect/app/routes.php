@@ -43,6 +43,7 @@ $router->get('/bookings', 'BookingController@studentIndex');
 $router->get('/tutor/dashboard', 'TutorDashboardController@index');
 $router->get('/tutor/profile', 'TutorDashboardController@showProfile');
 $router->post('/tutor/profile', 'TutorDashboardController@updateProfile');
+$router->post('/tutor/type', 'TutorDashboardController@saveType');
 $router->get('/tutor/availability', 'TutorDashboardController@showAvailability');
 $router->post('/tutor/availability', 'TutorDashboardController@createAvailability');
 $router->get('/tutor/courses', 'TutorCourseController@index');
@@ -81,6 +82,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/notifications/read', 'Api\NotificationApiController@markRead');
 
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
+    $router->post('/tutor/type', 'TutorDashboardController@apiSaveType');
     $router->get('/tutor/course-stats', 'TutorCourseController@apiCourseStats');
     $router->post('/tutor/availability', 'TutorDashboardController@apiAddAvailability');
     $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');

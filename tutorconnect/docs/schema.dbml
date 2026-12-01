@@ -40,6 +40,9 @@ Table users {
   id int [pk, increment]
   name varchar(100) [not null]
   email varchar(150) [not null, unique]
+  phone varchar(20) [null]
+  email_verified_at datetime [null]
+  phone_verified_at datetime [null]
   password_hash varchar(255) [not null]
   role user_role [not null, default: 'student']
   status user_status [not null, default: 'active']
@@ -60,12 +63,22 @@ Table subjects {
 
 Table tutor_profiles {
   user_id int [pk]
+  tutor_type tutor_type [null]
+  institution_id int [null]
+  institution_other varchar(150) [null]
+  institution_email varchar(150) [null]
+  institution_email_verified_at datetime [null]
+  student_valid_until date [null]
   bio text [null]
   hourly_rate decimal(8,2) [not null, default: 25.00]
   mode teaching_mode [not null, default: 'online']
+  teaching_venues varchar(100) [null, note: "SET('student_home','tutor_place','public_place','campus')"]
+  is_adult_confirmed tinyint(1) [not null, default: 0]
   education varchar(200) [null]
   experience_years smallint [not null, default: 0]
   verified tinyint(1) [not null, default: 0]
+  verification_status verification_status [not null, default: 'unverified']
+  verification_submitted_at datetime [null]
   avg_rating decimal(3,2) [not null, default: 0.00]
   review_count int [not null, default: 0]
 
@@ -73,6 +86,7 @@ Table tutor_profiles {
     hourly_rate [name: 'idx_tutor_hourly_rate']
     avg_rating [name: 'idx_tutor_avg_rating']
     (verified, mode) [name: 'idx_tutor_verified_mode']
+    verification_status [name: 'idx_tutor_verification_status']
   }
 }
 
@@ -107,6 +121,9 @@ Table bookings {
   status booking_status [not null, default: 'pending']
   price decimal(8,2) [not null]
   meeting_link varchar(255) [null]
+  venue_type varchar(20) [null]
+  location_id int [null]
+  meeting_place varchar(255) [null]
   active_slot_id int [null, unique, note: 'Mirrors slot_id when active; NULL when cancelled/rejected to allow rebooking']
   created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
 
@@ -270,3 +287,161 @@ Ref: payments.student_id > users.id [delete: cascade]
 Ref: payments.course_id > courses.id [delete: cascade]
 Ref: lesson_progress.student_id > users.id [delete: cascade]
 Ref: lesson_progress.lesson_id > lessons.id [delete: cascade]
+
+// Tutor Verification, Trust & Location Enums & Tables
+Enum tutor_type {
+  teacher
+  student
+}
+
+Enum verification_status {
+  unverified
+  pending
+  verified
+  rejected
+  expired
+}
+
+Enum institution_type {
+  school
+  college
+  university
+  coaching
+  other
+}
+
+Enum verification_doc_type {
+  teacher_id
+  student_id
+  selfie
+  certificate
+}
+
+Enum verification_doc_status {
+  pending
+  approved
+  rejected
+}
+
+Enum location_level {
+  division
+  district
+  area
+}
+
+Table institutions {
+  id int [pk, increment]
+  name varchar(150) [not null, unique]
+  type institution_type [not null, default: 'university']
+  email_domain varchar(100) [null]
+  is_active tinyint(1) [not null, default: 1]
+}
+
+Table verification_documents {
+  id int [pk, increment]
+  user_id int [not null]
+  doc_type verification_doc_type [not null]
+  file_path varchar(255) [null, note: 'Stored outside public/ in storage/verification/<userId>/<random>.<ext>; NULL after retention cleanup']
+  original_name varchar(150) [null]
+  id_hash char(64) [null, note: 'Salted SHA-256 hash for duplicate detection; raw ID never stored']
+  id_last4 char(4) [null]
+  consent_at datetime [not null]
+  status verification_doc_status [not null, default: 'pending']
+  reject_reason varchar(255) [null]
+  reviewed_by int [null]
+  reviewed_at datetime [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (user_id, status) [name: 'idx_verif_docs_user_status']
+    id_hash [name: 'idx_verif_docs_id_hash']
+  }
+}
+
+Table email_tokens {
+  id int [pk, increment]
+  user_id int [not null]
+  email varchar(150) [not null]
+  token_hash char(64) [not null, unique]
+  purpose varchar(30) [not null]
+  expires_at datetime [not null]
+  used_at datetime [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (user_id, purpose) [name: 'idx_email_tokens_user']
+  }
+}
+
+Table phone_otps {
+  id int [pk, increment]
+  user_id int [not null]
+  phone varchar(20) [not null]
+  code_hash char(64) [not null]
+  expires_at datetime [not null]
+  attempts tinyint [not null, default: 0]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (user_id, created_at) [name: 'idx_phone_otps_user_created']
+  }
+}
+
+Table locations {
+  id int [pk, increment]
+  parent_id int [null]
+  name varchar(100) [not null]
+  level location_level [not null]
+
+  Indexes {
+    parent_id [name: 'idx_locations_parent']
+    (parent_id, name) [unique, name: 'uniq_locations_parent_name']
+  }
+}
+
+Table tutor_locations {
+  tutor_id int [not null]
+  location_id int [not null]
+
+  Indexes {
+    (tutor_id, location_id) [pk]
+    location_id [name: 'idx_tutor_locations_location']
+  }
+}
+
+Table audit_logs {
+  id int [pk, increment]
+  admin_id int [not null]
+  action varchar(60) [not null]
+  target_type varchar(30) [not null]
+  target_id int [not null]
+  details varchar(255) [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (admin_id, created_at) [name: 'idx_audit_logs_admin']
+    (target_type, target_id) [name: 'idx_audit_logs_target']
+  }
+}
+
+Table rate_limits {
+  id int [pk, increment]
+  rate_key varchar(120) [not null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (rate_key, created_at) [name: 'idx_rate_limits_key_time']
+  }
+}
+
+// Tutor Verification, Trust & Location Foreign Keys
+Ref: tutor_profiles.institution_id > institutions.id [delete: set null]
+Ref: bookings.location_id > locations.id [delete: set null]
+Ref: verification_documents.user_id > users.id [delete: cascade]
+Ref: verification_documents.reviewed_by > users.id [delete: set null]
+Ref: email_tokens.user_id > users.id [delete: cascade]
+Ref: phone_otps.user_id > users.id [delete: cascade]
+Ref: locations.parent_id > locations.id [delete: cascade]
+Ref: tutor_locations.tutor_id > tutor_profiles.user_id [delete: cascade]
+Ref: tutor_locations.location_id > locations.id [delete: cascade]
+Ref: audit_logs.admin_id > users.id [delete: cascade]

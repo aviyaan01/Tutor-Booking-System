@@ -1,5 +1,8 @@
 <?php
 $errors = $errors ?? [];
+$typeErrors = $typeErrors ?? [];
+$institutions = $institutions ?? [];
+$badges = $badges ?? [];
 $oldBio = old('bio', (string) ($profile['bio'] ?? ''));
 $oldRate = old('hourly_rate', (string) ($profile['hourly_rate'] ?? '25.00'));
 $oldMode = old('mode', (string) ($profile['mode'] ?? 'online'));
@@ -7,10 +10,26 @@ $oldEducation = old('education', (string) ($profile['education'] ?? ''));
 $oldExperience = old('experience_years', (string) ($profile['experience_years'] ?? '0'));
 $selectedSubjectIds = $selectedSubjectIds ?? [];
 $isVerified = (int) ($profile['verified'] ?? 0) === 1;
+$verificationStatus = (string) ($profile['verification_status'] ?? ($isVerified ? 'verified' : 'unverified'));
+
+$storedTutorType = (string) ($profile['tutor_type'] ?? '');
+$oldTutorType = old('tutor_type', $storedTutorType);
+$storedInstId = !empty($profile['institution_id']) ? (string) (int) $profile['institution_id'] : '';
+$storedInstOther = (string) ($profile['institution_other'] ?? '');
+$defaultInstChoice = $storedInstId !== '' ? $storedInstId : ($storedInstOther !== '' ? 'other' : '');
+$oldInstChoice = old('institution_choice', $defaultInstChoice);
+$oldInstOther = old('institution_other', $storedInstOther);
+$oldStudentValidUntil = old('student_valid_until', (string) ($profile['student_valid_until'] ?? ''));
+$oldAdultConfirmed = old('is_adult_confirmed', !empty($profile['is_adult_confirmed']) ? '1' : '0') === '1';
+
+$headlinePreview = trim((string) ($badges['headline'] ?? ''));
+$minFutureDate = date('Y-m-d', strtotime('+1 day'));
+$maxYears = defined('STUDENT_MAX_YEARS') ? (int) STUDENT_MAX_YEARS : 6;
+$maxFutureDate = date('Y-m-d', strtotime("+{$maxYears} years"));
 
 $headerEyebrow = 'Tutor settings';
 $headerTitle = 'Tutor profile';
-$headerSubtitle = 'Keep your bio, teaching details, subjects, and hourly rate up to date for students.';
+$headerSubtitle = 'Keep your identity, bio, teaching details, subjects, and hourly rate up to date for students.';
 $headerActionLabel = 'Back to dashboard';
 $headerActionUrl = url('tutor/dashboard');
 $headerActionClass = 'btn btn-outline-primary';
@@ -18,10 +37,179 @@ $headerActionIcon = 'bi-arrow-left';
 require dirname(__DIR__) . '/partials/page-header.php';
 ?>
 
+<!-- Profile Header Identity Preview -->
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4" id="tutorProfileIdentityPreviewWrap">
+    <span class="small text-body-secondary">Public identity preview:</span>
+    <span id="tutorProfileIdentityPreview" class="tc-chip tc-chip-teal">
+        <i class="bi bi-mortarboard me-1" aria-hidden="true"></i>
+        <span id="tutorProfileHeadlineText"><?= e($headlinePreview !== '' ? $headlinePreview : 'Not set yet — complete "Who are you?" below') ?></span>
+    </span>
+</div>
+
 <div class="tc-tutor-profile-page">
     <div class="row g-4 align-items-start">
-        <!-- Left: Sectioned Cards inside Single Form -->
-        <div class="col-12 col-lg-8">
+        <!-- Left: "Who are you?" Card + Sectioned Profile Form -->
+        <div class="col-12 col-lg-8 vstack gap-4">
+            <!-- Step 0: Who are you? (Tutor type, institution, student expiry, 18+ confirmation) -->
+            <section class="card" aria-labelledby="tpWhoAreYouHeading">
+                <div class="card-body p-4">
+                    <span class="tc-eyebrow mb-1">Identity &amp; eligibility</span>
+                    <h2 id="tpWhoAreYouHeading" class="tc-section-serif h4 mb-1">Who are you?</h2>
+                    <p class="small text-muted mb-3">
+                        Your tutor type and institution appear on your public profile so students know your academic background.
+                    </p>
+
+                    <form
+                        method="POST"
+                        action="<?= e(url('tutor/type')) ?>"
+                        id="tutorTypeForm"
+                        data-was-verified="<?= $isVerified ? '1' : '0' ?>"
+                        data-orig-type="<?= e($storedTutorType) ?>"
+                        data-orig-institution="<?= e($defaultInstChoice) ?>"
+                        data-orig-other="<?= e($storedInstOther) ?>"
+                        novalidate
+                    >
+                        <?= csrf_field() ?>
+
+                        <!-- Two selectable cards backed by visually hidden radios -->
+                        <fieldset class="mb-3">
+                            <legend class="form-label small fw-semibold mb-2">Select your tutor type <span class="text-danger" aria-hidden="true">*</span></legend>
+                            <div class="row g-2">
+                                <div class="col-12 col-sm-6">
+                                    <input
+                                        type="radio"
+                                        class="visually-hidden tc-role-radio"
+                                        name="tutor_type"
+                                        id="tutorTypeTeacher"
+                                        value="teacher"
+                                        <?= $oldTutorType === 'teacher' ? 'checked' : '' ?>
+                                        required
+                                    >
+                                    <label for="tutorTypeTeacher" class="tc-role-card">
+                                        <span class="tc-role-card-top">
+                                            <span class="tc-role-card-icon" aria-hidden="true">
+                                                <i class="bi bi-briefcase"></i>
+                                            </span>
+                                            <i class="bi bi-check-circle-fill tc-role-card-check" aria-hidden="true"></i>
+                                        </span>
+                                        <span class="tc-role-card-title">Teacher</span>
+                                        <span class="tc-role-card-desc">Faculty or educator working at an institution</span>
+                                    </label>
+                                </div>
+
+                                <div class="col-12 col-sm-6">
+                                    <input
+                                        type="radio"
+                                        class="visually-hidden tc-role-radio"
+                                        name="tutor_type"
+                                        id="tutorTypeStudent"
+                                        value="student"
+                                        <?= $oldTutorType === 'student' ? 'checked' : '' ?>
+                                        required
+                                    >
+                                    <label for="tutorTypeStudent" class="tc-role-card">
+                                        <span class="tc-role-card-top">
+                                            <span class="tc-role-card-icon" aria-hidden="true">
+                                                <i class="bi bi-mortarboard"></i>
+                                            </span>
+                                            <i class="bi bi-check-circle-fill tc-role-card-check" aria-hidden="true"></i>
+                                        </span>
+                                        <span class="tc-role-card-title">Student tutor</span>
+                                        <span class="tc-role-card-desc">University or college student who tutors</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="invalid-feedback d-block<?= isset($typeErrors['tutor_type']) ? '' : ' d-none' ?>" id="tutorTypeError">
+                                <?= e((string) ($typeErrors['tutor_type'] ?? '')) ?>
+                            </div>
+                        </fieldset>
+
+                        <!-- Institution Select + Other -->
+                        <div class="mb-3">
+                            <label for="tutorInstitutionSelect" class="form-label small fw-semibold">
+                                Institution <span class="text-danger" aria-hidden="true">*</span>
+                            </label>
+                            <select
+                                class="form-select<?= isset($typeErrors['institution_choice']) ? ' is-invalid' : '' ?>"
+                                id="tutorInstitutionSelect"
+                                name="institution_choice"
+                                required
+                            >
+                                <option value="">Select your institution...</option>
+                                <?php foreach ($institutions as $inst): ?>
+                                    <?php $iid = (string) (int) $inst['id']; ?>
+                                    <option value="<?= e($iid) ?>" <?= $oldInstChoice === $iid ? 'selected' : '' ?>>
+                                        <?= e((string) $inst['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                                <option value="other" <?= $oldInstChoice === 'other' ? 'selected' : '' ?>>Other (enter manually)</option>
+                            </select>
+                            <div class="invalid-feedback" id="tutorInstitutionError"><?= e((string) ($typeErrors['institution_choice'] ?? '')) ?></div>
+                        </div>
+
+                        <div class="mb-3<?= $oldInstChoice === 'other' ? '' : ' d-none' ?>" id="tutorInstitutionOtherWrap">
+                            <label for="tutorInstitutionOther" class="form-label small fw-semibold">
+                                Institution name <span class="text-danger" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                class="form-control<?= isset($typeErrors['institution_other']) ? ' is-invalid' : '' ?>"
+                                id="tutorInstitutionOther"
+                                name="institution_other"
+                                maxlength="150"
+                                value="<?= e($oldInstOther) ?>"
+                                placeholder="e.g. Chittagong College"
+                            >
+                            <div class="invalid-feedback" id="tutorInstitutionOtherError"><?= e((string) ($typeErrors['institution_other'] ?? '')) ?></div>
+                            <div class="form-text">Institutions entered manually are reviewed by an administrator.</div>
+                        </div>
+
+                        <!-- Student status valid until (Student tutor only) -->
+                        <div class="mb-3<?= $oldTutorType === 'student' ? '' : ' d-none' ?>" id="studentValidUntilWrap">
+                            <label for="studentValidUntil" class="form-label small fw-semibold">
+                                Student status valid until <span class="text-danger" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                                type="date"
+                                class="form-control<?= isset($typeErrors['student_valid_until']) ? ' is-invalid' : '' ?>"
+                                id="studentValidUntil"
+                                name="student_valid_until"
+                                min="<?= e($minFutureDate) ?>"
+                                max="<?= e($maxFutureDate) ?>"
+                                value="<?= e($oldStudentValidUntil) ?>"
+                            >
+                            <div class="invalid-feedback" id="studentValidUntilError"><?= e((string) ($typeErrors['student_valid_until'] ?? '')) ?></div>
+                            <div class="form-text">Must be a future date (up to <?= $maxYears ?> years ahead). Student verification expires after this date.</div>
+                        </div>
+
+                        <!-- 18+ Confirmation -->
+                        <div class="form-check mb-3">
+                            <input
+                                class="form-check-input<?= isset($typeErrors['is_adult_confirmed']) ? ' is-invalid' : '' ?>"
+                                type="checkbox"
+                                value="1"
+                                id="tutorAdultConfirm"
+                                name="is_adult_confirmed"
+                                <?= $oldAdultConfirmed ? 'checked' : '' ?>
+                                required
+                            >
+                            <label class="form-check-label small" for="tutorAdultConfirm">
+                                I confirm that I am <strong>18 years or older</strong>.
+                            </label>
+                            <div class="invalid-feedback" id="tutorAdultConfirmError">
+                                <?= e((string) ($typeErrors['is_adult_confirmed'] ?? 'You must confirm that you are 18 years or older.')) ?>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" id="saveTutorTypeBtn" class="btn btn-primary">
+                                <i class="bi bi-check2 me-1" aria-hidden="true"></i>Save identity
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
             <form method="POST" action="<?= e(url('tutor/profile')) ?>" id="tutorProfileFormPage" class="vstack gap-4" novalidate>
                 <?= csrf_field() ?>
 
@@ -247,4 +435,31 @@ require dirname(__DIR__) . '/partials/page-header.php';
     </div>
 </div>
 
+<!-- Verification Reset Warning Modal -->
+<div class="modal fade" id="resetVerificationModal" tabindex="-1" aria-labelledby="resetVerificationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content tc-modal">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h2 class="modal-title h5 tc-serif-title" id="resetVerificationModalLabel">Reset verification status?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">
+                    Changing your <strong>tutor type</strong> or <strong>institution</strong> after verification will reset your verification status to <strong>Unverified</strong>.
+                </p>
+                <p class="small text-body-secondary mb-0">
+                    Your profile will be hidden from public search until you complete institution verification again. Do you want to continue?
+                </p>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmResetVerificationBtn">
+                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Continue &amp; reset
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="<?= e(asset('js/tutor.js')) ?>"></script>
+<script src="<?= e(asset('js/tutor-type.js')) ?>" defer></script>

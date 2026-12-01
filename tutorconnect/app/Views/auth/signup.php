@@ -247,6 +247,26 @@ if (!in_array($oldRole, ['student', 'tutor'], true)) {
                             <div class="invalid-feedback tc-field-error" id="signupPasswordConfirmError"><?= e($errors['password_confirm'] ?? '') ?></div>
                         </div>
 
+                        <!-- 18+ confirmation required when registering as a Tutor -->
+                        <div class="mb-4<?= $oldRole === 'tutor' ? '' : ' d-none' ?>" id="signupAdultConfirmWrap">
+                            <div class="form-check">
+                                <input
+                                    class="form-check-input<?= isset($errors['is_adult_confirmed']) ? ' is-invalid' : '' ?>"
+                                    type="checkbox"
+                                    value="1"
+                                    id="signupAdultConfirm"
+                                    name="is_adult_confirmed"
+                                    <?= old('is_adult_confirmed') === '1' ? 'checked' : '' ?>
+                                >
+                                <label class="form-check-label small" for="signupAdultConfirm">
+                                    I confirm that I am <strong>18 years or older</strong> (required for tutors).
+                                </label>
+                                <div class="invalid-feedback" id="signupAdultConfirmError">
+                                    <?= e((string) ($errors['is_adult_confirmed'] ?? 'You must confirm that you are 18 years or older to register as a tutor.')) ?>
+                                </div>
+                            </div>
+                        </div>
+
                         <button
                             type="submit"
                             id="signupSubmitBtn"

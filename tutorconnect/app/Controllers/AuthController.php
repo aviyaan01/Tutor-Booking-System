@@ -121,6 +121,7 @@ class AuthController extends Controller
         $password = (string) ($_POST['password'] ?? '');
         $confirm = (string) ($_POST['password_confirm'] ?? '');
         $role = trim((string) ($_POST['role'] ?? 'student'));
+        $isAdultConfirmed = !empty($_POST['is_adult_confirmed']);
 
         $validator = new Validator();
         $validator->validate([
@@ -136,6 +137,10 @@ class AuthController extends Controller
             'password_confirm' => 'required|matches:password',
             'role' => 'required|in:student,tutor',
         ]);
+
+        if ($role === 'tutor' && !$isAdultConfirmed) {
+            $validator->addError('is_adult_confirmed', 'You must confirm that you are 18 years or older to register as a tutor.');
+        }
 
         if ($validator->fails()) {
             $this->failSignup($validator->errors(), $name, $email, $role);
@@ -155,7 +160,9 @@ class AuthController extends Controller
             $pdo->beginTransaction();
             $userId = $userModel->create($name, $email, $passwordHash, $role);
             if ($role === 'tutor') {
-                (new TutorProfile($pdo))->createDefault($userId);
+                $tpModel = new TutorProfile($pdo);
+                $tpModel->createDefault($userId);
+                $tpModel->saveVerificationState($userId, ['is_adult_confirmed' => 1]);
             }
             $pdo->commit();
 

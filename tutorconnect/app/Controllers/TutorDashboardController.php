@@ -10,11 +10,13 @@ use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Availability;
 use App\Models\Booking;
+use App\Models\Institution;
 use App\Models\Slot;
 use App\Models\Subject;
 use App\Models\TutorProfile;
 use App\Models\User;
 use App\Services\FileUploader;
+use App\Services\VerificationStatus;
 use DateTimeImmutable;
 
 class TutorDashboardController extends Controller
@@ -63,8 +65,23 @@ class TutorDashboardController extends Controller
             }
 
             $subjects = (new Subject())->allActive();
+            $institutions = [];
+            $verifDetails = [];
+            $badges = [];
+            try {
+                $institutions = (new Institution())->activeList();
+                $verifDetails = $profileModel->findVerificationDetails((int) $tutor['id']);
+                $profile = array_merge($profile, $verifDetails);
+                $badges = $profileModel->badges((int) $tutor['id']);
+            } catch (\Throwable $ve) {
+                log_error('TutorDashboardController::showProfile verification details skipped', $ve);
+            }
+
             $errors = Session::get('_tutor_profile_errors', []);
             Session::remove('_tutor_profile_errors');
+
+            $typeErrors = Session::get('_tutor_type_errors', []);
+            Session::remove('_tutor_type_errors');
 
             $oldSubjectIds = Session::get('_tutor_profile_old_subjects', null);
             Session::remove('_tutor_profile_old_subjects');
@@ -76,8 +93,11 @@ class TutorDashboardController extends Controller
                 'pageTitle' => 'Tutor Profile Setup',
                 'profile' => $profile,
                 'subjects' => $subjects,
+                'institutions' => $institutions,
+                'badges' => $badges,
                 'selectedSubjectIds' => $selectedSubjectIds,
                 'errors' => is_array($errors) ? $errors : [],
+                'typeErrors' => is_array($typeErrors) ? $typeErrors : [],
             ]);
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::showProfile failed', $e);
@@ -483,6 +503,190 @@ class TutorDashboardController extends Controller
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::apiDeleteAvailability failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    /**
+     * POST /tutor/type — normal form fallback for saving tutor type, institution, student expiry, and 18+ confirmation.
+     */
+    public function saveType(): void
+    {
+        $tutor = $this->requireRole(['tutor'], false);
+        $this->requireCsrf(false);
+
+        $result = $this->processTutorTypeUpdate((int) $tutor['id'], $_POST);
+        if (!$result['ok']) {
+            Session::set('_tutor_type_errors', $result['errors']);
+            flash_old($result['old']);
+            flash('error', reset($result['errors']) ?: 'Please check your tutor type details.');
+            $this->redirect('tutor/profile');
+        }
+
+        flash('success', $result['message']);
+        $this->redirect('tutor/profile');
+    }
+
+    /**
+     * POST /api/tutor/type — Fetch JSON endpoint for saving tutor type & institution with verification reset warning support.
+     */
+    public function apiSaveType(): void
+    {
+        $tutor = $this->requireRole(['tutor'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        $input = !empty($body) ? $body : $_POST;
+        $result = $this->processTutorTypeUpdate((int) $tutor['id'], $input);
+
+        if (!$result['ok']) {
+            $firstError = reset($result['errors']) ?: 'Please check the form fields.';
+            $this->json(false, $firstError, ['errors' => $result['errors']], 422);
+        }
+
+        $this->json(true, $result['message'], $result['data'], 200);
+    }
+
+    /**
+     * Shared validation and persistence for tutor type, institution, student validity date, and 18+ confirmation.
+     * Resets verification_status to 'unverified' (and verified = 0) if type or institution changes after verification.
+     *
+     * @return array{ok:bool, message:string, errors:array<string,string>, old:array<string,mixed>, data:array<string,mixed>}
+     */
+    private function processTutorTypeUpdate(int $tutorId, array $input): array
+    {
+        $tutorType = strtolower(trim((string) ($input['tutor_type'] ?? '')));
+        $institutionChoice = trim((string) ($input['institution_choice'] ?? ($input['institution_id'] ?? '')));
+        $institutionOther = trim((string) ($input['institution_other'] ?? ''));
+        $studentValidUntil = trim((string) ($input['student_valid_until'] ?? ''));
+        $isAdultRaw = $input['is_adult_confirmed'] ?? false;
+        $isAdultConfirmed = ($isAdultRaw === true || $isAdultRaw === 1 || $isAdultRaw === '1' || $isAdultRaw === 'on' || $isAdultRaw === 'true');
+
+        $errors = [];
+
+        if (!in_array($tutorType, ['teacher', 'student'], true)) {
+            $errors['tutor_type'] = 'Please select whether you are a Teacher or a Student tutor.';
+        }
+
+        $institutionId = null;
+        $resolvedInstitutionName = '';
+        if ($institutionChoice === '' || $institutionChoice === '0') {
+            $errors['institution_choice'] = 'Please select your institution (or choose Other).';
+        } elseif (strtolower($institutionChoice) === 'other') {
+            $otherLen = mb_strlen($institutionOther);
+            if ($otherLen < 2 || $otherLen > 150) {
+                $errors['institution_other'] = 'Please enter your institution name (2–150 characters).';
+            } else {
+                $resolvedInstitutionName = $institutionOther;
+            }
+        } elseif (ctype_digit($institutionChoice) && (int) $institutionChoice > 0) {
+            $inst = (new Institution())->findById((int) $institutionChoice);
+            if (!$inst || empty($inst['is_active'])) {
+                $errors['institution_choice'] = 'Selected institution is not available.';
+            } else {
+                $institutionId = (int) $inst['id'];
+                $institutionOther = '';
+                $resolvedInstitutionName = (string) $inst['name'];
+            }
+        } else {
+            $errors['institution_choice'] = 'Please choose a valid institution.';
+        }
+
+        $cleanValidUntil = null;
+        if ($tutorType === 'student') {
+            $maxYears = defined('STUDENT_MAX_YEARS') ? (int) STUDENT_MAX_YEARS : 6;
+            $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $studentValidUntil);
+            $today = new DateTimeImmutable('today');
+            $maxDate = $today->modify("+{$maxYears} years");
+
+            if ($studentValidUntil === '' || !$dt || $dt->format('Y-m-d') !== $studentValidUntil) {
+                $errors['student_valid_until'] = 'Please enter a valid graduation/student expiry date (YYYY-MM-DD).';
+            } elseif ($dt <= $today) {
+                $errors['student_valid_until'] = 'Student status valid-until date must be in the future.';
+            } elseif ($dt > $maxDate) {
+                $errors['student_valid_until'] = "Student status valid-until date cannot be more than {$maxYears} years ahead.";
+            } else {
+                $cleanValidUntil = $dt->format('Y-m-d');
+            }
+        }
+
+        if (!$isAdultConfirmed) {
+            $errors['is_adult_confirmed'] = 'You must confirm that you are 18 years or older to be a tutor.';
+        }
+
+        $old = [
+            'tutor_type' => $tutorType,
+            'institution_choice' => $institutionChoice,
+            'institution_other' => $institutionOther,
+            'student_valid_until' => $studentValidUntil,
+            'is_adult_confirmed' => $isAdultConfirmed ? '1' : '0',
+        ];
+
+        if (!empty($errors)) {
+            return ['ok' => false, 'message' => '', 'errors' => $errors, 'old' => $old, 'data' => []];
+        }
+
+        try {
+            $profileModel = new TutorProfile();
+            $current = $profileModel->findVerificationDetails($tutorId);
+
+            $prevType = (string) ($current['tutor_type'] ?? '');
+            $prevInstId = $current['institution_id'] !== null ? (int) $current['institution_id'] : null;
+            $prevInstOther = trim((string) ($current['institution_other'] ?? ''));
+            $prevStatus = (string) ($current['verification_status'] ?? VerificationStatus::UNVERIFIED);
+            $wasVerified = ($prevStatus === VerificationStatus::VERIFIED || (int) ($current['verified'] ?? 0) === 1);
+
+            $identityChanged = ($prevType !== $tutorType)
+                || ($prevInstId !== $institutionId)
+                || ($institutionId === null && strcasecmp($prevInstOther, $institutionOther) !== 0);
+
+            $profileModel->saveTypeAndInstitution(
+                $tutorId,
+                $tutorType,
+                $institutionId,
+                $institutionId === null ? $institutionOther : null,
+                $current['institution_email'] ?? null,
+                $cleanValidUntil,
+                true
+            );
+
+            $resetOccurred = false;
+            if ($wasVerified && $identityChanged) {
+                $profileModel->resetVerificationOnIdentityChange($tutorId);
+                $resetOccurred = true;
+            }
+
+            $badges = $profileModel->badges($tutorId);
+            $msg = $resetOccurred
+                ? 'Tutor identity updated. Your verification status has been reset to Unverified — please re-verify to appear in public search.'
+                : 'Tutor type and institution saved.';
+
+            return [
+                'ok' => true,
+                'message' => $msg,
+                'errors' => [],
+                'old' => $old,
+                'data' => [
+                    'tutor_type' => $tutorType,
+                    'institution_id' => $institutionId,
+                    'institution_other' => $institutionId === null ? $institutionOther : null,
+                    'institution_name' => $resolvedInstitutionName,
+                    'student_valid_until' => $cleanValidUntil,
+                    'is_adult_confirmed' => true,
+                    'verification_status' => $badges['verification_status'],
+                    'verified' => $badges['verification_status'] === VerificationStatus::VERIFIED ? 1 : 0,
+                    'headline' => $badges['headline'],
+                    'reset_occurred' => $resetOccurred,
+                ],
+            ];
+        } catch (\Throwable $e) {
+            log_error('TutorDashboardController::processTutorTypeUpdate failed', $e);
+            return [
+                'ok' => false,
+                'message' => '',
+                'errors' => ['general' => 'Something went wrong while saving your details. Please try again.'],
+                'old' => $old,
+                'data' => [],
+            ];
         }
     }
 }
