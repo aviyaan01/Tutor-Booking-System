@@ -354,6 +354,7 @@
         try {
             const response = await fetch(buildUrl('api/admin/stats'), {
                 method: 'GET',
+                cache: 'no-store',
                 headers: {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
@@ -404,4 +405,13 @@
     }
 
     loadAdminStats();
+
+    // Live sync: refresh stats when returning to tab or every 15s while visible
+    const syncStats = () => {
+        if (document.visibilityState !== 'visible') return;
+        loadAdminStats();
+    };
+    setInterval(syncStats, 15000);
+    document.addEventListener('visibilitychange', syncStats);
+    window.addEventListener('focus', syncStats);
 })();

@@ -36,6 +36,12 @@ $activeAdminNav = $activeAdminNav ?? 'verification';
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
+                            <button type="button" class="nav-link" data-queue-status="unverified" role="tab" aria-selected="false">
+                                <span>Unverified</span>
+                                <span class="tc-pill-count" id="tabCountUnverified">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
                             <button type="button" class="nav-link" data-queue-status="verified" role="tab" aria-selected="false">
                                 <span>Verified</span>
                                 <span class="tc-pill-count" id="tabCountVerified">0</span>

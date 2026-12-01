@@ -25,6 +25,7 @@
 
     const countEls = {
         pending: document.getElementById('tabCountPending'),
+        unverified: document.getElementById('tabCountUnverified'),
         verified: document.getElementById('tabCountVerified'),
         rejected: document.getElementById('tabCountRejected'),
         expired: document.getElementById('tabCountExpired'),
@@ -80,6 +81,7 @@
 
     const EMPTY_COPY = {
         pending: ['No pending verifications', 'You are all caught up! New tutor submissions will appear here for review.'],
+        unverified: ['No unverified tutors', 'Newly signed-up tutors who have not submitted verification yet appear here.'],
         verified: ['No verified tutors found', 'Try adjusting your search query or approve pending submissions.'],
         rejected: ['No rejected submissions', 'Tutors whose verification was declined or revoked appear here.'],
         expired: ['No expired student verifications', 'Student tutors whose validity date has passed appear here.'],
@@ -335,8 +337,12 @@
             badgesWrap.innerHTML = '';
             const addBadge = (label, ok) => {
                 const sp = document.createElement('span');
-                sp.className = ok ? 'tc-badge tc-badge-confirmed' : 'tc-badge tc-badge-pending';
-                sp.textContent = label;
+                sp.className = ok ? 'tc-status-chip tc-status-chip-done' : 'tc-status-chip tc-status-chip-todo';
+                const ic = document.createElement('i');
+                ic.className = ok ? 'bi bi-check-circle-fill' : 'bi bi-hourglass-split';
+                ic.setAttribute('aria-hidden', 'true');
+                sp.appendChild(ic);
+                sp.appendChild(document.createTextNode(label));
                 badgesWrap.appendChild(sp);
             };
             if (badges.fully_verified) addBadge('Fully verified', true);
@@ -418,11 +424,11 @@
                     const right = document.createElement('div');
                     right.className = 'd-flex align-items-center gap-2';
                     const badge = document.createElement('span');
-                    badge.className = 'tc-badge ' + (
-                        doc.status === 'approved' ? 'tc-badge-confirmed'
-                            : (doc.status === 'rejected' ? 'tc-badge-cancelled' : 'tc-badge-pending')
+                    badge.className = 'tc-status-chip ' + (
+                        doc.status === 'approved' ? 'tc-status-chip-done'
+                            : (doc.status === 'rejected' ? 'tc-status-chip-rejected' : 'tc-status-chip-pending')
                     );
-                    badge.textContent = doc.status;
+                    badge.textContent = doc.status.charAt(0).toUpperCase() + doc.status.slice(1);
                     right.appendChild(badge);
 
                     if (doc.has_file && doc.view_url) {
@@ -598,4 +604,14 @@
     });
 
     loadQueue();
+
+    // Live sync: refresh verification queue when returning to tab or every 15s while visible (skip while modal open)
+    const syncQueue = () => {
+        if (document.visibilityState !== 'visible') return;
+        if (document.querySelector('.modal.show')) return;
+        loadQueue();
+    };
+    setInterval(syncQueue, 15000);
+    document.addEventListener('visibilitychange', syncQueue);
+    window.addEventListener('focus', syncQueue);
 })();

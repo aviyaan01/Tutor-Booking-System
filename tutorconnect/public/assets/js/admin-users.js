@@ -393,7 +393,7 @@
         loadUsers(1);
     }
 
-    async function loadUsers(targetPage = 1) {
+    async function loadUsers(targetPage = 1, silent = false) {
         currentPage = Math.max(1, targetPage);
         if (activeAbort) activeAbort.abort();
         activeAbort = new AbortController();
@@ -404,11 +404,14 @@
         params.set('status', statusSelect?.value || '');
         params.set('page', String(currentPage));
 
-        renderLoading();
+        if (!silent) {
+            renderLoading();
+        }
 
         try {
             const response = await fetch(buildUrl(`api/admin/users?${params.toString()}`), {
                 method: 'GET',
+                cache: 'no-store',
                 headers: {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
@@ -577,4 +580,14 @@
     if (clearBtn) clearBtn.addEventListener('click', resetFilters);
 
     loadUsers(1);
+
+    // Live sync: refresh users when returning to tab or every 15s while visible (skip while modal open)
+    const syncUsers = () => {
+        if (document.visibilityState !== 'visible') return;
+        if (document.querySelector('.modal.show')) return;
+        loadUsers(currentPage, true);
+    };
+    setInterval(syncUsers, 15000);
+    document.addEventListener('visibilitychange', syncUsers);
+    window.addEventListener('focus', syncUsers);
 })();

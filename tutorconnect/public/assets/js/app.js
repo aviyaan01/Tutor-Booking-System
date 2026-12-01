@@ -29,6 +29,26 @@
 
     window.CURRENCY_SYMBOL = currencySymbol;
     window.formatMoney = formatMoney;
+
+    // Ensure Bootstrap modals are direct children of <body> so no parent stacking context traps them behind .modal-backdrop
+    function hoistModalsToBody() {
+        document.querySelectorAll('main .modal').forEach((modalEl) => {
+            if (modalEl.parentElement !== document.body) {
+                document.body.appendChild(modalEl);
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', hoistModalsToBody);
+    } else {
+        hoistModalsToBody();
+    }
+    document.addEventListener('show.bs.modal', (event) => {
+        const modalEl = event.target;
+        if (modalEl && modalEl.parentElement !== document.body) {
+            document.body.appendChild(modalEl);
+        }
+    });
     const toastContainer = document.getElementById('toastContainer');
     let activeRequests = 0;
 

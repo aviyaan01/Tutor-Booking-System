@@ -18,7 +18,7 @@ use PDO;
 
 class AdminVerificationController extends Controller
 {
-    private const QUEUE_TABS = ['pending', 'verified', 'rejected', 'expired'];
+    private const QUEUE_TABS = ['pending', 'unverified', 'verified', 'rejected', 'expired'];
     private const PER_PAGE = 10;
 
     /**
