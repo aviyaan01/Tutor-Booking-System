@@ -81,6 +81,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/notifications/read', 'Api\NotificationApiController@markRead');
 
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
+    $router->get('/tutor/course-stats', 'TutorCourseController@apiCourseStats');
     $router->post('/tutor/availability', 'TutorDashboardController@apiAddAvailability');
     $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');
     $router->post('/tutor/availability/{id}/delete', 'TutorDashboardController@apiDeleteAvailability');

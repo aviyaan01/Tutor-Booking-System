@@ -317,6 +317,23 @@ class TutorCourseController extends Controller
     }
 
     /**
+     * GET /api/tutor/course-stats — return course enrollment & revenue analytics for the logged-in tutor.
+     */
+    public function apiCourseStats(): void
+    {
+        $user = $this->requireRole(['tutor'], true);
+
+        try {
+            $commission = defined('COMMISSION_PERCENT') ? (float) COMMISSION_PERCENT : 10.0;
+            $stats = (new Course())->getTutorCourseStats((int) $user['id'], $commission);
+            $this->json(true, 'Course stats loaded.', $stats, 200);
+        } catch (\Throwable $e) {
+            log_error('TutorCourseController::apiCourseStats failed', $e);
+            $this->json(false, 'Could not load course earnings.', null, 500);
+        }
+    }
+
+    /**
      * Validate course create/edit form input.
      *
      * @return array{data: array<string, mixed>, errors: array<string, string>, old: array<string, mixed>}

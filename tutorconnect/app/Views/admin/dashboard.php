@@ -95,6 +95,18 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
                     </div>
                 </a>
             </div>
+
+            <div class="col-6 col-md-4">
+                <a href="<?= e(url('admin/courses')) ?>" class="text-decoration-none d-block h-100">
+                    <div class="tc-stat tc-stat-success h-100">
+                        <div class="tc-stat-value" id="statCourseRevenue" data-stat-key="total_course_revenue">
+                            <span class="tc-skeleton tc-skeleton-stat tc-skeleton-stat-wide"></span>
+                        </div>
+                        <div class="tc-stat-label">Course revenue</div>
+                        <div class="small text-body-secondary mt-1" id="statCourseEnrollments">&mdash; enrollments</div>
+                    </div>
+                </a>
+            </div>
         </div>
 
         <!-- Charts Row -->

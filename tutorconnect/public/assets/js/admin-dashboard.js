@@ -34,7 +34,9 @@
         completed_bookings: document.getElementById('statCompletedBookings'),
         total_revenue: document.getElementById('statTotalRevenue'),
         pending_courses: document.getElementById('statPendingCourses'),
+        total_course_revenue: document.getElementById('statCourseRevenue'),
     };
+    const statCourseEnrollmentsEl = document.getElementById('statCourseEnrollments');
 
     let isLoading = false;
     let dailyChart = null;
@@ -283,10 +285,15 @@
 
         Object.entries(statElements).forEach(([key, el]) => {
             if (!el) return;
-            el.textContent = key === 'total_revenue'
+            el.textContent = (key === 'total_revenue' || key === 'total_course_revenue')
                 ? formatCurrency(data[key])
                 : formatInteger(data[key]);
         });
+
+        if (statCourseEnrollmentsEl) {
+            const enr = Number(data.total_course_enrollments || 0);
+            statCourseEnrollmentsEl.textContent = `${formatInteger(enr)} ${enr === 1 ? 'enrollment' : 'enrollments'}`;
+        }
 
         if (sidebarPendingBadge) {
             const pending = Number(data.pending_verifications || 0);

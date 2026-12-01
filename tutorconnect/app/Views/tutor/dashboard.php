@@ -378,4 +378,114 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
 <?php require __DIR__ . '/../partials/booking_history.php'; ?>
 
+<!-- Course Earnings Section (populated via GET /api/tutor/course-stats) -->
+<?php $commissionPct = defined('COMMISSION_PERCENT') ? (int) COMMISSION_PERCENT : 10; ?>
+<section id="tutorCourseEarningsSection" class="mt-5 mb-4" aria-labelledby="courseEarningsHeading">
+    <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2 mb-3">
+        <div>
+            <span class="tc-eyebrow mb-1">Recorded courses</span>
+            <h2 id="courseEarningsHeading" class="tc-section-serif h4 mb-0">Course earnings</h2>
+        </div>
+        <a href="<?= e(url('tutor/courses')) ?>" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-collection-play me-1" aria-hidden="true"></i>Manage courses
+        </a>
+    </div>
+
+    <!-- 3 Course Stat Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <div class="tc-stat h-100">
+                <div class="tc-stat-value" id="statCourseCount">
+                    <span class="tc-skeleton tc-skeleton-stat"></span>
+                </div>
+                <div class="tc-stat-label">Courses</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="tc-stat tc-stat-success h-100">
+                <div class="tc-stat-value" id="statCourseStudents">
+                    <span class="tc-skeleton tc-skeleton-stat"></span>
+                </div>
+                <div class="tc-stat-label">Students enrolled</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="tc-stat tc-stat-coral h-100">
+                <div class="tc-stat-value" id="statCourseGrossRevenue">
+                    <span class="tc-skeleton tc-skeleton-stat tc-skeleton-stat-wide"></span>
+                </div>
+                <div class="tc-stat-label">Gross course revenue</div>
+                <div id="statCourseNetEarnings" class="small text-body-secondary mt-1">
+                    Your earnings (after <?= $commissionPct ?>% platform fee): &mdash;
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bar Chart + Per-Course Sales Table -->
+    <div class="row g-4">
+        <div class="col-12 col-xl-6">
+            <div class="card tc-card h-100">
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <h3 class="tc-section-serif h5 mb-1">Course revenue per day</h3>
+                        <p class="small text-body-secondary mb-0">Last 14 days (UTC, gross sales)</p>
+                    </div>
+                    <div id="courseRevenueChartSkeleton" class="py-3" aria-hidden="true">
+                        <span class="tc-skeleton w-100 d-block mb-2" style="height: 220px; border-radius: 14px;"></span>
+                        <span class="tc-skeleton tc-skeleton-line tc-skeleton-sm w-50"></span>
+                    </div>
+                    <div id="courseRevenueChartWrap" class="tc-chart-container d-none">
+                        <canvas id="tutorCourseRevenueChart" role="img" aria-label="Bar chart of course sales revenue per day over the last 14 days"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="card tc-card h-100 overflow-hidden">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="mb-3">
+                        <h3 class="tc-section-serif h5 mb-1">Per-course sales</h3>
+                        <p class="small text-body-secondary mb-0">
+                            Enrollments, gross revenue, and your net earnings (after <?= $commissionPct ?>% platform fee)
+                        </p>
+                    </div>
+
+                    <div id="perCourseSalesEmpty" class="tc-empty-state text-center py-4 px-3 my-auto d-none">
+                        <div class="tc-state-icon mx-auto mb-2" aria-hidden="true">
+                            <i class="bi bi-collection-play"></i>
+                        </div>
+                        <p class="small text-body-secondary mb-3">You have not created any courses yet.</p>
+                        <a href="<?= e(url('tutor/courses/create')) ?>" class="btn btn-sm btn-primary">Create a course</a>
+                    </div>
+
+                    <div id="perCourseSalesTableWrap" class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 tc-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Course</th>
+                                    <th scope="col">Students</th>
+                                    <th scope="col">Gross</th>
+                                    <th scope="col">Your earnings</th>
+                                </tr>
+                            </thead>
+                            <tbody id="perCourseSalesTbody">
+                                <tr class="placeholder-glow">
+                                    <td><span class="placeholder col-8"></span></td>
+                                    <td><span class="placeholder col-4"></span></td>
+                                    <td><span class="placeholder col-5"></span></td>
+                                    <td><span class="placeholder col-5"></span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="<?= e(url('assets/js/tutor-dashboard.js')) ?>"></script>
+<script src="<?= e(asset('js/tutor-course-stats.js')) ?>" defer></script>

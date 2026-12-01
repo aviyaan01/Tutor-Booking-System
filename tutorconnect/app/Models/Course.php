@@ -307,6 +307,124 @@ class Course extends Model
     }
 
     /**
+     * Aggregate platform-wide course metrics for the admin dashboard.
+     *
+     * @return array{pending_courses: int, total_course_revenue: float, total_course_enrollments: int}
+     */
+    public function getAdminCourseStats(): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT
+                (SELECT COUNT(*) FROM courses WHERE status = ?) AS pending_courses,
+                (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = ?) AS total_course_revenue,
+                (SELECT COUNT(*) FROM enrollments) AS total_course_enrollments'
+        );
+        $stmt->execute(['pending', 'paid']);
+        $row = $stmt->fetch() ?: [];
+
+        return [
+            'pending_courses' => (int) ($row['pending_courses'] ?? 0),
+            'total_course_revenue' => round((float) ($row['total_course_revenue'] ?? 0), 2),
+            'total_course_enrollments' => (int) ($row['total_course_enrollments'] ?? 0),
+        ];
+    }
+
+    /**
+     * Aggregate course sales & enrollment stats for a single tutor, including a 14-day zero-filled
+     * revenue series and per-course breakdown (gross + net after platform commission).
+     *
+     * @return array{
+     *   total_courses: int,
+     *   total_enrollments: int,
+     *   total_revenue: float,
+     *   commission_percent: float,
+     *   net_earnings: float,
+     *   per_course: array<int, array<string, mixed>>,
+     *   revenue_per_day: array<int, array{date: string, revenue: float}>
+     * }
+     */
+    public function getTutorCourseStats(int $tutorId, float $commissionPercent = 10.0): array
+    {
+        $commission = max(0.0, min(100.0, $commissionPercent));
+        $keepRatio = (100.0 - $commission) / 100.0;
+
+        // Per-course breakdown (enrollments + paid payments sum)
+        $perCourseStmt = $this->db()->prepare(
+            'SELECT c.id AS course_id, c.title, c.status, c.price,
+                    (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollments,
+                    (SELECT COALESCE(SUM(p.amount), 0)
+                     FROM payments p
+                     WHERE p.course_id = c.id AND p.status = ?) AS gross_revenue
+             FROM courses c
+             WHERE c.tutor_id = ?
+             ORDER BY gross_revenue DESC, enrollments DESC, c.id DESC'
+        );
+        $perCourseStmt->execute(['paid', $tutorId]);
+
+        $perCourse = [];
+        $totalEnrollments = 0;
+        $totalRevenue = 0.0;
+
+        foreach ($perCourseStmt->fetchAll() as $row) {
+            $enrollments = (int) ($row['enrollments'] ?? 0);
+            $gross = round((float) ($row['gross_revenue'] ?? 0), 2);
+            $net = round($gross * $keepRatio, 2);
+
+            $totalEnrollments += $enrollments;
+            $totalRevenue += $gross;
+
+            $perCourse[] = [
+                'course_id' => (int) $row['course_id'],
+                'title' => (string) $row['title'],
+                'status' => (string) $row['status'],
+                'price' => round((float) $row['price'], 2),
+                'enrollments' => $enrollments,
+                'gross_revenue' => $gross,
+                'net_earnings' => $net,
+            ];
+        }
+
+        $totalRevenue = round($totalRevenue, 2);
+        $netEarnings = round($totalRevenue * $keepRatio, 2);
+
+        // Revenue per day for the last 14 days (UTC), zero-filled
+        $startDate = gmdate('Y-m-d', strtotime('-13 days'));
+        $dailyStmt = $this->db()->prepare(
+            'SELECT DATE(p.created_at) AS pay_date, COALESCE(SUM(p.amount), 0) AS day_revenue
+             FROM payments p
+             INNER JOIN courses c ON c.id = p.course_id
+             WHERE c.tutor_id = ? AND p.status = ? AND p.created_at >= ?
+             GROUP BY DATE(p.created_at)
+             ORDER BY pay_date ASC'
+        );
+        $dailyStmt->execute([$tutorId, 'paid', $startDate . ' 00:00:00']);
+
+        $byDate = [];
+        foreach ($dailyStmt->fetchAll() as $dRow) {
+            $byDate[(string) $dRow['pay_date']] = round((float) ($dRow['day_revenue'] ?? 0), 2);
+        }
+
+        $revenuePerDay = [];
+        for ($i = 13; $i >= 0; $i--) {
+            $dateKey = gmdate('Y-m-d', strtotime("-{$i} days"));
+            $revenuePerDay[] = [
+                'date' => $dateKey,
+                'revenue' => $byDate[$dateKey] ?? 0.0,
+            ];
+        }
+
+        return [
+            'total_courses' => count($perCourse),
+            'total_enrollments' => $totalEnrollments,
+            'total_revenue' => $totalRevenue,
+            'commission_percent' => $commission,
+            'net_earnings' => $netEarnings,
+            'per_course' => $perCourse,
+            'revenue_per_day' => $revenuePerDay,
+        ];
+    }
+
+    /**
      * Paginated admin moderation list filtered by status (pending|published|rejected) and search query (title or tutor).
      *
      * @return array{

@@ -84,9 +84,14 @@ class AdminController extends Controller
         try {
             $stats = (new Booking())->getAdminStats();
             try {
-                $stats['pending_courses'] = (new Course())->countPending();
+                $courseStats = (new Course())->getAdminCourseStats();
+                $stats['pending_courses'] = $courseStats['pending_courses'];
+                $stats['total_course_revenue'] = $courseStats['total_course_revenue'];
+                $stats['total_course_enrollments'] = $courseStats['total_course_enrollments'];
             } catch (\Throwable $ce) {
                 $stats['pending_courses'] = 0;
+                $stats['total_course_revenue'] = 0.0;
+                $stats['total_course_enrollments'] = 0;
             }
             $this->json(true, 'Stats loaded.', $stats, 200);
         } catch (\Throwable $e) {

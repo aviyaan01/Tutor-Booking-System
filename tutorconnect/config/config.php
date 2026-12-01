@@ -31,6 +31,9 @@ if (!defined('MAX_VIDEO_HEIGHT')) {
 if (!defined('MAX_THUMB_BYTES')) {
     define('MAX_THUMB_BYTES', 2 * 1024 * 1024); // 2 MB
 }
+if (!defined('COMMISSION_PERCENT')) {
+    define('COMMISSION_PERCENT', 10); // Default platform fee % on course sales
+}
 if (!defined('SESSION_TIMEOUT')) {
     define('SESSION_TIMEOUT', 1800); // 30 minutes
 }
@@ -47,6 +50,8 @@ return [
     'MAX_VIDEO_WIDTH' => MAX_VIDEO_WIDTH,
     'MAX_VIDEO_HEIGHT' => MAX_VIDEO_HEIGHT,
     'MAX_THUMB_BYTES' => MAX_THUMB_BYTES,
+    'COMMISSION_PERCENT' => COMMISSION_PERCENT,
+    'commission_percent' => COMMISSION_PERCENT,
     'SESSION_TIMEOUT' => SESSION_TIMEOUT,
     'ITEMS_PER_PAGE' => ITEMS_PER_PAGE,
     'app_name' => APP_NAME,
