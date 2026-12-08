@@ -100,15 +100,24 @@ class Booking extends Model
     public function findById(int $id): ?array
     {
         $hasLoc = $this->hasLocationSchema();
+        $hasSubjects = $this->hasSubjectSchema();
         $locCols = $hasLoc
             ? ", b.venue_type, b.location_id,
                CASE WHEN b.status IN ('confirmed', 'completed') THEN b.meeting_place ELSE NULL END AS meeting_place,
                loc_a.name AS area_name, loc_d.name AS district_name, loc_v.name AS division_name"
             : '';
+        $subjectCol = $hasSubjects
+            ? ", (SELECT sub.name
+                    FROM tutor_subjects ts
+                    INNER JOIN subjects sub ON sub.id = ts.subject_id
+                   WHERE ts.tutor_id = b.tutor_id
+                   ORDER BY sub.name ASC
+                   LIMIT 1) AS subject_name"
+            : '';
         $locJoins = $hasLoc
             ? "LEFT JOIN locations loc_a ON loc_a.id = b.location_id
-               LEFT JOIN locations loc_d ON loc_d.id = loc_a.parent_id
-               LEFT JOIN locations loc_v ON loc_v.id = loc_d.parent_id"
+               LEFT JOIN locations loc_d ON loc_a.parent_id = loc_d.id
+               LEFT JOIN locations loc_v ON loc_d.parent_id = loc_v.id"
             : '';
 
         $stmt = $this->db()->prepare(
@@ -119,7 +128,7 @@ class Booking extends Model
                     s.start_time, s.end_time, s.status AS slot_status,
                     stu.name AS student_name, stu.email AS student_email, stu.avatar AS student_avatar,
                     tut.name AS tutor_name, tut.email AS tutor_email, tut.avatar AS tutor_avatar,
-                    r.id AS review_id, r.rating AS review_rating{$locCols}
+                    r.id AS review_id, r.rating AS review_rating{$locCols}{$subjectCol}
              FROM bookings b
              INNER JOIN availability_slots s ON s.id = b.slot_id
              INNER JOIN users stu ON stu.id = b.student_id
@@ -212,15 +221,24 @@ class Booking extends Model
         }
 
         $hasLoc = $this->hasLocationSchema();
+        $hasSubjects = $this->hasSubjectSchema();
         $locCols = $hasLoc
             ? ", b.venue_type, b.location_id,
                CASE WHEN b.status IN ('confirmed', 'completed') THEN b.meeting_place ELSE NULL END AS meeting_place,
                loc_a.name AS area_name, loc_d.name AS district_name, loc_v.name AS division_name"
             : '';
+        $subjectCol = $hasSubjects
+            ? ", (SELECT sub.name
+                    FROM tutor_subjects ts
+                    INNER JOIN subjects sub ON sub.id = ts.subject_id
+                   WHERE ts.tutor_id = b.tutor_id
+                   ORDER BY sub.name ASC
+                   LIMIT 1) AS subject_name"
+            : '';
         $locJoins = $hasLoc
             ? "LEFT JOIN locations loc_a ON loc_a.id = b.location_id
-               LEFT JOIN locations loc_d ON loc_d.id = loc_a.parent_id
-               LEFT JOIN locations loc_v ON loc_v.id = loc_d.parent_id"
+               LEFT JOIN locations loc_d ON loc_a.parent_id = loc_d.id
+               LEFT JOIN locations loc_v ON loc_d.parent_id = loc_v.id"
             : '';
 
         $stmt = $this->db()->prepare(
@@ -231,7 +249,7 @@ class Booking extends Model
                     s.start_time, s.end_time, s.status AS slot_status,
                     stu.name AS student_name, stu.email AS student_email, stu.avatar AS student_avatar,
                     tut.name AS tutor_name, tut.email AS tutor_email, tut.avatar AS tutor_avatar,
-                    r.id AS review_id, r.rating AS review_rating{$locCols}
+                    r.id AS review_id, r.rating AS review_rating{$locCols}{$subjectCol}
              FROM bookings b
              INNER JOIN availability_slots s ON s.id = b.slot_id
              INNER JOIN users stu ON stu.id = b.student_id
@@ -395,6 +413,17 @@ class Booking extends Model
     {
         try {
             $stmt = $this->db()->prepare('SELECT venue_type, location_id, meeting_place FROM bookings LIMIT 1');
+            $stmt->execute();
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function hasSubjectSchema(): bool
+    {
+        try {
+            $stmt = $this->db()->prepare('SELECT tutor_id FROM tutor_subjects LIMIT 1');
             $stmt->execute();
             return true;
         } catch (\Throwable $e) {

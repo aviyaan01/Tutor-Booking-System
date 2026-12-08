@@ -85,6 +85,9 @@ $headerSubtitle = 'Review incoming requests, manage upcoming sessions, and track
 $headerActionHtml = '<a href="' . e(url('tutor/profile')) . '" class="btn btn-outline-primary">Edit profile</a>'
     . '<a href="' . e(url('tutor/availability')) . '" class="btn btn-primary"><i class="bi bi-calendar-plus" aria-hidden="true"></i><span>Manage availability</span></a>';
 require dirname(__DIR__) . '/partials/page-header.php';
+
+$nextSessionRole = 'tutor';
+require dirname(__DIR__) . '/partials/next_session_hero.php';
 ?>
 
 <!-- 2. Four Stat Cards (.tc-stat with 28x4px top bar: teal, amber, green, coral) -->

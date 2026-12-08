@@ -237,6 +237,139 @@
                 inst?.hide();
             }
         });
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 992 && navDrawerEl.classList.contains('show')) {
+                if (typeof window.bootstrap !== 'undefined' && window.bootstrap.Offcanvas) {
+                    const inst = window.bootstrap.Offcanvas.getInstance(navDrawerEl);
+                    inst?.hide();
+                }
+            }
+        }, { passive: true });
+    }
+
+    // 0c. Navbar subtle shadow only after scroll (passive listener)
+    const siteNavbar = document.querySelector('.tc-navbar');
+    if (siteNavbar) {
+        const syncNavbarShadow = () => {
+            siteNavbar.classList.toggle('is-scrolled', window.scrollY > 8);
+        };
+        syncNavbarShadow();
+        window.addEventListener('scroll', syncNavbarShadow, { passive: true });
+    }
+
+    // 0d. Reveal-on-scroll fade-in using IntersectionObserver (disabled for prefers-reduced-motion)
+    const revealEls = Array.from(document.querySelectorAll('.tc-reveal'));
+    if (revealEls.length > 0) {
+        const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduceMotion || typeof IntersectionObserver === 'undefined') {
+            revealEls.forEach((el) => el.classList.add('is-visible'));
+        } else {
+            document.documentElement.classList.add('tc-reveal-ready');
+            const revealObserver = new IntersectionObserver((entries, observer) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+            revealEls.forEach((el) => revealObserver.observe(el));
+        }
+    }
+
+    // 0e. Dashboard "Next session" hero card: local time, 30s live countdown, Join-now 10-min enable
+    const nextSessionCards = Array.from(document.querySelectorAll('[data-next-session-card]'));
+    if (nextSessionCards.length > 0) {
+        const formatLocalRange = (startDate, endDate) => {
+            try {
+                const startFmt = new Intl.DateTimeFormat(undefined, {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                }).format(startDate);
+                const endFmt = new Intl.DateTimeFormat(undefined, {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                }).format(endDate);
+                return `${startFmt} – ${endFmt}`;
+            } catch (_) {
+                return null;
+            }
+        };
+
+        const formatCountdown = (diffMs, endDiffMs) => {
+            if (endDiffMs <= 0) {
+                return 'Session time passed';
+            }
+            if (diffMs <= 0) {
+                return 'In progress now';
+            }
+            const totalMins = Math.max(1, Math.ceil(diffMs / 60000));
+            const days = Math.floor(totalMins / 1440);
+            const hours = Math.floor((totalMins % 1440) / 60);
+            const mins = totalMins % 60;
+            if (days > 0) {
+                return `Starts in ${days}d ${hours}h`;
+            }
+            if (hours > 0) {
+                return `Starts in ${hours}h ${mins}m`;
+            }
+            return `Starts in ${mins}m`;
+        };
+
+        const syncNextSessionCard = (card) => {
+            const startMs = Date.parse(card.dataset.startIso || '');
+            const endMs = Date.parse(card.dataset.endIso || '');
+            if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return;
+
+            const timeEl = card.querySelector('[data-next-local-time-text]');
+            if (timeEl && !card.dataset.localTimeFormatted) {
+                const formatted = formatLocalRange(new Date(startMs), new Date(endMs));
+                if (formatted) {
+                    timeEl.textContent = formatted;
+                }
+                card.dataset.localTimeFormatted = '1';
+            }
+
+            const nowMs = Date.now();
+            const diffMs = startMs - nowMs;
+            const endDiffMs = endMs - nowMs;
+
+            const countdownTextEl = card.querySelector('[data-next-countdown-text]');
+            if (countdownTextEl) {
+                countdownTextEl.textContent = formatCountdown(diffMs, endDiffMs);
+            }
+
+            const joinBtn = card.querySelector('[data-join-now]');
+            const hintEl = card.querySelector('[data-join-hint]');
+            if (joinBtn) {
+                const meetingLink = joinBtn.dataset.meetingLink || '';
+                const canJoin = meetingLink !== '' && diffMs <= 10 * 60 * 1000 && endDiffMs > 0;
+                if (canJoin) {
+                    joinBtn.classList.remove('disabled');
+                    joinBtn.setAttribute('href', meetingLink);
+                    joinBtn.setAttribute('aria-disabled', 'false');
+                    joinBtn.removeAttribute('tabindex');
+                    if (hintEl) hintEl.textContent = 'Meeting room is open';
+                } else {
+                    joinBtn.classList.add('disabled');
+                    joinBtn.setAttribute('href', '#');
+                    joinBtn.setAttribute('aria-disabled', 'true');
+                    joinBtn.setAttribute('tabindex', '-1');
+                    if (hintEl) {
+                        hintEl.textContent = endDiffMs <= 0
+                            ? 'Session has ended'
+                            : 'Opens 10 min before start';
+                    }
+                }
+            }
+        };
+
+        const tickAll = () => nextSessionCards.forEach(syncNextSessionCard);
+        tickAll();
+        window.setInterval(tickAll, 30000);
     }
 
     // Bootstrap form validation + registration password match validation

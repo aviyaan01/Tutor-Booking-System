@@ -30,6 +30,9 @@ $headerActionUrl = url('tutors');
 $headerActionClass = 'btn btn-primary';
 $headerActionIcon = 'bi-search';
 require dirname(__DIR__) . '/partials/page-header.php';
+
+$nextSessionRole = 'student';
+require dirname(__DIR__) . '/partials/next_session_hero.php';
 ?>
 
 <!-- 2. Four Stat Cards (.tc-stat with 28x4px top bar: teal, amber, green, coral) -->

@@ -73,15 +73,19 @@ if ($userRole === 'tutor') {
 $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubjectsCount) && $pendingSubjectsCount > 0)
     ? $pendingSubjectsCount
     : 0;
+
+$navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
+    ? trim((string) $_GET['q'])
+    : '';
 ?>
 <header class="tc-navbar sticky-top">
     <div class="container tc-container tc-navbar-inner">
-        <!-- Left: 44x44 hamburger button + Brand -->
+        <!-- Left: mobile hamburger + Brand + desktop inline links (>=992px) -->
         <div class="tc-navbar-left">
             <button
                 type="button"
                 id="navDrawerToggle"
-                class="tc-hamburger-btn"
+                class="tc-hamburger-btn d-lg-none"
                 data-bs-toggle="offcanvas"
                 data-bs-target="#tcNavDrawer"
                 aria-controls="tcNavDrawer"
@@ -95,10 +99,89 @@ $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubject
                 <span class="tc-brand-mark" aria-hidden="true">T</span>
                 <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
             </a>
+
+            <nav class="tc-desktop-nav d-none d-lg-flex" aria-label="Primary navigation">
+                <a
+                    class="tc-nav-link<?= $isNavActive('/tutors') ? ' active' : '' ?>"
+                    href="<?= e(url('tutors')) ?>"
+                    <?= $isNavActive('/tutors') ? 'aria-current="page"' : '' ?>
+                >Find tutors</a>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/courses') ? ' active' : '' ?>"
+                    href="<?= e(url('courses')) ?>"
+                    <?= $isNavActive('/courses') ? 'aria-current="page"' : '' ?>
+                >Courses</a>
+                <?php if (!$currentUser): ?>
+                    <a
+                        class="tc-nav-link"
+                        href="<?= e(url()) ?>#how-it-works"
+                    >How it works</a>
+                <?php elseif ($userRole === 'student'): ?>
+                    <a
+                        class="tc-nav-link<?= $isNavActive('/student/dashboard', true) ? ' active' : '' ?>"
+                        href="<?= e(url('student/dashboard')) ?>"
+                        <?= $isNavActive('/student/dashboard', true) ? 'aria-current="page"' : '' ?>
+                    >Dashboard</a>
+                    <a
+                        class="tc-nav-link<?= $isNavActive('/bookings') ? ' active' : '' ?>"
+                        href="<?= e(url('bookings')) ?>"
+                        <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>
+                    >My bookings</a>
+                    <a
+                        class="tc-nav-link<?= $isNavActive('/student/courses') ? ' active' : '' ?>"
+                        href="<?= e(url('student/courses')) ?>"
+                        <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
+                    >My courses</a>
+                <?php elseif ($userRole === 'tutor'): ?>
+                    <a
+                        class="tc-nav-link<?= $isNavActive('/tutor/dashboard', true) ? ' active' : '' ?>"
+                        href="<?= e(url('tutor/dashboard')) ?>"
+                        <?= $isNavActive('/tutor/dashboard', true) ? 'aria-current="page"' : '' ?>
+                    >Dashboard</a>
+                    <a
+                        class="tc-nav-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
+                        href="<?= e(url('tutor/courses')) ?>"
+                        <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
+                    >My courses</a>
+                <?php elseif ($userRole === 'admin'): ?>
+                    <a
+                        class="tc-nav-link<?= $isNavActive('/admin') ? ' active' : '' ?>"
+                        href="<?= e(url('admin')) ?>"
+                        <?= $isNavActive('/admin') ? 'aria-current="page"' : '' ?>
+                    >Dashboard</a>
+                <?php endif; ?>
+            </nav>
         </div>
 
-        <!-- Right: utility actions (never wraps) -->
+        <!-- Right: desktop compact search + utility actions (never wraps) -->
         <div class="tc-navbar-right">
+            <form
+                class="tc-nav-search d-none d-lg-flex"
+                method="GET"
+                action="<?= e(url('tutors')) ?>"
+                role="search"
+                aria-label="Search tutors"
+            >
+                <label for="navDesktopSearch" class="visually-hidden">Search tutors</label>
+                <input
+                    type="search"
+                    id="navDesktopSearch"
+                    name="q"
+                    class="tc-nav-search-input"
+                    value="<?= e($navSearchQuery) ?>"
+                    placeholder="Search tutors..."
+                    autocomplete="off"
+                >
+                <button
+                    type="submit"
+                    class="tc-nav-search-btn"
+                    aria-label="Search tutors"
+                    title="Search tutors"
+                >
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                </button>
+            </form>
+
             <?php if ($currentUser): ?>
                 <!-- Notification bell dropdown -->
                 <div class="dropdown" id="notificationsDropdown">
@@ -131,19 +214,7 @@ $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubject
                     </div>
                 </div>
 
-                <!-- Dark mode toggle (hidden on ultra-narrow screens; drawer has theme row) -->
-                <button
-                    type="button"
-                    id="darkModeToggle"
-                    class="btn btn-outline-secondary tc-icon-btn tc-bar-theme-btn js-dark-mode-toggle"
-                    data-authenticated="1"
-                    aria-label="Toggle dark mode"
-                    title="Toggle light/dark mode"
-                >
-                    <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?> js-dark-mode-icon" aria-hidden="true"></i>
-                </button>
-
-                <!-- User account dropdown -->
+                <!-- Avatar dropdown (initials/photo): Profile, Dashboard, Dark mode, Logout -->
                 <div class="dropdown tc-user-dropdown" id="userAccountDropdown">
                     <button
                         type="button"
@@ -164,7 +235,7 @@ $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubject
                                 <?= e($userInitials) ?>
                             </span>
                         <?php endif; ?>
-                        <span class="tc-nav-user-name d-none d-sm-inline"><?= e($currentUser['name']) ?></span>
+                        <span class="tc-nav-user-name d-none d-xl-inline"><?= e($currentUser['name']) ?></span>
                     </button>
 
                     <div class="dropdown-menu dropdown-menu-end tc-user-menu" aria-labelledby="userAccountBtn">
@@ -176,14 +247,24 @@ $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubject
                             <div class="small text-muted text-truncate"><?= e($currentUser['email']) ?></div>
                         </div>
 
-                        <a class="dropdown-item tc-user-menu-item" href="<?= e(url($dashboardPath)) ?>">
-                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
-                            <span>Dashboard</span>
-                        </a>
                         <a class="dropdown-item tc-user-menu-item" href="<?= e(url('profile')) ?>">
                             <i class="bi bi-person" aria-hidden="true"></i>
                             <span>Profile</span>
                         </a>
+                        <a class="dropdown-item tc-user-menu-item" href="<?= e(url($dashboardPath)) ?>">
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+                            <span>Dashboard</span>
+                        </a>
+                        <button
+                            type="button"
+                            id="darkModeToggle"
+                            class="dropdown-item tc-user-menu-item js-dark-mode-toggle"
+                            data-authenticated="1"
+                            aria-label="Toggle dark mode"
+                        >
+                            <i id="darkModeIcon" class="bi <?= $initialTheme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill' ?> js-dark-mode-icon" aria-hidden="true"></i>
+                            <span class="js-dark-mode-label"><?= $initialTheme === 'dark' ? 'Light mode' : 'Dark mode' ?></span>
+                        </button>
 
                         <hr class="dropdown-divider my-1">
 
@@ -235,6 +316,34 @@ $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubject
     </div>
 
     <nav class="offcanvas-body tc-drawer-body" aria-label="Primary drawer navigation">
+        <!-- Mobile search box at top of drawer -->
+        <form
+            class="tc-drawer-search"
+            method="GET"
+            action="<?= e(url('tutors')) ?>"
+            role="search"
+            aria-label="Search tutors"
+        >
+            <label for="navMobileSearch" class="visually-hidden">Search tutors</label>
+            <input
+                type="search"
+                id="navMobileSearch"
+                name="q"
+                class="tc-drawer-search-input"
+                value="<?= e($navSearchQuery) ?>"
+                placeholder="Search tutors..."
+                autocomplete="off"
+            >
+            <button
+                type="submit"
+                class="tc-drawer-search-btn"
+                aria-label="Search tutors"
+                title="Search tutors"
+            >
+                <i class="bi bi-search" aria-hidden="true"></i>
+            </button>
+        </form>
+
         <!-- Explore Section (all roles) -->
         <div class="tc-drawer-section">
             <div class="tc-drawer-section-label">Explore</div>

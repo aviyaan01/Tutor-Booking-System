@@ -98,3 +98,7 @@
 - **Step 15 — Security Audit, CLI Test Suite & Docs (`tests/verification_test.php`, `README.md`, `AI_LOG.md`, `docs/technical.md`, `docs/user_guide.md`):**
   - *Prompt summary:* Audit all new routes (hardened `/admin/verification/file/{docId}` to return 403 for logged-out requests), create 13-check CLI security test suite, and update all documentation.
   - *Review / Verification:* `tests/verification_test.php` 13/13 PASS and `tests/run_tests.php` 167/167 PASS.
+
+- **Navbar Redesign (`navbar.php`, `style.css`, `app.js`):** Added desktop (`>=992px`) role-aware inline links with `$isNavActive` underline, desktop/mobile drawer tutor search (`GET /tutors?q=...`), compact avatar menu (Profile, Dashboard, Dark mode, Logout), and passive scroll shadow while preserving all JS hook IDs and mobile drawer.
+- **Home Page Polish (`HomeController.php`, `home/index.php`, `style.css`, `app.js`):** Added hero subject select + "Find tutors" button and active subject chips, 10-minute file-cached live stats strip, "Why students trust us" real-feature row, 6-question Bootstrap FAQ accordion, and reduced-motion-safe IntersectionObserver scroll reveal.
+- **Dashboard Next-Session Hero Card (`Booking.php`, `partials/next_session_hero.php`, `student/dashboard.php`, `tutor/dashboard.php`, `app.js`, `style.css`):** Added prominent top next-session card with partner avatar, subject, local date/time, 30s live countdown, 10-min-before-start online Join now button (or in-person venue/area), and empty state with Find a tutor button.

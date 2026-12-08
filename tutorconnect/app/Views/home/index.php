@@ -8,7 +8,13 @@
 
 $subjects = $subjects ?? [];
 $topTutors = $topTutors ?? [];
-$featuredSubjects = array_slice($subjects, 0, 6);
+$homeStats = $homeStats ?? [
+    'verified_tutors' => 0,
+    'completed_sessions' => 0,
+    'published_courses' => 0,
+    'avg_rating' => 0.0,
+];
+$featuredSubjects = array_slice($subjects, 0, 5);
 
 $modeLabels = [
     'online' => 'Online',
@@ -43,25 +49,45 @@ $makeInitials = static function (string $name): string {
                 Compare subject, price and real reviews. Pick an open slot and get confirmed in minutes.
             </p>
 
-            <!-- Search bar (submits GET /tutors?q=...) -->
+            <!-- Search bar (submits GET /tutors?q=...&subject=...) -->
             <form action="<?= e(url('tutors')) ?>" method="GET" class="tc-hero-search mb-3" role="search" aria-label="Search tutors">
-                <span class="tc-hero-search-icon" aria-hidden="true">
-                    <i class="bi bi-search"></i>
-                </span>
-                <label for="homeQuery" class="visually-hidden">Search by subject, topic, or tutor name</label>
-                <input
-                    type="search"
-                    name="q"
-                    id="homeQuery"
-                    class="form-control tc-hero-search-input"
-                    placeholder="Try Calculus, Python, Physics, or a tutor's name..."
-                    maxlength="100"
-                >
-                <button type="submit" class="btn btn-primary tc-hero-search-btn">Search</button>
+                <div class="tc-hero-search-field">
+                    <span class="tc-hero-search-icon" aria-hidden="true">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <label for="homeQuery" class="visually-hidden">Search by topic or tutor name</label>
+                    <input
+                        type="search"
+                        name="q"
+                        id="homeQuery"
+                        class="form-control tc-hero-search-input"
+                        placeholder="Topic or tutor name..."
+                        maxlength="100"
+                    >
+                </div>
+
+                <span class="tc-hero-search-divider d-none d-sm-block" aria-hidden="true"></span>
+
+                <div class="tc-hero-search-select-wrap">
+                    <label for="homeSubject" class="visually-hidden">Select subject</label>
+                    <select
+                        name="subject"
+                        id="homeSubject"
+                        class="form-select tc-hero-search-select"
+                        aria-label="Filter by subject"
+                    >
+                        <option value="">All subjects</option>
+                        <?php foreach ($subjects as $subOpt): ?>
+                            <option value="<?= (int) $subOpt['id'] ?>"><?= e((string) $subOpt['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary tc-hero-search-btn">Find tutors</button>
             </form>
 
-            <!-- Subject chips -->
-            <div class="tc-hero-chips" aria-label="Popular subjects">
+            <!-- Quick subject chips (4–5 active subjects, max 6) -->
+            <div class="tc-hero-chips" aria-label="Quick subjects">
                 <?php if (!empty($featuredSubjects)): ?>
                     <?php foreach ($featuredSubjects as $subject): ?>
                         <a
@@ -111,9 +137,46 @@ $makeInitials = static function (string $name): string {
     </div>
 </section>
 
+<!-- 1b. Live stats strip (cached 10 min) -->
+<section class="tc-stats-strip tc-reveal" aria-label="Platform statistics">
+    <div class="tc-stats-grid">
+        <div class="tc-stat-item">
+            <span class="tc-stat-icon" aria-hidden="true"><i class="bi bi-patch-check"></i></span>
+            <div>
+                <div class="tc-stat-value"><?= e(number_format((int) ($homeStats['verified_tutors'] ?? 0))) ?></div>
+                <div class="tc-stat-label">Verified tutors</div>
+            </div>
+        </div>
+        <div class="tc-stat-item">
+            <span class="tc-stat-icon" aria-hidden="true"><i class="bi bi-calendar2-check"></i></span>
+            <div>
+                <div class="tc-stat-value"><?= e(number_format((int) ($homeStats['completed_sessions'] ?? 0))) ?></div>
+                <div class="tc-stat-label">Completed sessions</div>
+            </div>
+        </div>
+        <div class="tc-stat-item">
+            <span class="tc-stat-icon" aria-hidden="true"><i class="bi bi-collection-play"></i></span>
+            <div>
+                <div class="tc-stat-value"><?= e(number_format((int) ($homeStats['published_courses'] ?? 0))) ?></div>
+                <div class="tc-stat-label">Courses</div>
+            </div>
+        </div>
+        <div class="tc-stat-item">
+            <span class="tc-stat-icon" aria-hidden="true"><i class="bi bi-star-fill"></i></span>
+            <div>
+                <div class="tc-stat-value">
+                    <?php $avgStat = (float) ($homeStats['avg_rating'] ?? 0); ?>
+                    <?= $avgStat > 0 ? e(number_format($avgStat, 1)) . ' / 5' : 'New' ?>
+                </div>
+                <div class="tc-stat-label">Average rating</div>
+            </div>
+        </div>
+    </div>
+</section>
+
 <!-- 2. Top-rated tutors (shown only when real verified tutors are available) -->
 <?php if (!empty($topTutors)): ?>
-<section class="tc-home-section" aria-labelledby="topTutorsHeading">
+<section class="tc-home-section tc-reveal" aria-labelledby="topTutorsHeading">
     <div class="d-flex flex-column flex-sm-row align-items-sm-end justify-content-between gap-2 mb-4">
         <div>
             <span class="tc-eyebrow mb-1">Top-rated</span>
@@ -230,7 +293,7 @@ $makeInitials = static function (string $name): string {
 <!-- 2b. Popular courses strip (only rendered if published courses exist) -->
 <?php $popularCourses = $popularCourses ?? []; ?>
 <?php if (!empty($popularCourses)): ?>
-<section class="tc-home-section" aria-labelledby="popularCoursesHeading">
+<section class="tc-home-section tc-reveal" aria-labelledby="popularCoursesHeading">
     <div class="d-flex flex-column flex-md-row align-items-start align-items-md-end justify-content-between gap-2 mb-4">
         <div>
             <span class="tc-eyebrow mb-1">Recorded courses</span>
@@ -312,7 +375,7 @@ $makeInitials = static function (string $name): string {
 <?php endif; ?>
 
 <!-- 3. How it works (3 numbered cards with teal-tint icon squares) -->
-<section id="how-it-works" class="tc-home-section tc-anchor-target" aria-labelledby="howItWorksHeading">
+<section id="how-it-works" class="tc-home-section tc-anchor-target tc-reveal" aria-labelledby="howItWorksHeading">
     <div class="mb-4">
         <span class="tc-eyebrow mb-1">How it works</span>
         <h2 id="howItWorksHeading" class="tc-home-section-title mb-1">Book a session in three simple steps</h2>
@@ -361,9 +424,14 @@ $makeInitials = static function (string $name): string {
     </div>
 </section>
 
-<!-- 4. Benefits row (4 small cards) -->
-<section class="tc-home-section" aria-labelledby="benefitsHeading">
-    <h2 id="benefitsHeading" class="visually-hidden">Why choose TutorConnect</h2>
+<!-- 4. Why students trust us (4 real-feature cards) -->
+<section class="tc-home-section tc-reveal" aria-labelledby="trustHeading">
+    <div class="mb-4">
+        <span class="tc-eyebrow mb-1">Built for trust</span>
+        <h2 id="trustHeading" class="tc-home-section-title mb-1">Why students trust us</h2>
+        <p class="text-muted mb-0">Every workflow is backed by real verification, locking, and preview safeguards.</p>
+    </div>
+
     <div class="row g-3 g-lg-4">
         <div class="col-12 col-sm-6 col-lg-3">
             <div class="card h-100 tc-benefit-card">
@@ -372,7 +440,7 @@ $makeInitials = static function (string $name): string {
                         <i class="bi bi-patch-check"></i>
                     </span>
                     <h3 class="tc-benefit-title mb-1">Verified tutors</h3>
-                    <p class="small text-muted mb-0">Every tutor profile is reviewed and approved by an admin before appearing in search.</p>
+                    <p class="small text-muted mb-0">Email, phone OTP, and institution proof are checked before a tutor appears in search.</p>
                 </div>
             </div>
         </div>
@@ -383,8 +451,8 @@ $makeInitials = static function (string $name): string {
                     <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
                         <i class="bi bi-shield-check"></i>
                     </span>
-                    <h3 class="tc-benefit-title mb-1">No double-booking</h3>
-                    <p class="small text-muted mb-0">Database-level slot locking ensures each open time slot can only be booked once.</p>
+                    <h3 class="tc-benefit-title mb-1">No double booking</h3>
+                    <p class="small text-muted mb-0">Database-level slot locking guarantees every open time slot can only be booked once.</p>
                 </div>
             </div>
         </div>
@@ -393,10 +461,10 @@ $makeInitials = static function (string $name): string {
             <div class="card h-100 tc-benefit-card">
                 <div class="card-body p-4">
                     <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
-                        <i class="bi bi-laptop"></i>
+                        <i class="bi bi-credit-card-2-front"></i>
                     </span>
-                    <h3 class="tc-benefit-title mb-1">Online or in person</h3>
-                    <p class="small text-muted mb-0">Automatic Jitsi meeting links for online classes, or meet face-to-face on campus.</p>
+                    <h3 class="tc-benefit-title mb-1">Secure payments simulation</h3>
+                    <p class="small text-muted mb-0">Server-priced checkout with idempotent enrollment records and instant downloadable receipts.</p>
                 </div>
             </div>
         </div>
@@ -405,10 +473,99 @@ $makeInitials = static function (string $name): string {
             <div class="card h-100 tc-benefit-card">
                 <div class="card-body p-4">
                     <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
-                        <i class="bi bi-star"></i>
+                        <i class="bi bi-play-circle"></i>
                     </span>
-                    <h3 class="tc-benefit-title mb-1">Honest reviews</h3>
-                    <p class="small text-muted mb-0">Only students who completed a session can rate and review their tutor.</p>
+                    <h3 class="tc-benefit-title mb-1">Free preview lessons</h3>
+                    <p class="small text-muted mb-0">Watch free preview videos right on the course page before you decide to enroll.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 4b. Frequently Asked Questions (6-item Bootstrap 5 accordion) -->
+<section class="tc-home-section tc-reveal" aria-labelledby="homeFaqHeading">
+    <div class="mb-4">
+        <span class="tc-eyebrow mb-1">Questions &amp; answers</span>
+        <h2 id="homeFaqHeading" class="tc-home-section-title mb-1">Frequently asked questions</h2>
+        <p class="text-muted mb-0">Quick answers about verification, bookings, and recorded courses.</p>
+    </div>
+
+    <div class="accordion tc-faq-accordion" id="homeFaqAccordion">
+        <div class="accordion-item tc-faq-item">
+            <h3 class="accordion-header" id="faqHead1">
+                <button class="accordion-button tc-faq-btn" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody1" aria-expanded="true" aria-controls="faqBody1">
+                    How are tutors verified on TutorConnect?
+                </button>
+            </h3>
+            <div id="faqBody1" class="accordion-collapse collapse show" aria-labelledby="faqHead1" data-bs-parent="#homeFaqAccordion">
+                <div class="accordion-body tc-faq-body">
+                    Every tutor verifies their email address, confirms their phone number via a 6-digit OTP, and proves their institution affiliation either through a matching institutional email domain or an admin-reviewed ID document.
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item tc-faq-item">
+            <h3 class="accordion-header" id="faqHead2">
+                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody2" aria-expanded="false" aria-controls="faqBody2">
+                    How does TutorConnect prevent double booking?
+                </button>
+            </h3>
+            <div id="faqBody2" class="accordion-collapse collapse" aria-labelledby="faqHead2" data-bs-parent="#homeFaqAccordion">
+                <div class="accordion-body tc-faq-body">
+                    When you request an open time slot, the server locks the slot inside a database transaction with a unique active-slot constraint, so two students can never book the same slot at the same time.
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item tc-faq-item">
+            <h3 class="accordion-header" id="faqHead3">
+                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody3" aria-expanded="false" aria-controls="faqBody3">
+                    Can I book both online and in-person sessions?
+                </button>
+            </h3>
+            <div id="faqBody3" class="accordion-collapse collapse" aria-labelledby="faqHead3" data-bs-parent="#homeFaqAccordion">
+                <div class="accordion-body tc-faq-body">
+                    Yes. Online sessions automatically generate a private Jitsi meeting link once confirmed, while in-person tutors list the areas and safe venue types (campus or public places) they serve.
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item tc-faq-item">
+            <h3 class="accordion-header" id="faqHead4">
+                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody4" aria-expanded="false" aria-controls="faqBody4">
+                    How do recorded courses and free preview lessons work?
+                </button>
+            </h3>
+            <div id="faqBody4" class="accordion-collapse collapse" aria-labelledby="faqHead4" data-bs-parent="#homeFaqAccordion">
+                <div class="accordion-body tc-faq-body">
+                    Verified tutors publish self-paced video courses reviewed by admins. Any lesson marked as a free preview can be watched directly on the course detail page before enrolling, and your progress is saved automatically once enrolled.
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item tc-faq-item">
+            <h3 class="accordion-header" id="faqHead5">
+                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody5" aria-expanded="false" aria-controls="faqBody5">
+                    How does checkout work for paid courses?
+                </button>
+            </h3>
+            <div id="faqBody5" class="accordion-collapse collapse" aria-labelledby="faqHead5" data-bs-parent="#homeFaqAccordion">
+                <div class="accordion-body tc-faq-body">
+                    Paid courses use TutorConnect's built-in simulated checkout flow. The server always reads the official course price from the database, prevents duplicate charges on repeat clicks, and issues an immediate enrollment receipt.
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item tc-faq-item">
+            <h3 class="accordion-header" id="faqHead6">
+                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody6" aria-expanded="false" aria-controls="faqBody6">
+                    Can I cancel a booked session if my plans change?
+                </button>
+            </h3>
+            <div id="faqBody6" class="accordion-collapse collapse" aria-labelledby="faqHead6" data-bs-parent="#homeFaqAccordion">
+                <div class="accordion-body tc-faq-body">
+                    Students can cancel upcoming bookings from their dashboard up to 12 hours before the session start time, which automatically reopens the slot on the tutor's schedule and sends a notification.
                 </div>
             </div>
         </div>
@@ -416,7 +573,7 @@ $makeInitials = static function (string $name): string {
 </section>
 
 <!-- 5. Final call-to-action band (solid teal, white text) -->
-<section class="tc-cta-band" aria-labelledby="homeCtaHeading">
+<section class="tc-cta-band tc-reveal" aria-labelledby="homeCtaHeading">
     <div class="row align-items-center g-4">
         <div class="col-12 col-lg-7">
             <h2 id="homeCtaHeading" class="tc-cta-title mb-2">Ready for your next 1-on-1 session?</h2>
