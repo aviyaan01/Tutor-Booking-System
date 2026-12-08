@@ -1851,6 +1851,156 @@ h4,
     }
 }
 
+/* Tutor Dashboard "Profile strength" card */
+.tc-strength-card {
+    background-color: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    border-radius: 18px;
+    box-shadow: var(--tc-shadow-sm);
+}
+
+.tc-strength-header {
+    display: flex;
+    align-items: center;
+    gap: 1.15rem;
+}
+
+.tc-strength-ring-wrap {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tc-strength-ring {
+    transform: rotate(-90deg);
+}
+
+.tc-strength-ring-track {
+    stroke: var(--tc-border);
+}
+
+.tc-strength-ring-fill {
+    stroke: var(--tc-primary);
+    transition: stroke-dashoffset 0.35s ease;
+}
+
+.tc-strength-ring-value {
+    position: absolute;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--tc-text);
+}
+
+.tc-strength-bar {
+    height: 8px;
+    border-radius: 999px;
+    background-color: var(--tc-bg);
+}
+
+.tc-strength-bar .progress-bar {
+    background-color: var(--tc-primary);
+    border-radius: 999px;
+}
+
+.tc-strength-checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.tc-strength-item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 44px;
+    padding: 0.55rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-bg);
+    color: var(--tc-text);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tc-strength-item:hover,
+.tc-strength-item:focus-visible {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-strength-item:focus-visible {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: 2px;
+}
+
+.tc-strength-check {
+    font-size: 1.05rem;
+    line-height: 1;
+    color: var(--tc-muted);
+    flex-shrink: 0;
+}
+
+.tc-strength-item.is-done {
+    background-color: var(--tc-surface);
+    color: var(--tc-muted);
+}
+
+.tc-strength-item.is-done .tc-strength-check {
+    color: var(--tc-success);
+}
+
+.tc-strength-item-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tc-strength-item-badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background-color: var(--tc-status-completed-bg);
+    color: var(--tc-status-completed-text);
+    flex-shrink: 0;
+}
+
+.tc-strength-item-arrow {
+    color: var(--tc-muted);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 575.98px) {
+    .tc-strength-header {
+        align-items: flex-start;
+    }
+
+    .tc-strength-checklist {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .tc-strength-ring-fill,
+    .tc-strength-item {
+        transition: none;
+    }
+}
+
 .tc-hero-chips {
     display: flex;
     flex-wrap: wrap;
@@ -2958,6 +3108,100 @@ h4,
     padding-right: 0.25rem;
 }
 
+/* 14-day horizontal week-strip picker */
+.tc-week-strip {
+    display: flex;
+    align-items: stretch;
+    gap: 0.45rem;
+    overflow-x: auto;
+    padding: 0.15rem 0.1rem 0.45rem;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+}
+
+.tc-day-chip {
+    flex: 0 0 auto;
+    min-width: 56px;
+    min-height: 64px;
+    padding: 0.45rem 0.5rem;
+    border-radius: 14px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-bg);
+    color: var(--tc-text);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.12rem;
+    cursor: pointer;
+    scroll-snap-align: start;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tc-day-chip:hover {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-day-chip:focus-visible {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: 2px;
+}
+
+.tc-day-chip.is-active {
+    background-color: var(--tc-primary);
+    border-color: var(--tc-primary);
+    color: var(--tc-primary-text);
+}
+
+.tc-day-dow {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.8;
+    line-height: 1.1;
+}
+
+.tc-day-num {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.tc-day-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    margin-top: 2px;
+    background-color: transparent;
+}
+
+.tc-day-chip.has-slots .tc-day-dot {
+    background-color: var(--tc-primary);
+}
+
+.tc-day-chip.is-active.has-slots .tc-day-dot {
+    background-color: var(--tc-primary-text);
+}
+
+.tc-slots-panel {
+    min-height: 64px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 0.15rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .tc-day-chip,
+    .tc-slot-chip {
+        transition: none;
+    }
+}
+
 .tc-slot-date-heading {
     font-family: var(--tc-font-sans) !important;
     font-size: 0.78rem;
@@ -3023,11 +3267,21 @@ h4,
 }
 
 .tc-mobile-book-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
     background-color: var(--tc-surface);
     border-top: 1px solid var(--tc-border);
     box-shadow: 0 -4px 16px rgba(18, 52, 59, 0.08);
-    padding: 0.75rem 0;
+    padding: 0.7rem 0;
     z-index: 1030;
+}
+
+.tc-mobile-book-btn {
+    min-height: 44px;
+    min-width: 104px;
+    font-weight: 600;
 }
 
 [data-bs-theme="dark"] .tc-mobile-book-bar {

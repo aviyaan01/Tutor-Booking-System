@@ -128,11 +128,24 @@
         const courseHref = buildUrl(`courses/${id}`);
 
         const thumbHtml = course.thumbnail_url
-            ? `<img src="${escapeHtml(course.thumbnail_url)}" alt="${escapeHtml(course.title)}" class="tc-course-thumb w-100 h-100 object-fit-cover" loading="lazy">`
+            ? `<img src="${escapeHtml(course.thumbnail_url)}" alt="${escapeHtml(course.title)}" width="640" height="360" class="tc-course-thumb w-100 h-100 object-fit-cover" loading="lazy">`
             : `<div class="tc-course-thumb-placeholder d-flex flex-column align-items-center justify-content-center h-100">
                    <i class="bi bi-play-btn fs-1 mb-1" aria-hidden="true"></i>
                    <span class="small">Recorded course</span>
                </div>`;
+
+        const tutorVerified = Boolean(course.tutor_verified);
+        const avgRating = Number(course.tutor_avg_rating || 0);
+        const reviewCount = Number(course.tutor_review_count || 0);
+        const fullStars = Math.round(Math.max(0, Math.min(5, avgRating)));
+        let starsHtml = '';
+        for (let s = 1; s <= 5; s++) {
+            starsHtml += `<i class="bi ${s <= fullStars ? 'bi-star-fill' : 'bi-star'}" aria-hidden="true"></i>`;
+        }
+
+        const verifiedBadgeHtml = tutorVerified
+            ? `<span class="tc-chip-teal tc-verified-chip"><i class="bi bi-patch-check-fill" aria-hidden="true"></i>Verified</span>`
+            : '';
 
         return `
             <div class="col-12 col-md-6 col-xl-4">
@@ -144,17 +157,23 @@
                         </span>
                     </a>
                     <div class="card-body p-4 d-flex flex-column flex-grow-1">
-                        <div class="mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="tc-chip tc-chip-teal">${escapeHtml(subjectName)}</span>
+                            ${verifiedBadgeHtml}
                         </div>
                         <h3 class="h5 fw-bold mb-1 tc-course-card-title">
                             <a href="${escapeHtml(courseHref)}" class="text-decoration-none text-reset stretched-link">
                                 ${escapeHtml(course.title)}
                             </a>
                         </h3>
-                        <p class="small text-body-secondary mb-3">
+                        <p class="small text-body-secondary mb-2">
                             <i class="bi bi-person-circle me-1" aria-hidden="true"></i>${escapeHtml(course.tutor_name || 'Verified tutor')}
                         </p>
+                        <div class="tc-tutor-card-rating mb-3">
+                            <span class="tc-stars tc-stars-sm" aria-label="${avgRating.toFixed(1)} out of 5 stars">${starsHtml}</span>
+                            <span class="fw-semibold">${avgRating.toFixed(1)}</span>
+                            <span class="text-muted">(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})</span>
+                        </div>
                         <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto pt-3 border-top">
                             <span>
                                 <i class="bi bi-collection-play me-1" aria-hidden="true"></i>${lessonCount} ${lessonCount === 1 ? 'lesson' : 'lessons'}

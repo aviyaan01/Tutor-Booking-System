@@ -17,18 +17,8 @@
     };
 
     function setBtnSpinner(btn, loading, loadingText) {
-        if (!btn) return;
-        if (loading) {
-            if (!btn.dataset.origHtml) {
-                btn.dataset.origHtml = btn.innerHTML;
-            }
-            btn.disabled = true;
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${loadingText || 'Working...'}`;
-        } else {
-            btn.disabled = false;
-            if (btn.dataset.origHtml) {
-                btn.innerHTML = btn.dataset.origHtml;
-            }
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(btn, loading, loadingText || 'Working...');
         }
     }
 

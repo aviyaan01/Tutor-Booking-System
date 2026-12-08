@@ -20,18 +20,16 @@ require dirname(__DIR__) . '/partials/page-header.php';
 ?>
 
 <?php if (empty($enrollments)): ?>
-    <section class="tc-card tc-empty-state text-center py-5 px-4">
-        <div class="tc-empty-icon mx-auto mb-3" aria-hidden="true">
-            <i class="bi bi-collection-play"></i>
-        </div>
-        <h2 class="h4 tc-serif-title mb-2">You have not enrolled in any course yet</h2>
-        <p class="text-body-secondary mb-4 mx-auto" style="max-width: 440px;">
-            Explore free and paid self-paced video courses created by verified university tutors.
-        </p>
-        <a href="<?= e(url('courses')) ?>" class="btn btn-primary">
-            <i class="bi bi-search me-1" aria-hidden="true"></i>Browse courses
-        </a>
-    </section>
+    <?php
+    $emptyClass = 'tc-card';
+    $emptyVariant = 'courses';
+    $emptyTitle = 'You have not enrolled in any course yet';
+    $emptyMessage = 'Explore free and paid self-paced video courses created by verified university tutors.';
+    $emptyActionLabel = 'Browse courses';
+    $emptyActionHref = url('courses');
+    $emptyActionIcon = 'bi-search';
+    require dirname(__DIR__) . '/partials/empty-state.php';
+    ?>
 <?php else: ?>
     <div class="row g-4">
         <?php foreach ($enrollments as $item): ?>

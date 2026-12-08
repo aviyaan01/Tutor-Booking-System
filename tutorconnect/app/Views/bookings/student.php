@@ -17,18 +17,16 @@ require dirname(__DIR__) . '/partials/page-header.php';
 ?>
 
 <?php if (empty($bookings)): ?>
-    <div class="card tc-state-card text-center">
-        <div class="card-body py-5 px-4">
-            <div class="tc-state-icon mx-auto mb-3">
-                <i class="bi bi-calendar-check" aria-hidden="true"></i>
-            </div>
-            <h2 class="tc-state-title h4 mb-2">No bookings yet</h2>
-            <p class="small text-muted mb-4 mx-auto tc-state-desc">
-                You have not booked any tutoring sessions yet. Browse verified tutors to schedule your first class.
-            </p>
-            <a href="<?= e(url('tutors')) ?>" class="btn btn-primary">Browse tutors</a>
-        </div>
-    </div>
+    <?php
+    $emptyClass = 'card tc-state-card';
+    $emptyVariant = 'calendar';
+    $emptyTitle = 'No bookings yet';
+    $emptyMessage = 'You have not booked any tutoring sessions yet. Browse verified tutors to schedule your first class.';
+    $emptyActionLabel = 'Browse tutors';
+    $emptyActionHref = url('tutors');
+    $emptyActionIcon = 'bi-search';
+    require dirname(__DIR__) . '/partials/empty-state.php';
+    ?>
 <?php else: ?>
     <div class="vstack gap-3">
         <?php foreach ($bookings as $booking): ?>

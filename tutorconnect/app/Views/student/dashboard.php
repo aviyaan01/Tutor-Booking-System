@@ -181,17 +181,16 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
         <!-- Upcoming Tab -->
         <div class="tab-pane fade show active" id="upcoming-pane" role="tabpanel" aria-labelledby="upcoming-tab" tabindex="0">
             <?php if (empty($upcoming)): ?>
-                <div class="card tc-state-card text-center" data-empty-state="upcoming">
-                    <div class="card-body py-5 px-4">
-                        <div class="tc-state-icon mx-auto mb-3">
-                            <i class="bi bi-calendar-check" aria-hidden="true"></i>
-                        </div>
-                        <h2 class="tc-state-title h4 mb-2">No upcoming sessions</h2>
-                        <p class="small text-muted mb-4 mx-auto tc-state-desc">
-                            Browse verified tutors and pick an open time slot to schedule your next 1-on-1 class.
-                        </p>
-                        <a href="<?= e(url('tutors')) ?>" class="btn btn-primary">Find a tutor</a>
-                    </div>
+                <div class="card tc-state-card" data-empty-state="upcoming">
+                    <?php
+                    $emptyVariant = 'calendar';
+                    $emptyTitle = 'No upcoming sessions';
+                    $emptyMessage = 'Browse verified tutors and pick an open time slot to schedule your next 1-on-1 class.';
+                    $emptyActionLabel = 'Find a tutor';
+                    $emptyActionHref = url('tutors');
+                    $emptyActionIcon = 'bi-search';
+                    require dirname(__DIR__) . '/partials/empty-state.php';
+                    ?>
                 </div>
             <?php else: ?>
                 <div class="vstack gap-3" id="upcomingCardsRow">
@@ -293,17 +292,16 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
         <!-- Pending Tab -->
         <div class="tab-pane fade" id="pending-pane" role="tabpanel" aria-labelledby="pending-tab" tabindex="0">
             <?php if (empty($pending)): ?>
-                <div class="card tc-state-card text-center" data-empty-state="pending">
-                    <div class="card-body py-5 px-4">
-                        <div class="tc-state-icon mx-auto mb-3">
-                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                        </div>
-                        <h2 class="tc-state-title h4 mb-2">No pending requests</h2>
-                        <p class="small text-muted mb-4 mx-auto tc-state-desc">
-                            When you request an open slot, it stays here until your tutor confirms it.
-                        </p>
-                        <a href="<?= e(url('tutors')) ?>" class="btn btn-outline-primary">Browse tutors</a>
-                    </div>
+                <div class="card tc-state-card" data-empty-state="pending">
+                    <?php
+                    $emptyVariant = 'inbox';
+                    $emptyTitle = 'No pending requests';
+                    $emptyMessage = 'When you request an open slot, it stays here until your tutor confirms it.';
+                    $emptyActionLabel = 'Browse tutors';
+                    $emptyActionHref = url('tutors');
+                    $emptyActionClass = 'btn btn-outline-primary';
+                    require dirname(__DIR__) . '/partials/empty-state.php';
+                    ?>
                 </div>
             <?php else: ?>
                 <div class="vstack gap-3" id="pendingCardsRow">
@@ -371,17 +369,16 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
         <!-- Past Tab -->
         <div class="tab-pane fade" id="past-pane" role="tabpanel" aria-labelledby="past-tab" tabindex="0">
             <?php if (empty($past)): ?>
-                <div class="card tc-state-card text-center" data-empty-state="past">
-                    <div class="card-body py-5 px-4">
-                        <div class="tc-state-icon mx-auto mb-3">
-                            <i class="bi bi-journal-check" aria-hidden="true"></i>
-                        </div>
-                        <h2 class="tc-state-title h4 mb-2">No past sessions yet</h2>
-                        <p class="small text-muted mb-4 mx-auto tc-state-desc">
-                            Completed, cancelled, and rejected sessions will appear here so you can leave reviews.
-                        </p>
-                        <a href="<?= e(url('tutors')) ?>" class="btn btn-outline-primary">Explore tutors</a>
-                    </div>
+                <div class="card tc-state-card" data-empty-state="past">
+                    <?php
+                    $emptyVariant = 'reviews';
+                    $emptyTitle = 'No past sessions yet';
+                    $emptyMessage = 'Completed, cancelled, and rejected sessions will appear here so you can leave reviews.';
+                    $emptyActionLabel = 'Explore tutors';
+                    $emptyActionHref = url('tutors');
+                    $emptyActionClass = 'btn btn-outline-primary';
+                    require dirname(__DIR__) . '/partials/empty-state.php';
+                    ?>
                 </div>
             <?php else: ?>
                 <div class="vstack gap-3" id="pastCardsRow">

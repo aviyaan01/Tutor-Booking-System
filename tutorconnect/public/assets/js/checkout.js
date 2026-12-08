@@ -74,11 +74,7 @@
         }
 
         isSubmitting = true;
-        const origHtml = payBtn ? payBtn.innerHTML : '';
-        if (payBtn) {
-            payBtn.disabled = true;
-            payBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Processing payment...';
-        }
+        window.setButtonLoading(payBtn, true, 'Processing payment...');
 
         try {
             // Intentionally send an empty JSON object — card inputs are never transmitted.
@@ -96,10 +92,7 @@
         } catch (_) {
             // apiFetch displays the error toast
             isSubmitting = false;
-            if (payBtn) {
-                payBtn.disabled = false;
-                payBtn.innerHTML = origHtml;
-            }
+            window.setButtonLoading(payBtn, false);
         }
     });
 })();

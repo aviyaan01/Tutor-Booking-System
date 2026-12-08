@@ -45,14 +45,11 @@
     }
 
     function setButtonLoading(loading) {
-        confirmBtn.disabled = loading;
-        if (loading) {
-            const spinner = createEl('span', 'spinner-border spinner-border-sm me-1');
-            spinner.setAttribute('role', 'status');
-            spinner.setAttribute('aria-hidden', 'true');
-            confirmBtn.replaceChildren(spinner, document.createTextNode('Cancelling...'));
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(confirmBtn, loading, 'Cancelling...');
         } else {
-            confirmBtn.textContent = defaultBtnText;
+            confirmBtn.disabled = loading;
+            confirmBtn.textContent = loading ? 'Cancelling...' : defaultBtnText;
         }
     }
 
@@ -292,15 +289,11 @@
     }
 
     function setSubmitLoading(loading) {
-        submitBtn.disabled = loading;
-        if (loading) {
-            const spinner = document.createElement('span');
-            spinner.className = 'spinner-border spinner-border-sm me-1';
-            spinner.setAttribute('role', 'status');
-            spinner.setAttribute('aria-hidden', 'true');
-            submitBtn.replaceChildren(spinner, document.createTextNode('Submitting...'));
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(submitBtn, loading, 'Submitting...');
         } else {
-            submitBtn.textContent = defaultSubmitText;
+            submitBtn.disabled = loading;
+            submitBtn.textContent = loading ? 'Submitting...' : defaultSubmitText;
         }
     }
 

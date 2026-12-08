@@ -215,11 +215,7 @@
 
     async function markRead(notificationId = null) {
         if (notificationId === null && markAllBtn) {
-            markAllBtn.disabled = true;
-            const spinner = createEl('span', 'spinner-border spinner-border-sm me-1');
-            spinner.setAttribute('role', 'status');
-            spinner.setAttribute('aria-hidden', 'true');
-            markAllBtn.replaceChildren(spinner, document.createTextNode('Updating...'));
+            window.setButtonLoading?.(markAllBtn, true, 'Updating...');
         }
 
         try {
@@ -257,8 +253,7 @@
             // Ignore transient failure; next poll will reconcile state.
         } finally {
             if (notificationId === null && markAllBtn) {
-                markAllBtn.disabled = false;
-                markAllBtn.textContent = 'Mark all as read';
+                window.setButtonLoading?.(markAllBtn, false);
             }
         }
     }

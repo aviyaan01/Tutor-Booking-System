@@ -290,9 +290,7 @@
         }
         addError?.classList.add('d-none');
 
-        const origHtml = addBtn.innerHTML;
-        addBtn.disabled = true;
-        addBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Adding...';
+        window.setButtonLoading?.(addBtn, true, 'Adding...');
 
         try {
             const res = await window.apiFetch('/api/admin/institutions', {
@@ -309,8 +307,7 @@
                 addError.classList.remove('d-none');
             }
         } finally {
-            addBtn.disabled = false;
-            addBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(addBtn, false);
         }
     });
 
@@ -349,9 +346,7 @@
         }
         editError?.classList.add('d-none');
 
-        const origHtml = saveEditBtn.innerHTML;
-        saveEditBtn.disabled = true;
-        saveEditBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+        window.setButtonLoading?.(saveEditBtn, true, 'Saving...');
 
         try {
             const res = await window.apiFetch(`/api/admin/institutions/${editingId}/update`, {
@@ -367,16 +362,13 @@
                 editError.classList.remove('d-none');
             }
         } finally {
-            saveEditBtn.disabled = false;
-            saveEditBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(saveEditBtn, false);
         }
     });
 
     // Toggle Enable/Disable
     async function toggleInstitution(inst, btn) {
-        const origText = btn.textContent;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        window.setButtonLoading?.(btn, true, '');
         try {
             const res = await window.apiFetch(`/api/admin/institutions/${inst.id}/toggle`, {
                 method: 'POST',
@@ -386,8 +378,7 @@
             window.showToast(res.message || 'Status updated.', 'success');
             renderList();
         } catch (_) {
-            btn.disabled = false;
-            btn.textContent = origText;
+            window.setButtonLoading?.(btn, false);
         }
     }
 
@@ -410,9 +401,7 @@
 
     disableInsteadBtn?.addEventListener('click', async () => {
         if (!deletingItem) return;
-        const origHtml = disableInsteadBtn.innerHTML;
-        disableInsteadBtn.disabled = true;
-        disableInsteadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Disabling...';
+        window.setButtonLoading?.(disableInsteadBtn, true, 'Disabling...');
         try {
             const res = await window.apiFetch(`/api/admin/institutions/${deletingItem.id}/toggle`, {
                 method: 'POST',
@@ -424,16 +413,13 @@
         } catch (_) {
             // toast shown
         } finally {
-            disableInsteadBtn.disabled = false;
-            disableInsteadBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(disableInsteadBtn, false);
         }
     });
 
     confirmDeleteBtn?.addEventListener('click', async () => {
         if (!deletingItem) return;
-        const origHtml = confirmDeleteBtn.innerHTML;
-        confirmDeleteBtn.disabled = true;
-        confirmDeleteBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting...';
+        window.setButtonLoading?.(confirmDeleteBtn, true, 'Deleting...');
         deleteError?.classList.add('d-none');
         try {
             const res = await window.apiFetch(`/api/admin/institutions/${deletingItem.id}/delete`, {
@@ -452,8 +438,7 @@
                 disableInsteadBtn?.classList.remove('d-none');
             }
         } finally {
-            confirmDeleteBtn.disabled = false;
-            confirmDeleteBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(confirmDeleteBtn, false);
         }
     });
 

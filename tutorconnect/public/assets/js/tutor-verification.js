@@ -232,8 +232,7 @@
             }
 
             input.classList.remove('is-invalid');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Sending...';
+            window.setButtonLoading?.(btn, true, 'Sending...');
 
             try {
                 const payloadBody = { email };
@@ -257,6 +256,7 @@
                     devWrap.classList.remove('d-none');
                 }
 
+                window.setButtonLoading?.(btn, false);
                 startCd(data.cooldown_seconds || 60);
             } catch (err) {
                 const retryAfter = err?.payload?.data?.retry_after;
@@ -265,10 +265,10 @@
                     errEl.textContent = err.message;
                 }
                 if (retryAfter && Number(retryAfter) > 0) {
+                    window.setButtonLoading?.(btn, false);
                     startCd(Number(retryAfter));
                 } else {
-                    btn.disabled = false;
-                    btn.innerHTML = origHtml;
+                    window.setButtonLoading?.(btn, false);
                 }
             }
         });
@@ -440,8 +440,7 @@
         }
 
         phoneInput.classList.remove('is-invalid');
-        sendPhoneBtn.disabled = true;
-        sendPhoneBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Sending...';
+        window.setButtonLoading?.(sendPhoneBtn, true, 'Sending...');
 
         try {
             const res = await window.apiFetch('/api/verify/phone/send', {
@@ -470,14 +469,15 @@
                 otpDigits[0]?.focus();
             }
 
+            window.setButtonLoading?.(sendPhoneBtn, false);
             startPhoneCooldown(data.cooldown_seconds || 60);
         } catch (err) {
             const retryAfter = err?.payload?.data?.retry_after;
             if (retryAfter && Number(retryAfter) > 0) {
+                window.setButtonLoading?.(sendPhoneBtn, false);
                 startPhoneCooldown(Number(retryAfter));
             } else {
-                sendPhoneBtn.disabled = false;
-                sendPhoneBtn.innerHTML = origPhoneBtnHtml;
+                window.setButtonLoading?.(sendPhoneBtn, false);
             }
         }
     });
@@ -496,9 +496,7 @@
             return;
         }
 
-        const origConfirmHtml = confirmOtpBtn.innerHTML;
-        confirmOtpBtn.disabled = true;
-        confirmOtpBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Verifying...';
+        window.setButtonLoading?.(confirmOtpBtn, true, 'Verifying...');
         otpConfirmError?.classList.add('d-none');
 
         try {
@@ -534,7 +532,7 @@
                 clearOtpBoxes();
             }
         } finally {
-            confirmOtpBtn.innerHTML = origConfirmHtml;
+            window.setButtonLoading?.(confirmOtpBtn, false);
             syncOtpBtnState();
         }
     });
@@ -868,10 +866,7 @@
             formData.append('_csrf', csrfToken);
 
             isUploading = true;
-            if (docUploadBtn) {
-                docUploadBtn.disabled = true;
-                docUploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Uploading...';
-            }
+            window.setButtonLoading?.(docUploadBtn, true, 'Uploading...');
             docProgressWrap?.classList.remove('d-none');
             setProgress(0, 'Uploading document...');
 
@@ -892,10 +887,7 @@
 
             xhr.addEventListener('load', () => {
                 isUploading = false;
-                if (docUploadBtn) {
-                    docUploadBtn.disabled = false;
-                    docUploadBtn.innerHTML = origUploadBtnHtml;
-                }
+                window.setButtonLoading?.(docUploadBtn, false);
 
                 let payload = null;
                 try {
@@ -925,10 +917,7 @@
 
             xhr.addEventListener('error', () => {
                 isUploading = false;
-                if (docUploadBtn) {
-                    docUploadBtn.disabled = false;
-                    docUploadBtn.innerHTML = origUploadBtnHtml;
-                }
+                window.setButtonLoading?.(docUploadBtn, false);
                 docProgressWrap?.classList.add('d-none');
                 showError(docFormError, 'Network error while uploading. Please try again.');
                 window.showToast('Network error while uploading.', 'error');
@@ -1027,8 +1016,7 @@
                 }
             }
 
-            submitVerifyBtn.disabled = true;
-            submitVerifyBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Submitting...';
+            window.setButtonLoading?.(submitVerifyBtn, true, 'Submitting...');
             if (submitVerifyError) {
                 submitVerifyError.textContent = '';
                 submitVerifyError.classList.add('d-none');
@@ -1045,8 +1033,7 @@
                     window.location.reload();
                 }, 700);
             } catch (err) {
-                submitVerifyBtn.disabled = false;
-                submitVerifyBtn.innerHTML = origSubmitHtml;
+                window.setButtonLoading?.(submitVerifyBtn, false);
                 if (submitVerifyError) {
                     const missing = err?.payload?.data?.missing;
                     if (Array.isArray(missing) && missing.length > 0) {

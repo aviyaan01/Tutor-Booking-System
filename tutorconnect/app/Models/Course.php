@@ -260,12 +260,16 @@ class Course extends Model
         $sql = "SELECT c.id, c.tutor_id, c.subject_id, c.title, c.description, c.thumbnail,
                        c.price, c.status, c.reject_reason, c.created_at, c.updated_at,
                        u.name AS tutor_name, u.avatar AS tutor_avatar,
+                       COALESCE(tp.verified, 0) AS tutor_verified,
+                       COALESCE(tp.avg_rating, 0) AS tutor_avg_rating,
+                       COALESCE(tp.review_count, 0) AS tutor_review_count,
                        s.name AS subject_name,
                        (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
                        (SELECT COALESCE(SUM(l.duration_seconds), 0) FROM lessons l WHERE l.course_id = c.id) AS total_duration,
                        (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
                 FROM courses c
                 INNER JOIN users u ON u.id = c.tutor_id
+                LEFT JOIN tutor_profiles tp ON tp.user_id = c.tutor_id
                 LEFT JOIN subjects s ON s.id = c.subject_id
                 WHERE {$whereSql}
                 ORDER BY {$orderBy}
@@ -543,6 +547,9 @@ class Course extends Model
         $row['lesson_count'] = (int) ($row['lesson_count'] ?? 0);
         $row['total_duration'] = (int) ($row['total_duration'] ?? 0);
         $row['enrollment_count'] = (int) ($row['enrollment_count'] ?? 0);
+        $row['tutor_verified'] = (int) ($row['tutor_verified'] ?? 0) === 1;
+        $row['tutor_avg_rating'] = round((float) ($row['tutor_avg_rating'] ?? 0), 1);
+        $row['tutor_review_count'] = (int) ($row['tutor_review_count'] ?? 0);
         return $row;
     }
 }

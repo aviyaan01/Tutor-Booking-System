@@ -215,6 +215,9 @@ $makeInitials = static function (string $name): string {
                                 <img
                                     src="<?= e((string) $tutor['avatar_url']) ?>"
                                     alt="<?= e($tutorName) ?>"
+                                    width="56"
+                                    height="56"
+                                    loading="lazy"
                                     class="tc-avatar rounded-circle object-fit-cover flex-shrink-0"
                                 >
                             <?php else: ?>
@@ -274,7 +277,7 @@ $makeInitials = static function (string $name): string {
                         <hr class="tc-tutor-card-divider">
 
                         <div class="tc-tutor-card-footer mt-auto">
-                            <div class="tc-tutor-price">
+                            <div class="tc-tutor-price tc-price-pill">
                                 <span class="tc-tutor-price-value"><?= e(money($hourlyRate)) ?></span>
                                 <span class="tc-tutor-price-unit">/hr</span>
                             </div>
@@ -330,6 +333,8 @@ $makeInitials = static function (string $name): string {
                             <img
                                 src="<?= e($thumbUrl) ?>"
                                 alt="<?= e((string) $course['title']) ?>"
+                                width="640"
+                                height="360"
                                 class="tc-course-thumb w-100 h-100 object-fit-cover"
                                 loading="lazy"
                             >
@@ -344,17 +349,35 @@ $makeInitials = static function (string $name): string {
                         </span>
                     </a>
                     <div class="card-body p-4 d-flex flex-column flex-grow-1">
-                        <div class="mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="tc-chip tc-chip-teal"><?= e((string) ($course['subject_name'] ?? 'General')) ?></span>
+                            <?php if (!empty($course['tutor_verified'])): ?>
+                                <span class="tc-chip-teal tc-verified-chip">
+                                    <i class="bi bi-patch-check-fill" aria-hidden="true"></i>Verified
+                                </span>
+                            <?php endif; ?>
                         </div>
                         <h3 class="h5 fw-bold mb-1 tc-course-card-title">
                             <a href="<?= e(url('courses/' . $cid)) ?>" class="text-decoration-none text-reset stretched-link">
                                 <?= e((string) $course['title']) ?>
                             </a>
                         </h3>
-                        <p class="small text-body-secondary mb-3">
+                        <p class="small text-body-secondary mb-2">
                             <i class="bi bi-person-circle me-1" aria-hidden="true"></i><?= e((string) ($course['tutor_name'] ?? 'Verified tutor')) ?>
                         </p>
+                        <?php
+                        $cRating = (float) ($course['tutor_avg_rating'] ?? 0);
+                        $cReviewCount = (int) ($course['tutor_review_count'] ?? 0);
+                        ?>
+                        <div class="tc-tutor-card-rating mb-3">
+                            <?php
+                            $starRating = $cRating;
+                            $starSize = 'tc-stars-sm';
+                            require dirname(__DIR__) . '/partials/star-rating.php';
+                            ?>
+                            <span class="fw-semibold"><?= e(number_format($cRating, 1)) ?></span>
+                            <span class="text-muted">(<?= $cReviewCount ?> <?= $cReviewCount === 1 ? 'review' : 'reviews' ?>)</span>
+                        </div>
                         <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto pt-3 border-top">
                             <span>
                                 <i class="bi bi-collection-play me-1" aria-hidden="true"></i><?= $lessonCount ?> <?= $lessonCount === 1 ? 'lesson' : 'lessons' ?>

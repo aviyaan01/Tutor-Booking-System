@@ -6,6 +6,7 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Database;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Availability;
@@ -35,6 +36,12 @@ class TutorDashboardController extends Controller
             'pending' => [],
             'upcoming' => [],
             'past' => [],
+        ];
+        $profileStrength = [
+            'percent' => 100,
+            'completed' => 8,
+            'total' => 8,
+            'items' => [],
         ];
 
         try {
@@ -66,6 +73,12 @@ class TutorDashboardController extends Controller
                 // Keep compatibility if verification migration is not imported yet
             }
             $dashboard = (new Booking())->getDashboardForTutor((int) $tutor['id']);
+            $profileStrength = $this->buildProfileStrength(
+                (int) $tutor['id'],
+                $tutor,
+                $profile ?? [],
+                $isVerified && $verificationStatus === VerificationStatus::VERIFIED
+            );
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::index failed to load dashboard', $e);
         }
@@ -77,11 +90,148 @@ class TutorDashboardController extends Controller
             'verificationStatus' => $verificationStatus,
             'studentExpiryDaysLeft' => $studentExpiryDaysLeft,
             'studentValidUntil' => $studentValidUntil,
+            'profileStrength' => $profileStrength,
             'stats' => $dashboard['stats'],
             'pending' => $dashboard['pending'],
             'upcoming' => $dashboard['upcoming'],
             'past' => $dashboard['past'],
         ]);
+    }
+
+    /**
+     * Compute 8-item tutor profile strength (0-100%) on the server from existing data only.
+     *
+     * @param array<string, mixed> $tutor
+     * @param array<string, mixed> $profile
+     * @return array{
+     *   percent: int,
+     *   completed: int,
+     *   total: int,
+     *   items: array<int, array{key: string, label: string, done: bool, href: string}>
+     * }
+     */
+    private function buildProfileStrength(int $tutorId, array $tutor, array $profile, bool $verificationDone): array
+    {
+        $hasPhoto = trim((string) ($profile['avatar'] ?? ($tutor['avatar'] ?? ''))) !== '';
+        $hasBio = mb_strlen(trim((string) ($profile['bio'] ?? ''))) >= 10;
+        $hasSubjects = !empty($profile['subjects']);
+        $minRate = defined('MIN_HOURLY_RATE') ? (float) MIN_HOURLY_RATE : 1.0;
+        $hasHourlyRate = (float) ($profile['hourly_rate'] ?? 0) >= $minRate;
+
+        $pdo = Database::getConnection();
+
+        // Check subjects fallback (include pending custom subjects if tutor has any)
+        if (!$hasSubjects) {
+            try {
+                $stmtSub = $pdo->prepare('SELECT 1 FROM tutor_subjects WHERE tutor_id = ? LIMIT 1');
+                $stmtSub->execute([$tutorId]);
+                $hasSubjects = $stmtSub->fetchColumn() !== false;
+            } catch (\Throwable $e) {
+                $hasSubjects = false;
+            }
+        }
+
+        // Teaching areas: done if at least 1 saved teaching area OR online-only mode
+        $mode = strtolower(trim((string) ($profile['mode'] ?? 'online')));
+        $hasTeachingAreas = ($mode === 'online');
+        if (!$hasTeachingAreas) {
+            try {
+                $stmtLoc = $pdo->prepare('SELECT 1 FROM tutor_locations WHERE tutor_id = ? LIMIT 1');
+                $stmtLoc->execute([$tutorId]);
+                $hasTeachingAreas = $stmtLoc->fetchColumn() !== false;
+            } catch (\Throwable $e) {
+                $hasTeachingAreas = false;
+            }
+        }
+
+        // Availability added: at least 1 upcoming open slot
+        $hasAvailability = false;
+        try {
+            $stmtSlot = $pdo->prepare(
+                "SELECT 1 FROM availability_slots WHERE tutor_id = ? AND status = 'open' AND start_time > NOW() LIMIT 1"
+            );
+            $stmtSlot->execute([$tutorId]);
+            $hasAvailability = $stmtSlot->fetchColumn() !== false;
+        } catch (\Throwable $e) {
+            $hasAvailability = false;
+        }
+
+        // First course: at least 1 course created by tutor
+        $hasFirstCourse = false;
+        try {
+            $stmtCourse = $pdo->prepare('SELECT 1 FROM courses WHERE tutor_id = ? LIMIT 1');
+            $stmtCourse->execute([$tutorId]);
+            $hasFirstCourse = $stmtCourse->fetchColumn() !== false;
+        } catch (\Throwable $e) {
+            $hasFirstCourse = false;
+        }
+
+        $items = [
+            [
+                'key' => 'photo',
+                'label' => 'Profile photo',
+                'done' => $hasPhoto,
+                'href' => url('profile'),
+            ],
+            [
+                'key' => 'bio',
+                'label' => 'Bio',
+                'done' => $hasBio,
+                'href' => url('tutor/profile'),
+            ],
+            [
+                'key' => 'subjects',
+                'label' => 'Subjects',
+                'done' => $hasSubjects,
+                'href' => url('tutor/profile'),
+            ],
+            [
+                'key' => 'hourly_rate',
+                'label' => 'Hourly rate',
+                'done' => $hasHourlyRate,
+                'href' => url('tutor/profile'),
+            ],
+            [
+                'key' => 'teaching_areas',
+                'label' => 'Teaching areas',
+                'done' => $hasTeachingAreas,
+                'href' => url('tutor/profile') . '#tutorTeachingAreasCard',
+            ],
+            [
+                'key' => 'availability',
+                'label' => 'Availability added',
+                'done' => $hasAvailability,
+                'href' => url('tutor/availability'),
+            ],
+            [
+                'key' => 'verification',
+                'label' => 'Verification done',
+                'done' => $verificationDone,
+                'href' => url('tutor/verification'),
+            ],
+            [
+                'key' => 'first_course',
+                'label' => 'First course',
+                'done' => $hasFirstCourse,
+                'href' => url('tutor/courses'),
+            ],
+        ];
+
+        $total = count($items);
+        $completed = 0;
+        foreach ($items as $it) {
+            if ($it['done']) {
+                $completed++;
+            }
+        }
+        $percent = $total > 0 ? (int) round(($completed / $total) * 100) : 100;
+
+        return [
+            'percent' => $percent,
+            'completed' => $completed,
+            'total' => $total,
+            'items' => $items,
+        ];
     }
 
     public function showProfile(): void

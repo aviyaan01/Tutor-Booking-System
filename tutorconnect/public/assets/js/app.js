@@ -164,9 +164,50 @@
         }
     }
 
+    /**
+     * Shared button loading state helper: adds Bootstrap spinner, disables button,
+     * sets aria-busy, and restores exact original DOM nodes when loading finishes.
+     *
+     * @param {HTMLElement|null} btn
+     * @param {boolean} isLoading
+     * @param {string} [loadingText]
+     */
+    const btnLoadingOriginals = new WeakMap();
+
+    function setButtonLoading(btn, isLoading, loadingText = 'Working...') {
+        if (!btn) return;
+        if (isLoading) {
+            if (!btnLoadingOriginals.has(btn)) {
+                btnLoadingOriginals.set(btn, Array.from(btn.childNodes).map((n) => n.cloneNode(true)));
+            }
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+            const spinner = document.createElement('span');
+            spinner.className = loadingText
+                ? 'spinner-border spinner-border-sm me-2'
+                : 'spinner-border spinner-border-sm';
+            spinner.setAttribute('role', 'status');
+            spinner.setAttribute('aria-hidden', 'true');
+            if (loadingText) {
+                btn.replaceChildren(spinner, document.createTextNode(String(loadingText)));
+            } else {
+                btn.replaceChildren(spinner);
+            }
+        } else {
+            const saved = btnLoadingOriginals.get(btn);
+            if (saved) {
+                btn.replaceChildren(...saved.map((n) => n.cloneNode(true)));
+                btnLoadingOriginals.delete(btn);
+            }
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+        }
+    }
+
     // Expose globally for page scripts
     window.apiFetch = apiFetch;
     window.showToast = showToast;
+    window.setButtonLoading = setButtonLoading;
 
     // 0. Dark Mode Toggle (navbar button + drawer theme row sharing .js-dark-mode-toggle)
     const darkToggleBtns = Array.from(document.querySelectorAll('.js-dark-mode-toggle'));
@@ -491,9 +532,7 @@
         btn.addEventListener('click', async () => {
             if (btn.disabled) return;
             const id = btn.dataset.bookingId;
-            const origText = btn.textContent || 'Cancel';
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Cancelling...';
+            setButtonLoading(btn, true, 'Cancelling...');
             try {
                 const res = await apiFetch(`api/bookings/${id}/cancel`, {
                     method: 'POST',
@@ -502,8 +541,7 @@
                 showToast(res.message, 'success');
                 window.location.reload();
             } catch (_) {
-                btn.disabled = false;
-                btn.textContent = origText;
+                setButtonLoading(btn, false);
             }
         });
     });
@@ -522,11 +560,7 @@
             if (!reviewForm.checkValidity()) return;
             const id = document.getElementById('reviewBookingId').value;
             const submitBtn = reviewForm.querySelector('button[type="submit"]');
-            const origText = submitBtn?.textContent || 'Submit review';
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Submitting...';
-            }
+            setButtonLoading(submitBtn, true, 'Submitting...');
             try {
                 const res = await apiFetch(`api/bookings/${id}/review`, {
                     method: 'POST',
@@ -538,10 +572,7 @@
                 showToast(res.message, 'success');
                 window.location.reload();
             } catch (_) {
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = origText;
-                }
+                setButtonLoading(submitBtn, false);
             }
         });
     }

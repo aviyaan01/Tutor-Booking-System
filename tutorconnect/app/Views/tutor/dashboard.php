@@ -88,7 +88,89 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
 $nextSessionRole = 'tutor';
 require dirname(__DIR__) . '/partials/next_session_hero.php';
+
+$profileStrength = $profileStrength ?? ['percent' => 100, 'completed' => 8, 'total' => 8, 'items' => []];
+$strengthPercent = max(0, min(100, (int) ($profileStrength['percent'] ?? 100)));
+$strengthItems = is_array($profileStrength['items'] ?? null) ? $profileStrength['items'] : [];
+$strengthCompleted = (int) ($profileStrength['completed'] ?? 0);
+$strengthTotal = (int) ($profileStrength['total'] ?? count($strengthItems));
 ?>
+
+<?php if ($strengthPercent < 100 && !empty($strengthItems)): ?>
+<?php
+$ringCircumference = 175.93; // 2 * pi * 28
+$ringDashOffset = number_format($ringCircumference * (1 - ($strengthPercent / 100)), 2, '.', '');
+?>
+<!-- 1c. Profile strength card (hidden automatically at 100%) -->
+<section class="card tc-strength-card mb-4" id="profileStrengthCard" aria-labelledby="profileStrengthHeading">
+    <div class="card-body p-4">
+        <div class="tc-strength-header mb-3">
+            <div class="tc-strength-ring-wrap" aria-hidden="true">
+                <svg class="tc-strength-ring" viewBox="0 0 68 68" width="68" height="68">
+                    <circle class="tc-strength-ring-track" cx="34" cy="34" r="28" fill="none" stroke-width="6"></circle>
+                    <circle
+                        class="tc-strength-ring-fill"
+                        cx="34"
+                        cy="34"
+                        r="28"
+                        fill="none"
+                        stroke-width="6"
+                        stroke-linecap="round"
+                        stroke-dasharray="<?= e((string) $ringCircumference) ?>"
+                        stroke-dashoffset="<?= e($ringDashOffset) ?>"
+                    ></circle>
+                </svg>
+                <span class="tc-strength-ring-value"><?= $strengthPercent ?>%</span>
+            </div>
+
+            <div class="flex-grow-1 min-w-0">
+                <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-1">
+                    <h2 id="profileStrengthHeading" class="h5 fw-bold mb-0">Profile strength</h2>
+                    <span class="small fw-semibold text-primary">
+                        <?= $strengthCompleted ?> of <?= $strengthTotal ?> completed
+                    </span>
+                </div>
+                <p class="small text-muted mb-2">
+                    Complete the remaining steps so students can find, trust, and book you faster.
+                </p>
+                <div
+                    class="progress tc-strength-bar"
+                    role="progressbar"
+                    aria-label="Profile strength"
+                    aria-valuenow="<?= $strengthPercent ?>"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                >
+                    <div class="progress-bar" style="width: <?= $strengthPercent ?>%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <ul class="tc-strength-checklist" aria-label="Profile completion checklist">
+            <?php foreach ($strengthItems as $sItem): ?>
+                <?php $itemDone = !empty($sItem['done']); ?>
+                <li>
+                    <a
+                        href="<?= e((string) ($sItem['href'] ?? url('tutor/profile'))) ?>"
+                        class="tc-strength-item<?= $itemDone ? ' is-done' : '' ?>"
+                        data-strength-key="<?= e((string) ($sItem['key'] ?? '')) ?>"
+                    >
+                        <span class="tc-strength-check" aria-hidden="true">
+                            <i class="bi <?= $itemDone ? 'bi-check-circle-fill' : 'bi-circle' ?>"></i>
+                        </span>
+                        <span class="tc-strength-item-label"><?= e((string) ($sItem['label'] ?? '')) ?></span>
+                        <?php if ($itemDone): ?>
+                            <span class="tc-strength-item-badge">Done</span>
+                        <?php else: ?>
+                            <i class="bi bi-chevron-right tc-strength-item-arrow" aria-hidden="true"></i>
+                        <?php endif; ?>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+</section>
+<?php endif; ?>
 
 <!-- 2. Four Stat Cards (.tc-stat with 28x4px top bar: teal, amber, green, coral) -->
 <section class="row g-3 mb-4" aria-label="Teaching summary">
@@ -175,17 +257,15 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
     <div class="tab-content" id="tutorBookingsTabContent">
         <!-- Upcoming Sessions Tab -->
         <div class="tab-pane fade show active" id="tutor-upcoming-pane" role="tabpanel" aria-labelledby="tutor-upcoming-tab" tabindex="0">
-            <div class="card tc-state-card text-center <?= empty($upcoming) ? '' : 'd-none' ?>" id="upcomingEmptyState">
-                <div class="card-body py-5 px-4">
-                    <div class="tc-state-icon mx-auto mb-3">
-                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
-                    </div>
-                    <h2 class="tc-state-title h4 mb-2">No upcoming sessions</h2>
-                    <p class="small text-muted mb-4 mx-auto tc-state-desc">
-                        Confirmed bookings will show up here with meeting links and completion controls.
-                    </p>
-                    <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-primary">Manage availability</a>
-                </div>
+            <div class="card tc-state-card <?= empty($upcoming) ? '' : 'd-none' ?>" id="upcomingEmptyState">
+                <?php
+                $emptyVariant = 'calendar';
+                $emptyTitle = 'No upcoming sessions';
+                $emptyMessage = 'Confirmed bookings will show up here with meeting links and completion controls.';
+                $emptyActionLabel = 'Manage availability';
+                $emptyActionHref = url('tutor/availability');
+                require dirname(__DIR__) . '/partials/empty-state.php';
+                ?>
             </div>
 
             <div class="vstack gap-3 <?= empty($upcoming) ? 'd-none' : '' ?>" id="upcomingSessionsTableBody">
@@ -311,17 +391,16 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
 
         <!-- Pending Requests Tab -->
         <div class="tab-pane fade" id="tutor-pending-pane" role="tabpanel" aria-labelledby="tutor-pending-tab" tabindex="0">
-            <div class="card tc-state-card text-center <?= empty($pending) ? '' : 'd-none' ?>" id="pendingEmptyState">
-                <div class="card-body py-5 px-4">
-                    <div class="tc-state-icon mx-auto mb-3">
-                        <i class="bi bi-inbox" aria-hidden="true"></i>
-                    </div>
-                    <h2 class="tc-state-title h4 mb-2">No pending requests</h2>
-                    <p class="small text-muted mb-4 mx-auto tc-state-desc">
-                        New student booking requests will appear here so you can accept or reject them.
-                    </p>
-                    <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-outline-primary">Add open slots</a>
-                </div>
+            <div class="card tc-state-card <?= empty($pending) ? '' : 'd-none' ?>" id="pendingEmptyState">
+                <?php
+                $emptyVariant = 'inbox';
+                $emptyTitle = 'No pending requests';
+                $emptyMessage = 'New student booking requests will appear here so you can accept or reject them.';
+                $emptyActionLabel = 'Add open slots';
+                $emptyActionHref = url('tutor/availability');
+                $emptyActionClass = 'btn btn-outline-primary';
+                require dirname(__DIR__) . '/partials/empty-state.php';
+                ?>
             </div>
 
             <div class="vstack gap-3 <?= empty($pending) ? 'd-none' : '' ?>" id="pendingRequestsTableBody">
@@ -399,17 +478,16 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
 
         <!-- Past Sessions Tab -->
         <div class="tab-pane fade" id="tutor-past-pane" role="tabpanel" aria-labelledby="tutor-past-tab" tabindex="0">
-            <div class="card tc-state-card text-center <?= empty($past) ? '' : 'd-none' ?>" id="pastEmptyState">
-                <div class="card-body py-5 px-4">
-                    <div class="tc-state-icon mx-auto mb-3">
-                        <i class="bi bi-clock-history" aria-hidden="true"></i>
-                    </div>
-                    <h2 class="tc-state-title h4 mb-2">No past sessions yet</h2>
-                    <p class="small text-muted mb-4 mx-auto tc-state-desc">
-                        Completed, rejected, and cancelled sessions will appear here for your records.
-                    </p>
-                    <a href="<?= e(url('tutor/availability')) ?>" class="btn btn-outline-primary">View schedule</a>
-                </div>
+            <div class="card tc-state-card <?= empty($past) ? '' : 'd-none' ?>" id="pastEmptyState">
+                <?php
+                $emptyVariant = 'calendar';
+                $emptyTitle = 'No past sessions yet';
+                $emptyMessage = 'Completed, rejected, and cancelled sessions will appear here for your records.';
+                $emptyActionLabel = 'View schedule';
+                $emptyActionHref = url('tutor/availability');
+                $emptyActionClass = 'btn btn-outline-primary';
+                require dirname(__DIR__) . '/partials/empty-state.php';
+                ?>
             </div>
 
             <div class="vstack gap-3 <?= empty($past) ? 'd-none' : '' ?>" id="pastSessionsList">

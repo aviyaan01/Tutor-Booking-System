@@ -289,9 +289,7 @@
             return;
         }
 
-        const origHtml = saveBtn.innerHTML;
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+        window.setButtonLoading(saveBtn, true, 'Saving...');
 
         try {
             const res = await window.apiFetch('/api/tutor/locations', {
@@ -315,8 +313,7 @@
         } catch (err) {
             showError(err?.message || 'Could not save teaching areas.');
         } finally {
-            saveBtn.disabled = false;
-            saveBtn.innerHTML = origHtml;
+            window.setButtonLoading(saveBtn, false);
         }
     });
 

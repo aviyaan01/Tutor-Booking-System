@@ -121,6 +121,8 @@ $flashItems = array_filter([
     </div>
 </footer>
 
+<?php require dirname(__DIR__) . '/partials/mobile_tab_bar.php'; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
 <?php if ($currentUser): ?>

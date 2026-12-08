@@ -281,9 +281,7 @@
         }
         modalError?.classList.add('d-none');
 
-        const origHtml = modalSubmitBtn.innerHTML;
-        modalSubmitBtn.disabled = true;
-        modalSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+        window.setButtonLoading?.(modalSubmitBtn, true, 'Saving...');
 
         try {
             let res;
@@ -312,16 +310,13 @@
                 modalError.classList.remove('d-none');
             }
         } finally {
-            modalSubmitBtn.disabled = false;
-            modalSubmitBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(modalSubmitBtn, false);
         }
     });
 
     confirmDeleteBtn?.addEventListener('click', async () => {
         if (!deletingNode) return;
-        const origHtml = confirmDeleteBtn.innerHTML;
-        confirmDeleteBtn.disabled = true;
-        confirmDeleteBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting...';
+        window.setButtonLoading?.(confirmDeleteBtn, true, 'Deleting...');
         deleteErrorEl?.classList.add('d-none');
 
         try {
@@ -338,8 +333,7 @@
                 deleteErrorEl.classList.remove('d-none');
             }
         } finally {
-            confirmDeleteBtn.disabled = false;
-            confirmDeleteBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(confirmDeleteBtn, false);
         }
     });
 

@@ -85,28 +85,21 @@
             btn.disabled = true;
         });
 
-        if (activeBtn) {
-            activeBtn.dataset.prevHtml = activeBtn.innerHTML;
-            const spinner = document.createElement('span');
-            spinner.className = 'spinner-border spinner-border-sm me-1';
-            spinner.setAttribute('role', 'status');
-            spinner.setAttribute('aria-hidden', 'true');
-            activeBtn.replaceChildren(spinner, document.createTextNode(labelText));
+        if (activeBtn && typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(activeBtn, true, labelText);
         }
     }
 
     function restoreCardBusy(card, activeBtn) {
         delete card.dataset.busy;
+        if (activeBtn && typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(activeBtn, false);
+        }
         const buttons = card.querySelectorAll('button');
         buttons.forEach((btn) => {
             btn.disabled = btn.dataset.prevDisabled === '1';
             delete btn.dataset.prevDisabled;
         });
-
-        if (activeBtn && typeof activeBtn.dataset.prevHtml === 'string') {
-            activeBtn.innerHTML = activeBtn.dataset.prevHtml;
-            delete activeBtn.dataset.prevHtml;
-        }
     }
 
     function buildMeetingButton(meetingLink) {

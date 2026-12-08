@@ -111,15 +111,18 @@ require dirname(__DIR__) . '/partials/page-header.php';
                 </div>
 
                 <?php if (empty($groupedSlots)): ?>
-                    <div class="tc-review-empty text-center py-5 px-4" id="slotsEmptyState">
-                        <div class="tc-state-icon mx-auto mb-3">
-                            <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-                        </div>
-                        <h3 class="tc-state-title h5 mb-2">No upcoming slots yet</h3>
-                        <p class="small text-muted mb-0 mx-auto tc-state-desc">
-                            Add your first open time slot on the left so students can book 1-on-1 sessions with you.
-                        </p>
-                    </div>
+                    <?php
+                    $emptyId = 'slotsEmptyState';
+                    $emptyClass = 'tc-review-empty';
+                    $emptyVariant = 'calendar';
+                    $emptyHeadingTag = 'h3';
+                    $emptyTitle = 'No upcoming slots yet';
+                    $emptyMessage = 'Add your first open time slot on the left so students can book 1-on-1 sessions with you.';
+                    $emptyActionLabel = 'Add a slot';
+                    $emptyActionHref = '#slotStartTime';
+                    $emptyActionClass = 'btn btn-outline-primary btn-sm';
+                    require dirname(__DIR__) . '/partials/empty-state.php';
+                    ?>
                 <?php else: ?>
                     <div class="vstack gap-4" id="slotsTableBody">
                         <?php foreach ($groupedSlots as $dateKey => $daySlots): ?>

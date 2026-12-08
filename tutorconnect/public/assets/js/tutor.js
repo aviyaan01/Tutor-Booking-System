@@ -533,11 +533,7 @@
         });
 
         if (triggerBtn) {
-            const spinner = document.createElement('span');
-            spinner.className = 'spinner-border spinner-border-sm';
-            spinner.setAttribute('role', 'status');
-            spinner.setAttribute('aria-hidden', 'true');
-            triggerBtn.replaceChildren(spinner);
+            window.setButtonLoading?.(triggerBtn, true, '');
         }
 
         try {
@@ -590,7 +586,7 @@
 
             window.showToast?.(res.message, 'success');
         } catch (_) {
-            if (triggerBtn) triggerBtn.innerHTML = originalHtml;
+            if (triggerBtn) window.setButtonLoading?.(triggerBtn, false);
             rowButtons.forEach((b) => { b.disabled = false; });
             initTooltips(row);
         }

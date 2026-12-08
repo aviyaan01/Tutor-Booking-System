@@ -83,14 +83,12 @@
 
     function setBtnLoading(btn, loading, loadingLabel, defaultLabel) {
         if (!btn) return;
-        btn.disabled = loading;
-        if (loading) {
-            const sp = createEl('span', 'spinner-border spinner-border-sm me-1');
-            sp.setAttribute('role', 'status');
-            sp.setAttribute('aria-hidden', 'true');
-            btn.replaceChildren(sp, document.createTextNode(loadingLabel));
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(btn, loading, loadingLabel);
+            if (!loading && defaultLabel) btn.textContent = defaultLabel;
         } else {
-            btn.textContent = defaultLabel;
+            btn.disabled = loading;
+            btn.textContent = loading ? loadingLabel : defaultLabel;
         }
     }
 

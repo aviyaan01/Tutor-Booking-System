@@ -129,6 +129,9 @@
             const img = document.createElement('img');
             img.src = avatarUrl;
             img.alt = `${name} profile photo`;
+            img.width = 56;
+            img.height = 56;
+            img.loading = 'lazy';
             img.className = 'tc-tutor-avatar-56 tc-tutor-avatar-img rounded-circle object-fit-cover';
             img.addEventListener('error', () => {
                 img.replaceWith(makeFallback());
@@ -249,7 +252,7 @@
         // Bottom row: Price left ("৳500 /hr") + "View profile" button right (stacks < 320px)
         const footer = createEl('div', 'tc-tutor-card-footer mt-auto');
 
-        const priceWrap = createEl('div', 'tc-tutor-price');
+        const priceWrap = createEl('div', 'tc-tutor-price tc-price-pill');
         priceWrap.appendChild(createEl('span', 'tc-tutor-price-value', formatPrice(tutor.hourly_rate)));
         priceWrap.appendChild(createEl('span', 'tc-tutor-price-unit', '/hr'));
         footer.appendChild(priceWrap);
@@ -324,10 +327,14 @@
 
         const hasLocationFilter = Boolean((areaSelect?.value || '') !== '' || (districtSelect?.value || '') !== '');
 
-        const iconWrap = createEl('div', 'tc-state-icon mx-auto mb-3');
-        const icon = createEl('i', hasLocationFilter ? 'bi bi-geo-alt' : 'bi bi-search');
-        icon.setAttribute('aria-hidden', 'true');
-        iconWrap.appendChild(icon);
+        const iconWrap = createEl('div', 'tc-empty-svg mx-auto mb-3');
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.innerHTML = `<svg viewBox="0 0 88 88" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="44" cy="44" r="38" fill="var(--tc-primary-tint)" />
+            <circle cx="40" cy="40" r="16" fill="var(--tc-surface)" stroke="var(--tc-primary)" stroke-width="2.5" />
+            <path d="M52 52L64 64" stroke="var(--tc-primary)" stroke-width="3" stroke-linecap="round" />
+            <circle cx="40" cy="40" r="5" fill="var(--tc-accent-tint)" stroke="var(--tc-accent)" stroke-width="2" />
+        </svg>`;
         body.appendChild(iconWrap);
 
         body.appendChild(

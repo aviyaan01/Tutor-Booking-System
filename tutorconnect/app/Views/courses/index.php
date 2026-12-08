@@ -231,18 +231,17 @@ require dirname(__DIR__) . '/partials/page-header.php';
         <div id="coursesResultsGrid" class="row g-4 d-none"></div>
 
         <!-- Empty state -->
-        <div id="coursesEmptyState" class="tc-card tc-empty-state text-center py-5 px-4 d-none">
-            <div class="tc-empty-icon mx-auto mb-3" aria-hidden="true">
-                <i class="bi bi-collection-play"></i>
-            </div>
-            <h2 class="h4 tc-serif-title mb-2">No courses match your filters</h2>
-            <p class="text-body-secondary mb-4 mx-auto" style="max-width: 420px;">
-                Try broadening your search keyword, switching between Free and Paid, or clearing your filters.
-            </p>
-            <button type="button" id="emptyClearCoursesBtn" class="btn btn-primary">
-                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Clear all filters
-            </button>
-        </div>
+        <?php
+        $emptyId = 'coursesEmptyState';
+        $emptyClass = 'tc-card d-none';
+        $emptyVariant = 'courses';
+        $emptyTitle = 'No courses match your filters';
+        $emptyMessage = 'Try broadening your search keyword, switching between Free and Paid, or clearing your filters.';
+        $emptyActionLabel = 'Clear all filters';
+        $emptyActionId = 'emptyClearCoursesBtn';
+        $emptyActionIcon = 'bi-arrow-counterclockwise';
+        require dirname(__DIR__) . '/partials/empty-state.php';
+        ?>
 
         <!-- Error state with Retry -->
         <div id="coursesErrorState" class="tc-card tc-empty-state text-center py-5 px-4 d-none" role="alert">

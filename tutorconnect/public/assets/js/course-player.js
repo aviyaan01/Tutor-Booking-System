@@ -178,8 +178,7 @@
             ? `/api/lessons/${lid}/uncomplete`
             : `/api/lessons/${lid}/complete`;
 
-        completeBtn.disabled = true;
-        completeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+        window.setButtonLoading(completeBtn, true, 'Saving...');
 
         try {
             const res = await window.apiFetch(endpoint, { method: 'POST' });
@@ -197,15 +196,15 @@
                 }
             }
 
+            window.setButtonLoading(completeBtn, false);
             syncCompleteButton(lid, nowCompleted);
             if (typeof data.percent === 'number') {
                 updateProgressUi(data.percent, Number(data.completed_count || 0), Number(data.total_count || lessonButtons.length));
             }
             window.showToast(res.message || 'Progress updated.', 'success');
         } catch (_) {
+            window.setButtonLoading(completeBtn, false);
             syncCompleteButton(lid, currentlyCompleted);
-        } finally {
-            completeBtn.disabled = false;
         }
     });
 

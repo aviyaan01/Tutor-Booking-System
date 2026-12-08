@@ -455,15 +455,12 @@
 
     function setConfirmLoading(loading, action) {
         if (!confirmBtn) return;
-        confirmBtn.disabled = loading;
-        if (loading) {
-            const spinner = createEl('span', 'spinner-border spinner-border-sm me-1');
-            spinner.setAttribute('role', 'status');
-            spinner.setAttribute('aria-hidden', 'true');
-            const label = action === 'suspend' ? 'Suspending...' : 'Reactivating...';
-            confirmBtn.replaceChildren(spinner, document.createTextNode(label));
-        } else {
-            confirmBtn.textContent = action === 'suspend' ? 'Suspend account' : 'Reactivate account';
+        const label = action === 'suspend' ? 'Suspending...' : 'Reactivating...';
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(confirmBtn, loading, label);
+            if (!loading) {
+                confirmBtn.textContent = action === 'suspend' ? 'Suspend account' : 'Reactivate account';
+            }
         }
     }
 

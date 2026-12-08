@@ -53,9 +53,7 @@
             if (!courseId) return;
 
             isEnrolling = true;
-            const origHtml = enrollFreeBtn.innerHTML;
-            enrollFreeBtn.disabled = true;
-            enrollFreeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Enrolling...';
+            window.setButtonLoading(enrollFreeBtn, true, 'Enrolling...');
 
             try {
                 const res = await window.apiFetch(`/api/courses/${courseId}/enroll`, {
@@ -69,8 +67,7 @@
                 }
             } catch (_) {
                 isEnrolling = false;
-                enrollFreeBtn.disabled = false;
-                enrollFreeBtn.innerHTML = origHtml;
+                window.setButtonLoading(enrollFreeBtn, false);
             }
         });
     }

@@ -66,20 +66,14 @@
     }
 
     function setButtonSpinner(btn, labelText) {
-        btn.dataset.prevHtml = btn.innerHTML;
-        btn.disabled = true;
-        const spinner = document.createElement('span');
-        spinner.className = 'spinner-border spinner-border-sm me-1';
-        spinner.setAttribute('role', 'status');
-        spinner.setAttribute('aria-hidden', 'true');
-        btn.replaceChildren(spinner, document.createTextNode(labelText));
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(btn, true, labelText);
+        }
     }
 
     function restoreButton(btn) {
-        btn.disabled = false;
-        if (typeof btn.dataset.prevHtml === 'string') {
-            btn.innerHTML = btn.dataset.prevHtml;
-            delete btn.dataset.prevHtml;
+        if (typeof window.setButtonLoading === 'function') {
+            window.setButtonLoading(btn, false);
         }
     }
 

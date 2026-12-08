@@ -243,15 +243,17 @@ foreach ($slotsByDate as $dayGroup) {
                         </div>
 
                         <?php if (empty($reviews)): ?>
-                            <div class="tc-review-empty text-center py-4 px-3">
-                                <div class="tc-state-icon mx-auto mb-3">
-                                    <i class="bi bi-chat-square-quote" aria-hidden="true"></i>
-                                </div>
-                                <h3 class="tc-state-title h5 mb-1">No reviews yet</h3>
-                                <p class="text-muted small mb-0">
-                                    Reviews appear here after students complete a 1-on-1 session with <?= e($tutorName) ?>.
-                                </p>
-                            </div>
+                            <?php
+                            $emptyClass = 'tc-review-empty';
+                            $emptyVariant = 'reviews';
+                            $emptyHeadingTag = 'h3';
+                            $emptyTitle = 'No reviews yet';
+                            $emptyMessage = 'Reviews appear here after students complete a 1-on-1 session with ' . $tutorName . '.';
+                            $emptyActionLabel = $isStudent ? 'Pick a time slot' : 'Browse other tutors';
+                            $emptyActionHref = $isStudent ? '#slotPickerCard' : url('tutors');
+                            $emptyActionClass = 'btn btn-outline-primary btn-sm';
+                            require dirname(__DIR__) . '/partials/empty-state.php';
+                            ?>
                         <?php else: ?>
                             <div class="vstack gap-3">
                                 <?php foreach ($reviews as $review): ?>
@@ -289,144 +291,193 @@ foreach ($slotsByDate as $dayGroup) {
             </div>
         </div>
 
-        <!-- Right Column: Sticky "Book a session" card on Desktop / Bottom Offcanvas on Mobile -->
+        <!-- Right Column: Sticky "Book a session" week-strip card on Desktop / Inline on Mobile -->
         <div class="col-12 col-lg-4">
             <div class="tc-booking-sticky">
                 <aside
-                    class="offcanvas-lg offcanvas-bottom tc-booking-offcanvas"
-                    tabindex="-1"
-                    id="bookingPickerOffcanvas"
-                    aria-labelledby="bookingPickerOffcanvasLabel"
+                    class="card tc-booking-card w-100"
+                    id="slotPickerCard"
+                    data-tutor-id="<?= $tutorId ?>"
+                    data-hourly-rate="<?= e(number_format($hourlyRate, 2, '.', '')) ?>"
+                    data-is-student="<?= $isStudent ? '1' : '0' ?>"
+                    aria-labelledby="bookingPickerHeading"
                 >
-                    <div class="offcanvas-header border-bottom d-lg-none">
-                        <div>
-                            <h2 class="offcanvas-title tc-section-serif h5 mb-0" id="bookingPickerOffcanvasLabel">Book a session</h2>
-                            <p class="small text-muted mb-0">All times shown in UTC</p>
-                        </div>
-                        <button
-                            type="button"
-                            class="btn-close"
-                            data-bs-dismiss="offcanvas"
-                            data-bs-target="#bookingPickerOffcanvas"
-                            aria-label="Close slot picker"
-                        ></button>
-                    </div>
+                    <div class="card-body p-4">
+                        <?php if ($isGuest): ?>
+                            <!-- 4. Guest State -->
+                            <div class="tc-state-icon mb-3">
+                                <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                            </div>
+                            <h2 id="bookingPickerHeading" class="tc-section-serif h4 mb-2">Log in to book</h2>
+                            <p class="small text-muted mb-4">
+                                <?php if ($totalOpenSlots > 0): ?>
+                                    <?= e($tutorName) ?> has <?= $totalOpenSlots ?> open <?= $totalOpenSlots === 1 ? 'slot' : 'slots' ?> available. Sign in as a student or create a free account to request a session.
+                                <?php else: ?>
+                                    Sign in as a student or create a free account to check upcoming availability and book with <?= e($tutorName) ?>.
+                                <?php endif; ?>
+                            </p>
+                            <div class="d-grid gap-2">
+                                <a href="<?= e(url('login')) ?>" class="btn btn-primary w-100">Log in</a>
+                                <a href="<?= e(url('signup')) ?>" class="btn btn-outline-primary w-100">Sign up</a>
+                            </div>
+                        <?php else: ?>
+                            <div class="d-flex align-items-baseline justify-content-between gap-2 mb-1">
+                                <h2 id="bookingPickerHeading" class="tc-section-serif h4 mb-0">Book a session</h2>
+                                <span class="small fw-semibold text-muted"><?= e(money($hourlyRate)) ?>/hr</span>
+                            </div>
+                            <p class="small text-muted mb-3">
+                                Pick a day and time <span id="slotPickerTimezone">(local time)</span>.
+                            </p>
 
-                    <div class="offcanvas-body p-0">
-                        <div class="card tc-booking-card w-100">
-                            <div class="card-body p-4">
-                                <?php if ($isGuest): ?>
-                                    <!-- 4. Guest State -->
-                                    <div class="tc-state-icon mb-3">
-                                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
-                                    </div>
-                                    <h2 class="tc-section-serif h4 mb-2">Log in to book</h2>
-                                    <p class="small text-muted mb-4">
-                                        <?php if ($totalOpenSlots > 0): ?>
-                                            <?= e($tutorName) ?> has <?= $totalOpenSlots ?> open <?= $totalOpenSlots === 1 ? 'slot' : 'slots' ?> available. Sign in as a student or create a free account to request a session.
-                                        <?php else: ?>
-                                            Sign in as a student or create a free account to check upcoming availability and book with <?= e($tutorName) ?>.
-                                        <?php endif; ?>
-                                    </p>
-                                    <div class="d-grid gap-2">
-                                        <a href="<?= e(url('login')) ?>" class="btn btn-primary w-100">Log in</a>
-                                        <a href="<?= e(url('signup')) ?>" class="btn btn-outline-primary w-100">Sign up</a>
+                            <?php if (!$isStudent): ?>
+                                <div class="alert tc-alert tc-alert-info mb-3" role="status">
+                                    <i class="bi bi-info-circle-fill tc-alert-icon" aria-hidden="true"></i>
+                                    <div class="tc-alert-body small">Only student accounts can book tutoring slots.</div>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php
+                            $todayMidnight = strtotime('today');
+                            $weekDays = [];
+                            $firstAvailableKey = null;
+                            for ($dIdx = 0; $dIdx < 14; $dIdx++) {
+                                $dayTs = strtotime("+{$dIdx} days", $todayMidnight);
+                                $dayKey = date('Y-m-d', $dayTs);
+                                $hasFree = !empty($slotsByDate[$dayKey]);
+                                if ($hasFree && $firstAvailableKey === null) {
+                                    $firstAvailableKey = $dayKey;
+                                }
+                                $weekDays[] = [
+                                    'key' => $dayKey,
+                                    'dow' => date('D', $dayTs),
+                                    'num' => date('j', $dayTs),
+                                    'full' => date('D, M j', $dayTs),
+                                    'hasFree' => $hasFree,
+                                ];
+                            }
+                            $activeDayKey = $firstAvailableKey ?? ($weekDays[0]['key'] ?? date('Y-m-d'));
+                            ?>
+
+                            <!-- 14-day horizontal week-strip -->
+                            <div
+                                class="tc-week-strip mb-3"
+                                id="slotWeekStrip"
+                                role="tablist"
+                                aria-label="Choose a day in the next 14 days"
+                            >
+                                <?php foreach ($weekDays as $wd): ?>
+                                    <?php $isDaySelected = $wd['key'] === $activeDayKey; ?>
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        class="tc-day-chip<?= $isDaySelected ? ' is-active' : '' ?><?= $wd['hasFree'] ? ' has-slots' : '' ?>"
+                                        data-date-key="<?= e($wd['key']) ?>"
+                                        aria-selected="<?= $isDaySelected ? 'true' : 'false' ?>"
+                                        aria-label="<?= e($wd['full'] . ($wd['hasFree'] ? ', free slots available' : ', no free slots')) ?>"
+                                    >
+                                        <span class="tc-day-dow"><?= e($wd['dow']) ?></span>
+                                        <span class="tc-day-num"><?= e($wd['num']) ?></span>
+                                        <span class="tc-day-dot" aria-hidden="true"></span>
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+
+                            <!-- Active day heading + time chips -->
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                <h3 class="tc-slot-date-heading mb-0" id="activeDayHeading">
+                                    <?= e(date('D, M j, Y', strtotime($activeDayKey))) ?>
+                                </h3>
+                                <span class="small text-muted" id="activeDaySlotCount"></span>
+                            </div>
+
+                            <div class="tc-slots-panel" id="slotsByDateList" role="tabpanel" aria-labelledby="activeDayHeading">
+                                <?php if (empty($slotsByDate)): ?>
+                                    <div class="tc-review-empty text-center py-4 px-3" data-empty-slots>
+                                        <p class="fw-medium mb-1">No open slots right now</p>
+                                        <p class="small text-muted mb-0">Check back later for new availability.</p>
                                     </div>
                                 <?php else: ?>
-                                    <div class="d-none d-lg-flex align-items-baseline justify-content-between gap-2 mb-1">
-                                        <h2 class="tc-section-serif h4 mb-0">Book a session</h2>
-                                        <span class="small fw-semibold text-muted"><?= e(money($hourlyRate)) ?>/hr</span>
-                                    </div>
-                                    <p class="small text-muted mb-3 d-none d-lg-block">Select an open time slot (all times in UTC).</p>
-
-                                    <?php if (!$isStudent): ?>
-                                        <div class="alert tc-alert tc-alert-info mb-3" role="status">
-                                            <i class="bi bi-info-circle-fill tc-alert-icon" aria-hidden="true"></i>
-                                            <div class="tc-alert-body small">Only student accounts can book tutoring slots.</div>
-                                        </div>
-                                    <?php endif; ?>
-
-                                    <?php if (empty($slotsByDate)): ?>
-                                        <div class="tc-review-empty text-center py-4 px-3">
-                                            <p class="fw-medium mb-1">No open slots right now</p>
-                                            <p class="small text-muted mb-0">Check back later for new availability.</p>
-                                        </div>
-                                    <?php else: ?>
-                                        <div class="vstack gap-3 tc-slots-scroll" id="slotsByDateList">
-                                            <?php foreach ($slotsByDate as $dateKey => $daySlots): ?>
-                                                <div data-date-group="<?= e($dateKey) ?>">
-                                                    <h3 class="tc-slot-date-heading mb-2">
-                                                        <?= e(date('D, M j, Y', strtotime($dateKey))) ?>
-                                                    </h3>
-                                                    <div class="tc-slot-chips" data-date-slots>
-                                                        <?php foreach ($daySlots as $slot): ?>
-                                                            <?php
-                                                            $startTs = strtotime((string) $slot['start_time']);
-                                                            $endTs = strtotime((string) $slot['end_time']);
-                                                            $chipTimeLabel = date('H:i', $startTs) . ' – ' . date('H:i', $endTs);
-                                                            $timeLabel = date('H:i', $startTs) . ' - ' . date('H:i', $endTs) . ' UTC';
-                                                            $dateLabel = date('D, M j, Y', $startTs);
-                                                            $durationMins = max(1, (int) round(($endTs - $startTs) / 60));
-                                                            $durationHrs = intdiv($durationMins, 60);
-                                                            $durationRem = $durationMins % 60;
-                                                            if ($durationHrs > 0 && $durationRem > 0) {
-                                                                $durationLabel = $durationHrs . ' hr ' . $durationRem . ' min';
-                                                            } elseif ($durationHrs > 0 && $durationMins > 60) {
-                                                                $durationLabel = $durationHrs . ' hrs';
-                                                            } else {
-                                                                $durationLabel = $durationMins . ' min';
-                                                            }
-                                                            $slotPrice = round($hourlyRate * ($durationMins / 60), 2);
-                                                            $slotPriceFormatted = fmod($slotPrice, 1.0) === 0.0
-                                                                ? number_format($slotPrice, 0)
-                                                                : number_format($slotPrice, 2);
-                                                            $slotStatus = (string) ($slot['status'] ?? 'open');
-                                                            $isAvailable = $slotStatus === 'open';
-                                                            ?>
-                                                            <?php if ($isStudent): ?>
-                                                                <button
-                                                                    type="button"
-                                                                    class="tc-slot-chip js-book-slot<?= $isAvailable ? '' : ' is-unavailable' ?>"
-                                                                    data-slot-row="<?= (int) $slot['id'] ?>"
-                                                                    data-slot-id="<?= (int) $slot['id'] ?>"
-                                                                    data-slot-date="<?= e($dateLabel) ?>"
-                                                                    data-slot-time="<?= e($timeLabel) ?>"
-                                                                    data-slot-duration="<?= e($durationLabel) ?>"
-                                                                    data-slot-price="<?= e(number_format($slotPrice, 2, '.', '')) ?>"
-                                                                    aria-pressed="false"
-                                                                    <?= $isAvailable ? '' : 'disabled aria-disabled="true"' ?>
-                                                                ><?= e($chipTimeLabel) ?></button>
-                                                            <?php else: ?>
-                                                                <button
-                                                                    type="button"
-                                                                    class="tc-slot-chip is-unavailable"
-                                                                    disabled
-                                                                    aria-disabled="true"
-                                                                ><?= e($chipTimeLabel) ?></button>
-                                                            <?php endif; ?>
-                                                        <?php endforeach; ?>
-                                                    </div>
-                                                </div>
-                                            <?php endforeach; ?>
-                                        </div>
-
-                                        <?php if ($isStudent): ?>
-                                            <hr class="tc-divider my-3">
-                                            <div class="tc-booking-summary mb-3">
-                                                <div class="small text-muted" id="bookingSelectionSummary">Select a time slot above</div>
-                                                <div class="fw-bold" id="bookingSelectionPrice"><?= e(money($hourlyRate)) ?></div>
+                                    <?php foreach ($slotsByDate as $dateKey => $daySlots): ?>
+                                        <div
+                                            data-date-group="<?= e($dateKey) ?>"
+                                            class="<?= $dateKey === $activeDayKey ? '' : 'd-none' ?>"
+                                        >
+                                            <div class="tc-slot-chips" data-date-slots>
+                                                <?php foreach ($daySlots as $slot): ?>
+                                                    <?php
+                                                    $startTs = strtotime((string) $slot['start_time']);
+                                                    $endTs = strtotime((string) $slot['end_time']);
+                                                    $startIso = date('c', $startTs);
+                                                    $endIso = date('c', $endTs);
+                                                    $chipTimeLabel = date('H:i', $startTs) . ' – ' . date('H:i', $endTs);
+                                                    $timeLabel = date('H:i', $startTs) . ' - ' . date('H:i', $endTs);
+                                                    $dateLabel = date('D, M j, Y', $startTs);
+                                                    $durationMins = max(1, (int) round(($endTs - $startTs) / 60));
+                                                    $durationHrs = intdiv($durationMins, 60);
+                                                    $durationRem = $durationMins % 60;
+                                                    if ($durationHrs > 0 && $durationRem > 0) {
+                                                        $durationLabel = $durationHrs . ' hr ' . $durationRem . ' min';
+                                                    } elseif ($durationHrs > 0 && $durationMins > 60) {
+                                                        $durationLabel = $durationHrs . ' hrs';
+                                                    } else {
+                                                        $durationLabel = $durationMins . ' min';
+                                                    }
+                                                    $slotPrice = round($hourlyRate * ($durationMins / 60), 2);
+                                                    $slotStatus = (string) ($slot['status'] ?? 'open');
+                                                    $isAvailable = $slotStatus === 'open';
+                                                    ?>
+                                                    <?php if ($isStudent): ?>
+                                                        <button
+                                                            type="button"
+                                                            class="tc-slot-chip js-book-slot<?= $isAvailable ? '' : ' is-unavailable' ?>"
+                                                            data-slot-row="<?= (int) $slot['id'] ?>"
+                                                            data-slot-id="<?= (int) $slot['id'] ?>"
+                                                            data-start-iso="<?= e($startIso) ?>"
+                                                            data-end-iso="<?= e($endIso) ?>"
+                                                            data-slot-date="<?= e($dateLabel) ?>"
+                                                            data-slot-time="<?= e($timeLabel) ?>"
+                                                            data-slot-duration="<?= e($durationLabel) ?>"
+                                                            data-slot-price="<?= e(number_format($slotPrice, 2, '.', '')) ?>"
+                                                            aria-pressed="false"
+                                                            <?= $isAvailable ? '' : 'disabled aria-disabled="true"' ?>
+                                                        ><?= e($chipTimeLabel) ?></button>
+                                                    <?php else: ?>
+                                                        <button
+                                                            type="button"
+                                                            class="tc-slot-chip is-unavailable"
+                                                            data-slot-row="<?= (int) $slot['id'] ?>"
+                                                            data-slot-id="<?= (int) $slot['id'] ?>"
+                                                            data-start-iso="<?= e($startIso) ?>"
+                                                            data-end-iso="<?= e($endIso) ?>"
+                                                            data-slot-date="<?= e($dateLabel) ?>"
+                                                            data-slot-time="<?= e($timeLabel) ?>"
+                                                            data-slot-duration="<?= e($durationLabel) ?>"
+                                                            data-slot-price="<?= e(number_format($slotPrice, 2, '.', '')) ?>"
+                                                            disabled
+                                                            aria-disabled="true"
+                                                        ><?= e($chipTimeLabel) ?></button>
+                                                    <?php endif; ?>
+                                                <?php endforeach; ?>
                                             </div>
-                                            <button
-                                                type="button"
-                                                id="requestBookingBtn"
-                                                class="btn btn-primary w-100"
-                                                disabled
-                                            >Select a time slot</button>
-                                        <?php endif; ?>
-                                    <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
                                 <?php endif; ?>
                             </div>
-                        </div>
+
+                            <?php if ($isStudent): ?>
+                                <hr class="tc-divider my-3">
+                                <div class="tc-booking-summary mb-3">
+                                    <div class="small text-muted text-truncate" id="bookingSelectionSummary">Select a time slot above</div>
+                                    <div class="fw-bold flex-shrink-0" id="bookingSelectionPrice"><?= e(money($hourlyRate)) ?></div>
+                                </div>
+                                <button
+                                    type="button"
+                                    id="requestBookingBtn"
+                                    class="btn btn-primary w-100"
+                                    disabled
+                                >Select a time slot</button>
+                            <?php endif; ?>
+                        <?php endif; ?>
                     </div>
                 </aside>
             </div>
@@ -434,34 +485,31 @@ foreach ($slotsByDate as $dayGroup) {
     </div>
 </div>
 
-<!-- 3. Mobile Sticky Bottom Bar (< 992px) -->
-<div class="tc-mobile-book-bar d-lg-none">
+<!-- 3. Mobile Sticky Bottom "Book" Bar (< 992px) -->
+<div class="tc-mobile-book-bar d-lg-none" id="mobileBookBar" role="region" aria-label="Booking summary">
     <div class="container tc-container d-flex align-items-center justify-content-between gap-3">
-        <div>
+        <div class="min-w-0">
             <div class="d-flex align-items-baseline gap-1">
-                <span class="fw-bold fs-5"><?= e(money($hourlyRate)) ?></span>
-                <span class="small text-muted">/hr</span>
+                <span class="fw-bold fs-5" id="mobileSelectedSlotPrice"><?= e(money($hourlyRate)) ?></span>
+                <span class="small text-muted" id="mobileSelectedSlotUnit">/hr</span>
             </div>
-            <div class="small text-muted">
-                <?= $totalOpenSlots > 0 ? ($totalOpenSlots . ' open ' . ($totalOpenSlots === 1 ? 'slot' : 'slots')) : 'No open slots' ?>
+            <div class="small text-muted text-truncate" id="mobileSelectedSlotLabel">
+                <?= $totalOpenSlots > 0 ? ($totalOpenSlots . ' open ' . ($totalOpenSlots === 1 ? 'slot' : 'slots') . ' available') : 'No open slots' ?>
             </div>
         </div>
 
         <?php if ($isGuest): ?>
-            <a href="<?= e(url('login')) ?>" class="btn btn-primary">Log in to book</a>
+            <a href="<?= e(url('login')) ?>" class="btn btn-primary flex-shrink-0">Log in to book</a>
         <?php elseif ($isStudent): ?>
             <button
                 type="button"
                 id="mobileBookSlotBtn"
-                class="btn btn-primary"
-                data-bs-toggle="offcanvas"
-                data-bs-target="#bookingPickerOffcanvas"
-                aria-controls="bookingPickerOffcanvas"
+                class="btn btn-primary flex-shrink-0 tc-mobile-book-btn"
             >
                 <?= $totalOpenSlots > 0 ? 'Choose a slot' : 'View schedule' ?>
             </button>
         <?php else: ?>
-            <button type="button" class="btn btn-outline-secondary" disabled>Student only</button>
+            <button type="button" class="btn btn-outline-secondary flex-shrink-0" disabled>Student only</button>
         <?php endif; ?>
     </div>
 </div>
@@ -589,5 +637,7 @@ foreach ($slotsByDate as $dayGroup) {
         </div>
     </div>
 </div>
+<?php endif; ?>
+<?php if (!$isGuest): ?>
 <script src="<?= e(asset('js/booking.js')) ?>"></script>
 <?php endif; ?>

@@ -486,9 +486,7 @@
     // Approve handler
     approveBtn?.addEventListener('click', async () => {
         if (!activeTutorId) return;
-        const origHtml = approveBtn.innerHTML;
-        approveBtn.disabled = true;
-        approveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Approving...';
+        window.setButtonLoading?.(approveBtn, true, 'Approving...');
         try {
             const res = await window.apiFetch(`/api/admin/verification/${activeTutorId}/approve`, {
                 method: 'POST',
@@ -500,8 +498,7 @@
         } catch (_) {
             // apiFetch shows toast
         } finally {
-            approveBtn.disabled = false;
-            approveBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(approveBtn, false);
         }
     });
 
@@ -519,9 +516,7 @@
         }
         rejectError?.classList.add('d-none');
 
-        const origHtml = rejectBtn.innerHTML;
-        rejectBtn.disabled = true;
-        rejectBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Rejecting...';
+        window.setButtonLoading?.(rejectBtn, true, 'Rejecting...');
         try {
             const res = await window.apiFetch(`/api/admin/verification/${activeTutorId}/reject`, {
                 method: 'POST',
@@ -536,8 +531,7 @@
                 rejectError.classList.remove('d-none');
             }
         } finally {
-            rejectBtn.disabled = false;
-            rejectBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(rejectBtn, false);
         }
     });
 
@@ -555,9 +549,7 @@
         }
         revokeError?.classList.add('d-none');
 
-        const origHtml = revokeBtn.innerHTML;
-        revokeBtn.disabled = true;
-        revokeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Revoking...';
+        window.setButtonLoading?.(revokeBtn, true, 'Revoking...');
         try {
             const res = await window.apiFetch(`/api/admin/verification/${activeTutorId}/revoke`, {
                 method: 'POST',
@@ -572,8 +564,7 @@
                 revokeError.classList.remove('d-none');
             }
         } finally {
-            revokeBtn.disabled = false;
-            revokeBtn.innerHTML = origHtml;
+            window.setButtonLoading?.(revokeBtn, false);
         }
     });
 
