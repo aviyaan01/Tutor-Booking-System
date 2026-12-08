@@ -198,10 +198,12 @@
     const pwStrengthBox = document.getElementById('passwordStrengthHint');
     const pwStrengthLabel = document.getElementById('passwordStrengthLabel');
     const signupPwInput = document.getElementById('signupPassword');
+    const resetPwInput = document.getElementById('resetPassword');
+    const strengthSourceInput = signupPwInput || resetPwInput;
 
-    if (signupPwInput && pwStrengthBox && pwStrengthLabel) {
+    if (strengthSourceInput && pwStrengthBox && pwStrengthLabel) {
         const updateStrength = () => {
-            const result = evaluatePasswordStrength(signupPwInput.value);
+            const result = evaluatePasswordStrength(strengthSourceInput.value);
             if (result.level) {
                 pwStrengthBox.setAttribute('data-strength', result.level);
             } else {
@@ -210,7 +212,7 @@
             pwStrengthLabel.textContent = result.label;
         };
 
-        signupPwInput.addEventListener('input', updateStrength);
+        strengthSourceInput.addEventListener('input', updateStrength);
         updateStrength();
     }
 
@@ -277,22 +279,22 @@
         // Show & enforce 18+ confirmation checkbox when Tutor role is selected
         const adultWrap = document.getElementById('signupAdultConfirmWrap');
         const adultCheckbox = document.getElementById('signupAdultConfirm');
-        const roleRadios = signupForm.querySelectorAll('input[name="role"]');
+        const roleInputs = signupForm.querySelectorAll('input[name="role"]');
 
         function syncAdultConfirmVisibility() {
-            const isTutor = Array.from(roleRadios).some((r) => r.checked && r.value === 'tutor');
+            const isTutor = Array.from(roleInputs).some((r) => r.checked && r.value === 'tutor');
             adultWrap?.classList.toggle('d-none', !isTutor);
             if (adultCheckbox && !isTutor) {
                 adultCheckbox.classList.remove('is-invalid');
             }
         }
 
-        roleRadios.forEach((r) => r.addEventListener('change', syncAdultConfirmVisibility));
+        roleInputs.forEach((r) => r.addEventListener('change', syncAdultConfirmVisibility));
         adultCheckbox?.addEventListener('change', () => {
             if (adultCheckbox.checked) adultCheckbox.classList.remove('is-invalid');
         });
         signupForm.addEventListener('submit', (event) => {
-            const isTutor = Array.from(roleRadios).some((r) => r.checked && r.value === 'tutor');
+            const isTutor = Array.from(roleInputs).some((r) => r.checked && r.value === 'tutor');
             if (isTutor && adultCheckbox && !adultCheckbox.checked) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -323,6 +325,49 @@
                 error: document.getElementById('loginPasswordError'),
                 validate(val) {
                     if (!val) return "Password can't be empty.";
+                    return '';
+                },
+            },
+        });
+    }
+
+    // Forgot password form validation
+    const forgotForm = document.getElementById('forgotPasswordForm');
+    if (forgotForm) {
+        bindFormValidation(forgotForm, {
+            email: {
+                input: document.getElementById('forgotEmail'),
+                error: document.getElementById('forgotEmailError'),
+                validate(val) {
+                    const trimmed = val.trim();
+                    if (!trimmed) return "Email can't be empty.";
+                    if (!emailRegex.test(trimmed)) return 'Email must be a valid email address.';
+                    if (trimmed.length > 150) return 'Email must not exceed 150 characters.';
+                    return '';
+                },
+            },
+        });
+    }
+
+    // Reset password form validation (same password rules as signup)
+    const resetForm = document.getElementById('resetPasswordForm');
+    if (resetForm) {
+        bindFormValidation(resetForm, {
+            password: {
+                input: resetPwInput,
+                error: document.getElementById('resetPasswordError'),
+                validate(val) {
+                    if (!val) return "Password can't be empty.";
+                    if (val.length < 8) return 'Password must be at least 8 characters.';
+                    return '';
+                },
+            },
+            password_confirm: {
+                input: document.getElementById('resetPasswordConfirm'),
+                error: document.getElementById('resetPasswordConfirmError'),
+                validate(val) {
+                    if (!val) return "Password confirm can't be empty.";
+                    if (val !== (resetPwInput?.value || '')) return 'Password confirm must match Password.';
                     return '';
                 },
             },

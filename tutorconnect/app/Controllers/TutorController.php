@@ -9,6 +9,7 @@ use App\Controllers\Api\TutorApiController;
 use App\Core\Controller;
 use App\Core\Validator;
 use App\Models\Availability;
+use App\Models\Favorite;
 use App\Models\Location;
 use App\Models\Review;
 use App\Models\Slot;
@@ -103,6 +104,16 @@ class TutorController extends Controller
                 $tutorVenues = [];
             }
 
+            $isFavorited = false;
+            $viewer = auth();
+            if ($viewer && ($viewer['role'] ?? '') === 'student' && !empty($viewer['id'])) {
+                try {
+                    $isFavorited = (new Favorite())->isFavorited((int) $viewer['id'], 'tutor', $tutorId);
+                } catch (\Throwable $fe) {
+                    $isFavorited = false;
+                }
+            }
+
             $this->render('tutors/show', [
                 'pageTitle' => $tutor['name'] . ' — Tutor Profile',
                 'tutor' => $tutor,
@@ -111,6 +122,7 @@ class TutorController extends Controller
                 'tutorVenues' => $tutorVenues,
                 'slotsByDate' => $slotsByDate,
                 'reviews' => $reviews,
+                'isFavorited' => $isFavorited,
             ]);
         } catch (\Throwable $e) {
             log_error('TutorController::show failed', $e);

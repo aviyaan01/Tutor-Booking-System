@@ -13,7 +13,7 @@ use PDO;
 class Course extends Model
 {
     public const VALID_STATUSES = ['draft', 'pending', 'published', 'rejected'];
-    public const VALID_SORTS = ['newest', 'price_asc', 'price_desc', 'popular'];
+    public const VALID_SORTS = ['newest', 'price_asc', 'price_desc', 'popular', 'top_rated'];
 
     /**
      * Create a new course and return its inserted ID.
@@ -122,14 +122,17 @@ class Course extends Model
     {
         $stmt = $this->db()->prepare(
             'SELECT c.id, c.tutor_id, c.subject_id, c.title, c.description, c.thumbnail,
-                    c.price, c.status, c.reject_reason, c.created_at, c.updated_at,
+                    c.price, COALESCE(c.rating_avg, 0.00) AS rating_avg, COALESCE(c.rating_count, 0) AS rating_count,
+                    c.status, c.reject_reason, c.created_at, c.updated_at,
                     u.name AS tutor_name, u.avatar AS tutor_avatar,
+                    COALESCE(tp.verified, 0) AS tutor_verified,
                     s.name AS subject_name,
                     (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
                     (SELECT COALESCE(SUM(l.duration_seconds), 0) FROM lessons l WHERE l.course_id = c.id) AS total_duration,
                     (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS enrollment_count
              FROM courses c
              INNER JOIN users u ON u.id = c.tutor_id
+             LEFT JOIN tutor_profiles tp ON tp.user_id = c.tutor_id
              LEFT JOIN subjects s ON s.id = c.subject_id
              WHERE c.id = ?
              LIMIT 1'
@@ -254,11 +257,13 @@ class Course extends Model
             'price_asc' => 'c.price ASC, c.created_at DESC, c.id DESC',
             'price_desc' => 'c.price DESC, c.created_at DESC, c.id DESC',
             'popular' => 'enrollment_count DESC, c.created_at DESC, c.id DESC',
+            'top_rated' => 'c.rating_avg DESC, c.rating_count DESC, c.created_at DESC, c.id DESC',
             default => 'c.created_at DESC, c.id DESC',
         };
 
         $sql = "SELECT c.id, c.tutor_id, c.subject_id, c.title, c.description, c.thumbnail,
-                       c.price, c.status, c.reject_reason, c.created_at, c.updated_at,
+                       c.price, COALESCE(c.rating_avg, 0.00) AS rating_avg, COALESCE(c.rating_count, 0) AS rating_count,
+                       c.status, c.reject_reason, c.created_at, c.updated_at,
                        u.name AS tutor_name, u.avatar AS tutor_avatar,
                        COALESCE(tp.verified, 0) AS tutor_verified,
                        COALESCE(tp.avg_rating, 0) AS tutor_avg_rating,
@@ -544,6 +549,8 @@ class Course extends Model
         $row['tutor_id'] = (int) $row['tutor_id'];
         $row['subject_id'] = $row['subject_id'] !== null ? (int) $row['subject_id'] : null;
         $row['price'] = (float) $row['price'];
+        $row['rating_avg'] = round((float) ($row['rating_avg'] ?? 0.0), 2);
+        $row['rating_count'] = (int) ($row['rating_count'] ?? 0);
         $row['lesson_count'] = (int) ($row['lesson_count'] ?? 0);
         $row['total_duration'] = (int) ($row['total_duration'] ?? 0);
         $row['enrollment_count'] = (int) ($row['enrollment_count'] ?? 0);

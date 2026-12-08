@@ -126,6 +126,14 @@ class Session
         ];
     }
 
+    public static function setSessionVersion(?int $version): void
+    {
+        self::start();
+        if ($version !== null) {
+            $_SESSION['_session_version'] = $version;
+        }
+    }
+
     public static function user(): ?array
     {
         return self::get('user');
@@ -142,7 +150,8 @@ class Session
             return true;
         }
 
-        $dbUser = (new \App\Models\User($db))->findById((int) $sessionUser['id']);
+        $userModel = new \App\Models\User($db);
+        $dbUser = $userModel->findById((int) $sessionUser['id']);
         if (!$dbUser || ($dbUser['status'] ?? '') !== 'active') {
             self::logout();
             self::start();
@@ -151,6 +160,16 @@ class Session
                 : 'Your session is no longer valid. Please log in again.';
             self::flash('error', $message);
             return false;
+        }
+
+        if (isset($_SESSION['_session_version'])) {
+            $dbVersion = $userModel->getSessionVersion((int) $sessionUser['id']);
+            if ($dbVersion !== null && $dbVersion !== (int) $_SESSION['_session_version']) {
+                self::logout();
+                self::start();
+                self::flash('warning', 'Your password was changed. Please log in again.');
+                return false;
+            }
         }
 
         return true;

@@ -151,6 +151,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                             <select class="form-select" id="courseFilterSortSidebar" aria-label="Sort courses">
                                 <option value="newest"<?= $selectedSort === 'newest' ? ' selected' : '' ?>>Newest</option>
                                 <option value="popular"<?= $selectedSort === 'popular' ? ' selected' : '' ?>>Most popular</option>
+                                <option value="top_rated"<?= $selectedSort === 'top_rated' ? ' selected' : '' ?>>Top rated</option>
                                 <option value="price_asc"<?= $selectedSort === 'price_asc' ? ' selected' : '' ?>>Price: low to high</option>
                                 <option value="price_desc"<?= $selectedSort === 'price_desc' ? ' selected' : '' ?>>Price: high to low</option>
                             </select>
@@ -197,6 +198,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                 <select class="form-select form-select-sm" id="courseFilterSort" name="sort" style="width: auto;">
                     <option value="newest"<?= $selectedSort === 'newest' ? ' selected' : '' ?>>Newest</option>
                     <option value="popular"<?= $selectedSort === 'popular' ? ' selected' : '' ?>>Most popular</option>
+                    <option value="top_rated"<?= $selectedSort === 'top_rated' ? ' selected' : '' ?>>Top rated</option>
                     <option value="price_asc"<?= $selectedSort === 'price_asc' ? ' selected' : '' ?>>Price: low to high</option>
                     <option value="price_desc"<?= $selectedSort === 'price_desc' ? ' selected' : '' ?>>Price: high to low</option>
                 </select>

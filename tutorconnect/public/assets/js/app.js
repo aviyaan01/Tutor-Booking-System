@@ -413,6 +413,105 @@
         window.setInterval(tickAll, 30000);
     }
 
+    // 0f. Saved Tutors & Courses (Favorites) heart buttons: optimistic UI, rollback on error, guest login redirect
+    const userRoleMeta = document.querySelector('meta[name="user-role"]')?.getAttribute('content') || 'guest';
+    const inFlightFavs = new Set();
+
+    function applyFavoriteButtonState(btn, saved) {
+        if (!btn) return;
+        const type = btn.dataset.favType || 'tutor';
+        btn.dataset.favSaved = saved ? '1' : '0';
+        btn.classList.toggle('is-saved', saved);
+        btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+        const icon = btn.querySelector('i');
+        if (icon) {
+            icon.className = saved ? 'bi bi-heart-fill' : 'bi bi-heart';
+        }
+        const labelEl = btn.querySelector('.js-fav-label');
+        if (labelEl) {
+            labelEl.textContent = saved ? 'Saved' : (type === 'course' ? 'Save course' : 'Save tutor');
+        }
+        btn.title = saved ? 'Saved' : (type === 'course' ? 'Save course' : 'Save tutor');
+    }
+
+    function syncAllFavoriteButtons(type, targetId, saved) {
+        document.querySelectorAll(`.js-favorite-btn[data-fav-type="${type}"][data-fav-id="${targetId}"]`).forEach((el) => {
+            applyFavoriteButtonState(el, saved);
+        });
+    }
+
+    function updateSavedPageAfterRemove(type, targetId) {
+        const savedRoot = document.getElementById('savedPageRoot');
+        if (!savedRoot) return;
+        const cardCol = savedRoot.querySelector(`[data-saved-card="${type}"][data-saved-id="${targetId}"]`);
+        if (cardCol) cardCol.remove();
+
+        const isTutor = type === 'tutor';
+        const gridEl = document.getElementById(isTutor ? 'savedTutorsGrid' : 'savedCoursesGrid');
+        const emptyEl = document.getElementById(isTutor ? 'savedTutorsEmpty' : 'savedCoursesEmpty');
+        const countEl = document.getElementById(isTutor ? 'savedTutorsCount' : 'savedCoursesCount');
+        const remaining = gridEl ? gridEl.querySelectorAll(`[data-saved-card="${type}"]`).length : 0;
+
+        if (countEl) countEl.textContent = String(remaining);
+        if (remaining === 0) {
+            gridEl?.classList.add('d-none');
+            emptyEl?.classList.remove('d-none');
+        }
+    }
+
+    document.addEventListener('click', async (event) => {
+        const btn = event.target.closest('.js-favorite-btn');
+        if (!btn) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (userRoleMeta === 'guest') {
+            const nextPath = window.location.pathname + window.location.search;
+            window.location.assign(apiUrl(`login?next=${encodeURIComponent(nextPath)}`));
+            return;
+        }
+
+        if (userRoleMeta !== 'student') {
+            showToast('Only student accounts can save tutors and courses.', 'info');
+            return;
+        }
+
+        const type = btn.dataset.favType || '';
+        const targetId = Number(btn.dataset.favId || 0);
+        if (!type || !targetId) return;
+
+        const key = `${type}:${targetId}`;
+        if (inFlightFavs.has(key)) return;
+        inFlightFavs.add(key);
+
+        const prevSaved = btn.dataset.favSaved === '1';
+        const optimisticSaved = !prevSaved;
+
+        // Optimistic UI update immediately
+        syncAllFavoriteButtons(type, targetId, optimisticSaved);
+
+        try {
+            const res = await apiFetch('api/favorites/toggle', {
+                method: 'POST',
+                body: JSON.stringify({ type, target_id: targetId }),
+                suppressErrorToast: true,
+            });
+            const finalSaved = Boolean(res?.data?.saved);
+            syncAllFavoriteButtons(type, targetId, finalSaved);
+            if (!finalSaved && btn.dataset.removeOnUnsave === '1') {
+                updateSavedPageAfterRemove(type, targetId);
+            }
+            showToast(res.message || (finalSaved ? 'Saved!' : 'Removed from saved.'), 'success');
+        } catch (err) {
+            // Rollback optimistic UI on error
+            syncAllFavoriteButtons(type, targetId, prevSaved);
+            showToast(err?.message || 'Could not update saved item. Please try again.', 'danger');
+        } finally {
+            inFlightFavs.delete(key);
+        }
+    });
+
     // Bootstrap form validation + registration password match validation
     document.querySelectorAll('.needs-validation').forEach((form) => {
         form.addEventListener('submit', (event) => {

@@ -8,6 +8,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Models\Course;
+use App\Models\Favorite;
 use App\Models\Subject;
 use App\Models\TutorProfile;
 
@@ -43,6 +44,25 @@ class HomeController extends Controller
             $courseResult = (new Course())->search(['sort' => 'popular'], 1, 3);
             $popularCourses = $courseResult['items'] ?? [];
             $homeStats = $this->getCachedStats();
+
+            $user = auth();
+            if ($user && ($user['role'] ?? '') === 'student' && !empty($user['id'])) {
+                try {
+                    $favModel = new Favorite();
+                    $favTutorMap = $favModel->getTargetMapForUser((int) $user['id'], 'tutor');
+                    $favCourseMap = $favModel->getTargetMapForUser((int) $user['id'], 'course');
+                    foreach ($topTutors as &$ttItem) {
+                        $ttItem['is_favorited'] = isset($favTutorMap[(int) ($ttItem['user_id'] ?? 0)]);
+                    }
+                    unset($ttItem);
+                    foreach ($popularCourses as &$pcItem) {
+                        $pcItem['is_favorited'] = isset($favCourseMap[(int) ($pcItem['id'] ?? 0)]);
+                    }
+                    unset($pcItem);
+                } catch (\Throwable $fe) {
+                    // Ignore if favorites migration is not yet imported
+                }
+            }
         } catch (\Throwable $e) {
             // Keep landing page usable even before DB is initialized.
             log_error('HomeController::index data fetch skipped', $e);

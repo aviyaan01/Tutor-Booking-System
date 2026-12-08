@@ -8,7 +8,9 @@ namespace App\Controllers;
 use App\Controllers\Api\CourseApiController;
 use App\Core\Controller;
 use App\Models\Course;
+use App\Models\CourseReview;
 use App\Models\Enrollment;
+use App\Models\Favorite;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\Subject;
@@ -69,6 +71,7 @@ class CourseController extends Controller
             $isEnrolled = false;
             $progressPercent = 0;
             $completedLessonIds = [];
+            $userReview = null;
 
             if ($isStudent && $userId > 0) {
                 $isEnrolled = (new Enrollment())->isEnrolled($userId, $courseId);
@@ -78,6 +81,40 @@ class CourseController extends Controller
                     $completedLessonIds = $progressModel->completedLessonIds($userId, $courseId);
                 }
             }
+
+            $reviewSummary = [
+                'rating_avg' => (float) ($course['rating_avg'] ?? 0.0),
+                'rating_count' => (int) ($course['rating_count'] ?? 0),
+                'breakdown' => [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0],
+            ];
+            $reviewsPage = [
+                'items' => [],
+                'total' => 0,
+                'page' => 1,
+                'per_page' => CourseApiController::REVIEWS_PER_PAGE,
+                'total_pages' => 1,
+            ];
+            try {
+                $reviewModel = new CourseReview();
+                $reviewSummary = $reviewModel->getSummaryForCourse($courseId);
+                $reviewsPage = $reviewModel->paginateForCourse($courseId, 1, CourseApiController::REVIEWS_PER_PAGE);
+                if ($isStudent && $isEnrolled && $userId > 0) {
+                    $userReview = $reviewModel->findByCourseAndStudent($courseId, $userId);
+                }
+            } catch (\Throwable $re) {
+                log_error('CourseController::show course reviews fetch skipped', $re);
+            }
+
+            $isFavorited = false;
+            if ($isStudent && $userId > 0) {
+                try {
+                    $isFavorited = (new Favorite())->isFavorited($userId, 'course', $courseId);
+                } catch (\Throwable $fe) {
+                    $isFavorited = false;
+                }
+            }
+
+            $canReview = $isStudent && $isEnrolled && count($completedLessonIds) >= 1;
 
             $this->render('courses/show', [
                 'pageTitle' => (string) $course['title'],
@@ -90,6 +127,11 @@ class CourseController extends Controller
                 'isEnrolled' => $isEnrolled,
                 'progressPercent' => $progressPercent,
                 'completedLessonIds' => $completedLessonIds,
+                'reviewSummary' => $reviewSummary,
+                'reviewsPage' => $reviewsPage,
+                'userReview' => $userReview,
+                'canReview' => $canReview,
+                'isFavorited' => $isFavorited,
             ]);
         } catch (\Throwable $e) {
             log_error('CourseController::show failed', $e);

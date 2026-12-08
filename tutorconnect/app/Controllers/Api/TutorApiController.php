@@ -6,6 +6,7 @@
 namespace App\Controllers\Api;
 
 use App\Core\Controller;
+use App\Models\Favorite;
 use App\Models\TutorProfile;
 
 class TutorApiController extends Controller
@@ -25,6 +26,22 @@ class TutorApiController extends Controller
                 $filters['page'],
                 self::PER_PAGE
             );
+
+            $favMap = [];
+            $user = auth();
+            if ($user && ($user['role'] ?? '') === 'student' && !empty($user['id'])) {
+                try {
+                    $favMap = (new Favorite())->getTargetMapForUser((int) $user['id'], 'tutor');
+                } catch (\Throwable $fe) {
+                    $favMap = [];
+                }
+            }
+            if (!empty($result['items']) && is_array($result['items'])) {
+                foreach ($result['items'] as &$item) {
+                    $item['is_favorited'] = isset($favMap[(int) ($item['user_id'] ?? 0)]);
+                }
+                unset($item);
+            }
 
             $this->json(true, 'Tutors loaded.', $result, 200);
         } catch (\Throwable $e) {

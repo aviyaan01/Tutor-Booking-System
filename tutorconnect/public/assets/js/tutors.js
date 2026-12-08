@@ -147,8 +147,9 @@
         const card = createEl('article', 'card tc-card-hover tc-tutor-card h-100');
         const body = createEl('div', 'card-body tc-tutor-card-body d-flex flex-column');
 
-        // Header: Avatar + Name + Verified chip + Type/Institution + Rating (zero-overflow grid)
-        const header = createEl('div', 'tc-tutor-card-header mb-3');
+        // Header: Avatar + Name + Verified chip + Type/Institution + Rating + Heart button
+        const headerRow = createEl('div', 'd-flex align-items-start justify-content-between gap-2 mb-3');
+        const header = createEl('div', 'tc-tutor-card-header flex-grow-1 min-w-0');
         header.appendChild(createAvatarNode(tutor));
 
         const info = createEl('div', 'tc-tutor-card-meta');
@@ -201,7 +202,26 @@
         info.appendChild(ratingRow);
 
         header.appendChild(info);
-        body.appendChild(header);
+        headerRow.appendChild(header);
+
+        const viewerRole = document.querySelector('meta[name="user-role"]')?.getAttribute('content') || 'guest';
+        if (viewerRole === 'guest' || viewerRole === 'student') {
+            const isSaved = Boolean(tutor.is_favorited);
+            const favBtn = createEl('button', `tc-fav-btn js-favorite-btn${isSaved ? ' is-saved' : ''}`);
+            favBtn.type = 'button';
+            favBtn.dataset.favType = 'tutor';
+            favBtn.dataset.favId = String(tutor.user_id);
+            favBtn.dataset.favSaved = isSaved ? '1' : '0';
+            favBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+            favBtn.setAttribute('aria-label', isSaved ? `Remove ${tutor.name || 'tutor'} from saved` : `Save ${tutor.name || 'tutor'}`);
+            favBtn.title = isSaved ? 'Saved' : 'Save tutor';
+            const heart = createEl('i', isSaved ? 'bi bi-heart-fill' : 'bi bi-heart');
+            heart.setAttribute('aria-hidden', 'true');
+            favBtn.appendChild(heart);
+            headerRow.appendChild(favBtn);
+        }
+
+        body.appendChild(headerRow);
 
         // Mode & Subject chips (wrapping safely inside padding box)
         const subjectsWrap = createEl('div', 'tc-tutor-card-chips mb-3');

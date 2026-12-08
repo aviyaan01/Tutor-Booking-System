@@ -163,13 +163,31 @@ foreach ($slotsByDate as $dayGroup) {
                     </div>
                 </div>
 
-                <!-- Highlighted hourly price -->
-                <div class="tc-profile-price-box align-self-stretch align-self-md-start">
-                    <span class="tc-eyebrow mb-1">1-on-1 rate</span>
-                    <div class="d-flex align-items-baseline gap-1">
-                        <span class="tc-profile-price-value"><?= e(money($hourlyRate)) ?></span>
-                        <span class="text-muted small fw-medium">/hr</span>
+                <!-- Highlighted hourly price + Save heart button -->
+                <div class="d-flex flex-column align-items-stretch align-items-md-end gap-2 align-self-stretch align-self-md-start">
+                    <div class="tc-profile-price-box">
+                        <span class="tc-eyebrow mb-1">1-on-1 rate</span>
+                        <div class="d-flex align-items-baseline gap-1">
+                            <span class="tc-profile-price-value"><?= e(money($hourlyRate)) ?></span>
+                            <span class="text-muted small fw-medium">/hr</span>
+                        </div>
                     </div>
+                    <?php if ($isGuest || $isStudent): ?>
+                        <?php $tutorSaved = !empty($isFavorited); ?>
+                        <button
+                            type="button"
+                            id="tutorDetailFavBtn"
+                            class="btn btn-outline-secondary tc-fav-pill-btn js-favorite-btn<?= $tutorSaved ? ' is-saved' : '' ?>"
+                            data-fav-type="tutor"
+                            data-fav-id="<?= $tutorId ?>"
+                            data-fav-saved="<?= $tutorSaved ? '1' : '0' ?>"
+                            aria-pressed="<?= $tutorSaved ? 'true' : 'false' ?>"
+                            aria-label="<?= e($tutorSaved ? "Remove {$tutorName} from saved" : "Save {$tutorName}") ?>"
+                        >
+                            <i class="bi <?= $tutorSaved ? 'bi-heart-fill' : 'bi-heart' ?>" aria-hidden="true"></i>
+                            <span class="js-fav-label"><?= $tutorSaved ? 'Saved' : 'Save tutor' ?></span>
+                        </button>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

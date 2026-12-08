@@ -4417,6 +4417,189 @@ h4,
     background-color: var(--tc-surface-alt, rgba(18, 52, 59, 0.06));
 }
 
+/* Course Reviews: summary bars (5 to 1) & interactive star picker */
+.tc-rating-summary {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 1.25rem 1.75rem;
+    align-items: center;
+    padding: 1.1rem 1.25rem;
+    background-color: var(--tc-bg);
+    border: 1px solid var(--tc-border);
+    border-radius: 16px;
+}
+
+.tc-rating-summary-score {
+    text-align: center;
+}
+
+.tc-rating-big-num {
+    font-family: var(--tc-font-serif);
+    font-size: 2.5rem;
+    line-height: 1.05;
+    color: var(--tc-text);
+}
+
+.tc-rating-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.tc-rating-bar-row {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.84rem;
+}
+
+.tc-rating-bar-label {
+    font-weight: 600;
+    color: var(--tc-text);
+    white-space: nowrap;
+}
+
+.tc-rating-bar-track {
+    height: 8px;
+    border-radius: 999px;
+    background-color: var(--tc-border);
+}
+
+.tc-rating-bar-track .progress-bar {
+    background-color: var(--tc-star);
+    border-radius: 999px;
+}
+
+.tc-rating-bar-count {
+    text-align: right;
+    color: var(--tc-muted);
+    font-weight: 600;
+}
+
+.tc-course-review-form-box {
+    padding: 1.15rem 1.25rem;
+    background-color: var(--tc-bg);
+    border: 1px solid var(--tc-border);
+    border-radius: 16px;
+}
+
+.tc-star-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    flex-wrap: wrap;
+}
+
+.tc-star-pick-btn {
+    width: 44px;
+    height: 44px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--tc-muted);
+    font-size: 1.35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.tc-star-pick-btn.is-filled,
+.tc-star-pick-btn:hover {
+    color: var(--tc-star);
+    background-color: var(--tc-chip-bg);
+}
+
+.tc-star-pick-btn:focus-visible {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: 2px;
+}
+
+@media (max-width: 575.98px) {
+    .tc-rating-summary {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tc-star-pick-btn {
+        transition: none;
+    }
+}
+
+/* Favorite / Save Heart Buttons (cards + detail pages, above stretched-link) */
+.tc-fav-btn {
+    position: relative;
+    z-index: 3;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    color: var(--tc-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.14s ease, color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.tc-fav-btn-overlay {
+    background-color: rgba(255, 255, 255, 0.92);
+    border-color: rgba(18, 52, 59, 0.12);
+    box-shadow: var(--tc-shadow-sm);
+}
+
+[data-bs-theme="dark"] .tc-fav-btn-overlay {
+    background-color: rgba(19, 43, 46, 0.9);
+    border-color: var(--tc-border);
+}
+
+.tc-fav-btn:hover,
+.tc-fav-btn:focus-visible {
+    color: var(--tc-accent);
+    border-color: var(--tc-accent);
+    background-color: var(--tc-accent-tint);
+}
+
+.tc-fav-btn:focus-visible {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: 2px;
+}
+
+.tc-fav-btn.is-saved {
+    color: var(--tc-accent);
+    border-color: var(--tc-accent);
+    background-color: var(--tc-accent-tint);
+}
+
+.tc-fav-pill-btn {
+    position: relative;
+    z-index: 3;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    font-weight: 600;
+}
+
+.tc-fav-pill-btn.is-saved {
+    color: var(--tc-accent-tint-text);
+    background-color: var(--tc-accent-tint);
+    border-color: var(--tc-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tc-fav-btn {
+        transition: none;
+    }
+}
+
 .tc-course-status-pill {
     backdrop-filter: blur(4px);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);

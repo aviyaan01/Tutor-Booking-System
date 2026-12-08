@@ -132,6 +132,11 @@ $navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
                         href="<?= e(url('student/courses')) ?>"
                         <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
                     >My courses</a>
+                    <a
+                        class="tc-nav-link<?= $isNavActive('/student/saved') ? ' active' : '' ?>"
+                        href="<?= e(url('student/saved')) ?>"
+                        <?= $isNavActive('/student/saved') ? 'aria-current="page"' : '' ?>
+                    >Saved</a>
                 <?php elseif ($userRole === 'tutor'): ?>
                     <a
                         class="tc-nav-link<?= $isNavActive('/tutor/dashboard', true) ? ' active' : '' ?>"
@@ -414,6 +419,16 @@ $navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
                         >
                             <i class="bi bi-play-btn" aria-hidden="true"></i>
                             <span>My courses</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/student/saved') ? ' active' : '' ?>"
+                            href="<?= e(url('student/saved')) ?>"
+                            <?= $isNavActive('/student/saved') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-heart" aria-hidden="true"></i>
+                            <span>Saved</span>
                         </a>
                     </li>
                 </ul>

@@ -112,6 +112,38 @@ class User extends Model
         return is_string($hash) ? $hash : null;
     }
 
+    /**
+     * Read users.session_version for cross-session invalidation (schema-safe for minimal SQLite test DBs).
+     */
+    public function getSessionVersion(int $userId): ?int
+    {
+        try {
+            $stmt = $this->db()->prepare(
+                'SELECT session_version FROM users WHERE id = ? LIMIT 1'
+            );
+            $stmt->execute([$userId]);
+            $val = $stmt->fetchColumn();
+            return $val !== false && $val !== null ? (int) $val : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Increment users.session_version to immediately invalidate all other active sessions for this user.
+     */
+    public function bumpSessionVersion(int $userId): bool
+    {
+        try {
+            $stmt = $this->db()->prepare(
+                'UPDATE users SET session_version = session_version + 1 WHERE id = ?'
+            );
+            return $stmt->execute([$userId]);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     public function setStatus(int $userId, string $status): bool
     {
         if (!in_array($status, self::ALLOWED_STATUSES, true)) {

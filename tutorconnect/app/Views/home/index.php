@@ -8,6 +8,8 @@
 
 $subjects = $subjects ?? [];
 $topTutors = $topTutors ?? [];
+$viewerRole = ($currentUser['role'] ?? null);
+$showFavBtn = ($viewerRole === null || $viewerRole === 'student');
 $homeStats = $homeStats ?? [
     'verified_tutors' => 0,
     'completed_sessions' => 0,
@@ -210,7 +212,8 @@ $makeInitials = static function (string $name): string {
             <div class="col-12 col-md-6 col-lg-4">
                 <article class="card tc-card-hover tc-tutor-card h-100">
                     <div class="card-body tc-tutor-card-body d-flex flex-column">
-                        <div class="tc-tutor-card-header mb-3">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                        <div class="tc-tutor-card-header flex-grow-1 min-w-0">
                             <?php if (!empty($tutor['avatar_url'])): ?>
                                 <img
                                     src="<?= e((string) $tutor['avatar_url']) ?>"
@@ -260,6 +263,22 @@ $makeInitials = static function (string $name): string {
                                     <span class="text-muted">(<?= $reviewCount ?> <?= $reviewCount === 1 ? 'review' : 'reviews' ?>)</span>
                                 </div>
                             </div>
+                        </div>
+                        <?php if ($showFavBtn): ?>
+                            <?php $isFavT = !empty($tutor['is_favorited']); ?>
+                            <button
+                                type="button"
+                                class="tc-fav-btn js-favorite-btn<?= $isFavT ? ' is-saved' : '' ?>"
+                                data-fav-type="tutor"
+                                data-fav-id="<?= $tutorId ?>"
+                                data-fav-saved="<?= $isFavT ? '1' : '0' ?>"
+                                aria-pressed="<?= $isFavT ? 'true' : 'false' ?>"
+                                aria-label="<?= e($isFavT ? "Remove {$tutorName} from saved" : "Save {$tutorName}") ?>"
+                                title="<?= e($isFavT ? 'Saved' : 'Save tutor') ?>"
+                            >
+                                <i class="bi <?= $isFavT ? 'bi-heart-fill' : 'bi-heart' ?>" aria-hidden="true"></i>
+                            </button>
+                        <?php endif; ?>
                         </div>
 
                         <div class="tc-tutor-card-chips mb-3">
@@ -328,7 +347,8 @@ $makeInitials = static function (string $name): string {
             ?>
             <div class="col-12 col-md-6 col-lg-4">
                 <article class="card tc-card-hover tc-course-card h-100 overflow-hidden d-flex flex-column">
-                    <a href="<?= e(url('courses/' . $cid)) ?>" class="tc-course-thumb-wrap position-relative d-block text-decoration-none">
+                    <div class="tc-course-thumb-wrap position-relative">
+                    <a href="<?= e(url('courses/' . $cid)) ?>" class="d-block w-100 h-100 text-decoration-none">
                         <?php if ($thumbUrl !== ''): ?>
                             <img
                                 src="<?= e($thumbUrl) ?>"
@@ -344,10 +364,26 @@ $makeInitials = static function (string $name): string {
                                 <span class="small">Recorded course</span>
                             </div>
                         <?php endif; ?>
-                        <span class="tc-course-price-pill <?= $isFree ? 'tc-status-chip-done' : 'tc-badge-coral' ?> position-absolute top-0 end-0 m-3">
-                            <?= e($priceLabel) ?>
-                        </span>
                     </a>
+                    <?php if ($showFavBtn): ?>
+                        <?php $isFavC = !empty($course['is_favorited']); ?>
+                        <button
+                            type="button"
+                            class="tc-fav-btn tc-fav-btn-overlay js-favorite-btn<?= $isFavC ? ' is-saved' : '' ?> position-absolute top-0 start-0 m-3"
+                            data-fav-type="course"
+                            data-fav-id="<?= $cid ?>"
+                            data-fav-saved="<?= $isFavC ? '1' : '0' ?>"
+                            aria-pressed="<?= $isFavC ? 'true' : 'false' ?>"
+                            aria-label="<?= e($isFavC ? 'Remove course from saved' : 'Save course') ?>"
+                            title="<?= e($isFavC ? 'Saved' : 'Save course') ?>"
+                        >
+                            <i class="bi <?= $isFavC ? 'bi-heart-fill' : 'bi-heart' ?>" aria-hidden="true"></i>
+                        </button>
+                    <?php endif; ?>
+                    <span class="tc-course-price-pill <?= $isFree ? 'tc-status-chip-done' : 'tc-badge-coral' ?> position-absolute top-0 end-0 m-3">
+                        <?= e($priceLabel) ?>
+                    </span>
+                    </div>
                     <div class="card-body p-4 d-flex flex-column flex-grow-1">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="tc-chip tc-chip-teal"><?= e((string) ($course['subject_name'] ?? 'General')) ?></span>
@@ -366,8 +402,8 @@ $makeInitials = static function (string $name): string {
                             <i class="bi bi-person-circle me-1" aria-hidden="true"></i><?= e((string) ($course['tutor_name'] ?? 'Verified tutor')) ?>
                         </p>
                         <?php
-                        $cRating = (float) ($course['tutor_avg_rating'] ?? 0);
-                        $cReviewCount = (int) ($course['tutor_review_count'] ?? 0);
+                        $cRating = (float) ($course['rating_avg'] ?? 0);
+                        $cReviewCount = (int) ($course['rating_count'] ?? 0);
                         ?>
                         <div class="tc-tutor-card-rating mb-3">
                             <?php
@@ -375,8 +411,12 @@ $makeInitials = static function (string $name): string {
                             $starSize = 'tc-stars-sm';
                             require dirname(__DIR__) . '/partials/star-rating.php';
                             ?>
-                            <span class="fw-semibold"><?= e(number_format($cRating, 1)) ?></span>
-                            <span class="text-muted">(<?= $cReviewCount ?> <?= $cReviewCount === 1 ? 'review' : 'reviews' ?>)</span>
+                            <?php if ($cReviewCount > 0): ?>
+                                <span class="fw-semibold"><?= e(number_format($cRating, 1)) ?></span>
+                                <span class="text-muted">(<?= $cReviewCount ?> <?= $cReviewCount === 1 ? 'review' : 'reviews' ?>)</span>
+                            <?php else: ?>
+                                <span class="text-muted">No reviews yet</span>
+                            <?php endif; ?>
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto pt-3 border-top">
                             <span>

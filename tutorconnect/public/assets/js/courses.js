@@ -135,27 +135,49 @@
                </div>`;
 
         const tutorVerified = Boolean(course.tutor_verified);
-        const avgRating = Number(course.tutor_avg_rating || 0);
-        const reviewCount = Number(course.tutor_review_count || 0);
+        const avgRating = Number(course.rating_avg || 0);
+        const reviewCount = Number(course.rating_count || 0);
         const fullStars = Math.round(Math.max(0, Math.min(5, avgRating)));
         let starsHtml = '';
         for (let s = 1; s <= 5; s++) {
             starsHtml += `<i class="bi ${s <= fullStars ? 'bi-star-fill' : 'bi-star'}" aria-hidden="true"></i>`;
         }
+        const ratingTextHtml = reviewCount > 0
+            ? `<span class="fw-semibold">${avgRating.toFixed(1)}</span>
+               <span class="text-muted">(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})</span>`
+            : `<span class="text-muted">No reviews yet</span>`;
 
         const verifiedBadgeHtml = tutorVerified
             ? `<span class="tc-chip-teal tc-verified-chip"><i class="bi bi-patch-check-fill" aria-hidden="true"></i>Verified</span>`
             : '';
 
+        const viewerRole = document.querySelector('meta[name="user-role"]')?.getAttribute('content') || 'guest';
+        const isSaved = Boolean(course.is_favorited);
+        const favBtnHtml = (viewerRole === 'guest' || viewerRole === 'student')
+            ? `<button
+                    type="button"
+                    class="tc-fav-btn tc-fav-btn-overlay js-favorite-btn${isSaved ? ' is-saved' : ''} position-absolute top-0 start-0 m-3"
+                    data-fav-type="course"
+                    data-fav-id="${id}"
+                    data-fav-saved="${isSaved ? '1' : '0'}"
+                    aria-pressed="${isSaved ? 'true' : 'false'}"
+                    aria-label="${isSaved ? 'Remove course from saved' : 'Save course'}"
+                    title="${isSaved ? 'Saved' : 'Save course'}"
+                ><i class="bi ${isSaved ? 'bi-heart-fill' : 'bi-heart'}" aria-hidden="true"></i></button>`
+            : '';
+
         return `
             <div class="col-12 col-md-6 col-xl-4">
                 <article class="card tc-card-hover tc-course-card h-100 overflow-hidden d-flex flex-column">
-                    <a href="${escapeHtml(courseHref)}" class="tc-course-thumb-wrap position-relative d-block text-decoration-none">
-                        ${thumbHtml}
+                    <div class="tc-course-thumb-wrap position-relative">
+                        <a href="${escapeHtml(courseHref)}" class="d-block w-100 h-100 text-decoration-none">
+                            ${thumbHtml}
+                        </a>
+                        ${favBtnHtml}
                         <span class="${priceBadgeCls} position-absolute top-0 end-0 m-3">
                             ${escapeHtml(priceInfo.label)}
                         </span>
-                    </a>
+                    </div>
                     <div class="card-body p-4 d-flex flex-column flex-grow-1">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="tc-chip tc-chip-teal">${escapeHtml(subjectName)}</span>
@@ -171,8 +193,7 @@
                         </p>
                         <div class="tc-tutor-card-rating mb-3">
                             <span class="tc-stars tc-stars-sm" aria-label="${avgRating.toFixed(1)} out of 5 stars">${starsHtml}</span>
-                            <span class="fw-semibold">${avgRating.toFixed(1)}</span>
-                            <span class="text-muted">(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})</span>
+                            ${ratingTextHtml}
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto pt-3 border-top">
                             <span>

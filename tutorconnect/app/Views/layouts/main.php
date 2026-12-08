@@ -32,6 +32,7 @@ $flashItems = array_filter([
     <?= csrf_meta() ?>
     <meta name="base-url" content="<?= e(rtrim(url(), '/')) ?>">
     <meta name="currency-symbol" content="<?= e(defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳') ?>">
+    <meta name="user-role" content="<?= e($currentUser ? (string) ($currentUser['role'] ?? 'student') : 'guest') ?>">
     <title><?= e($title) ?></title>
     <?php if (!$currentUser): ?>
     <script src="<?= e(asset('js/theme-init.js')) ?>"></script>

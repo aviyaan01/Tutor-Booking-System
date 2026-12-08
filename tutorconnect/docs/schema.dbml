@@ -445,3 +445,60 @@ Ref: locations.parent_id > locations.id [delete: cascade]
 Ref: tutor_locations.tutor_id > tutor_profiles.user_id [delete: cascade]
 Ref: tutor_locations.location_id > locations.id [delete: cascade]
 Ref: audit_logs.admin_id > users.id [delete: cascade]
+
+
+// Password Reset Feature (database/password_reset.sql)
+Table password_resets {
+  id int [pk, increment]
+  user_id int [not null]
+  token_hash char(64) [not null, unique]
+  expires_at datetime [not null]
+  used_at datetime [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (user_id, used_at) [name: 'idx_password_resets_user_used']
+    (expires_at) [name: 'idx_password_resets_expires']
+  }
+}
+
+Ref: password_resets.user_id > users.id [delete: cascade]
+
+
+// Course Reviews Feature (database/course_reviews.sql)
+// Also adds courses.rating_avg decimal(3,2) and courses.rating_count int
+Table course_reviews {
+  id int [pk, increment]
+  course_id int [not null]
+  student_id int [not null]
+  rating tinyint [not null, note: '1 to 5']
+  comment varchar(500) [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (course_id, student_id) [unique, name: 'uniq_course_reviews_course_student']
+    (course_id, created_at) [name: 'idx_course_reviews_course_created']
+    (course_id, rating) [name: 'idx_course_reviews_course_rating']
+  }
+}
+
+Ref: course_reviews.course_id > courses.id [delete: cascade]
+Ref: course_reviews.student_id > users.id [delete: cascade]
+
+
+// Saved Tutors & Courses (database/favorites.sql)
+Table favorites {
+  id int [pk, increment]
+  user_id int [not null]
+  type varchar(16) [not null, note: "ENUM('tutor','course')"]
+  target_id int [not null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (user_id, type, target_id) [unique, name: 'uniq_favorites_user_type_target']
+    (user_id, type, created_at) [name: 'idx_favorites_user_type_created']
+  }
+}
+
+Ref: favorites.user_id > users.id [delete: cascade]

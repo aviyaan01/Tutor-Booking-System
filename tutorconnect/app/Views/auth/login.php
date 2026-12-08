@@ -1,6 +1,7 @@
 <?php
 $errors = $errors ?? [];
 $oldEmail = old('email');
+$next = (string) ($next ?? '');
 ?>
 <section class="tc-auth-shell" aria-labelledby="loginHeading">
     <div class="row g-4 g-lg-5 align-items-stretch tc-auth-grid">
@@ -71,6 +72,9 @@ $oldEmail = old('email');
 
                     <form method="POST" action="<?= e(url('login')) ?>" id="loginForm" novalidate>
                         <?= csrf_field() ?>
+                        <?php if ($next !== ''): ?>
+                            <input type="hidden" name="next" value="<?= e($next) ?>">
+                        <?php endif; ?>
 
                         <div class="mb-3">
                             <label for="loginEmail" class="form-label fw-medium">Email address</label>
@@ -95,7 +99,10 @@ $oldEmail = old('email');
                         </div>
 
                         <div class="mb-4">
-                            <label for="loginPassword" class="form-label fw-medium">Password</label>
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <label for="loginPassword" class="form-label fw-medium mb-0">Password</label>
+                                <a href="<?= e(url('forgot-password')) ?>" class="small fw-semibold text-decoration-none">Forgot password?</a>
+                            </div>
                             <div class="input-group tc-input-group<?= isset($errors['password']) ? ' tc-input-group-invalid' : '' ?>">
                                 <span class="input-group-text tc-input-icon" aria-hidden="true">
                                     <i class="bi bi-lock"></i>

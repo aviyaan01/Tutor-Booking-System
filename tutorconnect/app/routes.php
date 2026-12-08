@@ -29,6 +29,10 @@ $router->get('/signup', 'AuthController@showSignup');
 $router->post('/signup', 'AuthController@signup');
 $router->get('/register', 'AuthController@showRegister');
 $router->post('/register', 'AuthController@register');
+$router->get('/forgot-password', 'AuthController@showForgotPassword');
+$router->post('/forgot-password', 'AuthController@sendResetLink');
+$router->get('/reset-password/{token}', 'AuthController@showResetPassword');
+$router->post('/reset-password/{token}', 'AuthController@resetPassword');
 $router->post('/logout', 'AuthController@logout');
 
 // Student, Tutor & Admin dashboards & profile
@@ -38,6 +42,7 @@ $router->post('/profile/password', 'ProfileController@changePassword');
 $router->post('/profile/avatar', 'ProfileController@uploadAvatar');
 $router->get('/student/dashboard', 'StudentDashboardController@index');
 $router->get('/student/courses', 'LearningController@myCourses');
+$router->get('/student/saved', 'FavoriteController@index');
 $router->get('/learn/{courseId}', 'LearningController@player');
 $router->get('/bookings', 'BookingController@studentIndex');
 $router->get('/tutor/dashboard', 'TutorDashboardController@index');
@@ -73,6 +78,9 @@ $router->group('/api', function (Router $router): void {
     $router->get('/locations', 'Api\LocationApiController@children');
     $router->get('/locations/search', 'Api\LocationApiController@search');
     $router->get('/courses', 'Api\CourseApiController@index');
+    $router->post('/favorites/toggle', 'FavoriteController@apiToggle');
+    $router->get('/courses/{id}/reviews', 'Api\CourseApiController@reviews');
+    $router->post('/courses/{id}/review', 'Api\CourseApiController@saveReview');
     $router->post('/courses/{id}/enroll', 'EnrollmentController@apiEnrollFree');
     $router->post('/checkout/{courseId}/pay', 'EnrollmentController@apiPay');
     $router->post('/lessons/{id}/complete', 'LearningController@apiComplete');

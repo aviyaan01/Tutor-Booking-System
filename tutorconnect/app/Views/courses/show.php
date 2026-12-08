@@ -14,6 +14,19 @@ $isEnrolled = $isEnrolled ?? false;
 $progressPercent = (int) ($progressPercent ?? 0);
 $completedLessonIds = $completedLessonIds ?? [];
 $completedLookup = array_flip($completedLessonIds);
+$reviewSummary = $reviewSummary ?? [
+    'rating_avg' => (float) ($course['rating_avg'] ?? 0.0),
+    'rating_count' => (int) ($course['rating_count'] ?? 0),
+    'breakdown' => [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0],
+];
+$reviewsPage = $reviewsPage ?? ['items' => [], 'total' => 0, 'page' => 1, 'per_page' => 5, 'total_pages' => 1];
+$userReview = $userReview ?? null;
+$canReview = !empty($canReview);
+$courseRatingAvg = (float) ($reviewSummary['rating_avg'] ?? 0.0);
+$courseRatingCount = (int) ($reviewSummary['rating_count'] ?? 0);
+$courseBreakdown = is_array($reviewSummary['breakdown'] ?? null)
+    ? $reviewSummary['breakdown']
+    : [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
 
 $user = auth();
 $isGuest = ($user === null);
@@ -99,7 +112,25 @@ $formatLessonDuration = static function (?int $seconds): string {
                     </span>
                 </div>
 
-                <h1 class="tc-serif-title mb-3"><?= e((string) $course['title']) ?></h1>
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+                    <h1 class="tc-serif-title mb-0"><?= e((string) $course['title']) ?></h1>
+                    <?php if ($isGuest || $isStudent): ?>
+                        <?php $courseSaved = !empty($isFavorited); ?>
+                        <button
+                            type="button"
+                            id="courseDetailFavBtn"
+                            class="btn btn-outline-secondary tc-fav-pill-btn js-favorite-btn flex-shrink-0<?= $courseSaved ? ' is-saved' : '' ?>"
+                            data-fav-type="course"
+                            data-fav-id="<?= $courseId ?>"
+                            data-fav-saved="<?= $courseSaved ? '1' : '0' ?>"
+                            aria-pressed="<?= $courseSaved ? 'true' : 'false' ?>"
+                            aria-label="<?= e($courseSaved ? 'Remove course from saved' : 'Save course') ?>"
+                        >
+                            <i class="bi <?= $courseSaved ? 'bi-heart-fill' : 'bi-heart' ?>" aria-hidden="true"></i>
+                            <span class="js-fav-label"><?= $courseSaved ? 'Saved' : 'Save course' ?></span>
+                        </button>
+                    <?php endif; ?>
+                </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary">
                     <span>
@@ -112,6 +143,16 @@ $formatLessonDuration = static function (?int $seconds): string {
                     <span>
                         <i class="bi bi-collection-play me-1" aria-hidden="true"></i>
                         <?= $lessonCount ?> <?= $lessonCount === 1 ? 'lesson' : 'lessons' ?>
+                    </span>
+                    <span class="d-inline-flex align-items-center gap-1" id="courseHeaderRating">
+                        <i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
+                        <?php if ($courseRatingCount > 0): ?>
+                            <strong class="text-body" id="courseHeaderRatingAvg"><?= e(number_format($courseRatingAvg, 1)) ?></strong>
+                            <span id="courseHeaderRatingCount">(<?= $courseRatingCount ?> <?= $courseRatingCount === 1 ? 'review' : 'reviews' ?>)</span>
+                        <?php else: ?>
+                            <strong class="text-body" id="courseHeaderRatingAvg">New</strong>
+                            <span id="courseHeaderRatingCount">(0 reviews)</span>
+                        <?php endif; ?>
                     </span>
                     <span>
                         <i class="bi bi-clock me-1" aria-hidden="true"></i>
@@ -209,6 +250,195 @@ $formatLessonDuration = static function (?int $seconds): string {
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
+        </section>
+
+        <!-- Course Reviews: Summary bars 5-1, Write/Edit review form, Paginated reviews list -->
+        <section
+            class="tc-card p-4 mt-4"
+            id="courseReviewsSection"
+            data-course-id="<?= $courseId ?>"
+            aria-labelledby="courseReviewsHeading"
+        >
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                <h2 id="courseReviewsHeading" class="h4 tc-serif-title mb-0">Student reviews</h2>
+                <span class="small text-body-secondary" id="courseReviewsTotalLabel">
+                    <?= $courseRatingCount ?> <?= $courseRatingCount === 1 ? 'review' : 'reviews' ?>
+                </span>
+            </div>
+
+            <!-- Rating Summary + 5-to-1 Breakdown Bars -->
+            <div class="tc-rating-summary mb-4">
+                <div class="tc-rating-summary-score">
+                    <div class="tc-rating-big-num" id="courseSummaryAvg">
+                        <?= $courseRatingCount > 0 ? e(number_format($courseRatingAvg, 1)) : '0.0' ?>
+                    </div>
+                    <div id="courseSummaryStars" class="mb-1">
+                        <?php
+                        $starRating = $courseRatingAvg;
+                        $starSize = '';
+                        require dirname(__DIR__) . '/partials/star-rating.php';
+                        ?>
+                    </div>
+                    <div class="small text-body-secondary" id="courseSummaryCount">
+                        <?= $courseRatingCount ?> <?= $courseRatingCount === 1 ? 'rating' : 'ratings' ?>
+                    </div>
+                </div>
+
+                <div class="tc-rating-bars" id="courseRatingBars" aria-label="Rating distribution from 5 to 1 stars">
+                    <?php for ($star = 5; $star >= 1; $star--): ?>
+                        <?php
+                        $starCnt = (int) ($courseBreakdown[$star] ?? 0);
+                        $starPct = $courseRatingCount > 0 ? (int) round(($starCnt / $courseRatingCount) * 100) : 0;
+                        ?>
+                        <div class="tc-rating-bar-row" data-bar-star="<?= $star ?>">
+                            <span class="tc-rating-bar-label"><?= $star ?> <i class="bi bi-star-fill text-warning" aria-hidden="true"></i></span>
+                            <div class="progress tc-rating-bar-track" role="progressbar" aria-label="<?= $star ?> stars" aria-valuenow="<?= $starPct ?>" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar" style="width: <?= $starPct ?>%;" data-bar-fill="<?= $star ?>"></div>
+                            </div>
+                            <span class="tc-rating-bar-count" data-bar-count="<?= $star ?>"><?= $starCnt ?></span>
+                        </div>
+                    <?php endfor; ?>
+                </div>
+            </div>
+
+            <!-- Review Form (Enrolled students with >= 1 completed lesson; can edit existing review) -->
+            <?php if ($canReview): ?>
+                <?php
+                $existingRating = (int) ($userReview['rating'] ?? 0);
+                $existingComment = (string) ($userReview['comment'] ?? '');
+                ?>
+                <div class="tc-course-review-form-box mb-4">
+                    <h3 class="h6 fw-bold mb-2" id="courseReviewFormTitle">
+                        <?= $userReview ? 'Edit your review' : 'Leave a review' ?>
+                    </h3>
+                    <form id="courseReviewForm" data-course-id="<?= $courseId ?>" novalidate>
+                        <div class="mb-3">
+                            <span class="form-label small fw-semibold d-block mb-1">Your rating <span class="text-danger">*</span></span>
+                            <div class="tc-star-picker" id="courseStarPicker" role="radiogroup" aria-label="Course rating from 1 to 5 stars">
+                                <?php for ($s = 1; $s <= 5; $s++): ?>
+                                    <button
+                                        type="button"
+                                        class="tc-star-pick-btn<?= $s <= $existingRating ? ' is-filled' : '' ?>"
+                                        data-star-value="<?= $s ?>"
+                                        role="radio"
+                                        aria-checked="<?= $s === $existingRating ? 'true' : 'false' ?>"
+                                        aria-label="<?= $s ?> <?= $s === 1 ? 'star' : 'stars' ?>"
+                                    >
+                                        <i class="bi <?= $s <= $existingRating ? 'bi-star-fill' : 'bi-star' ?>" aria-hidden="true"></i>
+                                    </button>
+                                <?php endfor; ?>
+                                <span class="small text-body-secondary ms-2" id="courseStarPickerLabel">
+                                    <?= $existingRating > 0 ? ($existingRating . ' / 5') : 'Select a rating' ?>
+                                </span>
+                            </div>
+                            <input type="hidden" id="courseReviewRatingInput" name="rating" value="<?= $existingRating > 0 ? $existingRating : '' ?>">
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="courseReviewComment" class="form-label small fw-semibold mb-0">Review comment (optional)</label>
+                                <span class="small text-body-secondary" id="courseReviewCharCount"><?= mb_strlen($existingComment) ?>/500</span>
+                            </div>
+                            <textarea
+                                id="courseReviewComment"
+                                name="comment"
+                                class="form-control"
+                                rows="3"
+                                maxlength="500"
+                                placeholder="Share what you liked or how this course helped you..."
+                            ><?= e($existingComment) ?></textarea>
+                        </div>
+
+                        <div id="courseReviewFormError" class="small text-danger mb-2 d-none" role="alert"></div>
+
+                        <button type="submit" id="courseReviewSubmitBtn" class="btn btn-primary">
+                            <?= $userReview ? 'Update review' : 'Submit review' ?>
+                        </button>
+                    </form>
+                </div>
+            <?php elseif ($isStudent && $isEnrolled): ?>
+                <div class="alert tc-alert tc-alert-info mb-4" role="status">
+                    <i class="bi bi-info-circle-fill tc-alert-icon" aria-hidden="true"></i>
+                    <div class="tc-alert-body small">
+                        Complete at least 1 lesson in this course to unlock reviews.
+                        <a href="<?= e(url('learn/' . $courseId)) ?>" class="fw-semibold text-decoration-none ms-1">Continue learning &rarr;</a>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <!-- Reviews List -->
+            <div id="courseReviewsList" class="vstack gap-3">
+                <?php $reviewItems = $reviewsPage['items'] ?? []; ?>
+                <?php if (empty($reviewItems)): ?>
+                    <?php
+                    $emptyClass = 'tc-review-empty';
+                    $emptyVariant = 'reviews';
+                    $emptyHeadingTag = 'h3';
+                    $emptyTitle = 'No reviews yet';
+                    $emptyMessage = 'Reviews from enrolled students who have completed at least one lesson will appear here.';
+                    require dirname(__DIR__) . '/partials/empty-state.php';
+                    ?>
+                <?php else: ?>
+                    <?php foreach ($reviewItems as $rev): ?>
+                        <?php
+                        $rRating = max(1, min(5, (int) ($rev['rating'] ?? 5)));
+                        $rName = trim((string) ($rev['student_name'] ?? 'Student'));
+                        $rParts = preg_split('/\s+/', $rName) ?: [];
+                        $rInitials = mb_strtoupper(mb_substr($rParts[0] ?? 'S', 0, 1) . (count($rParts) > 1 ? mb_substr($rParts[count($rParts) - 1], 0, 1) : ''));
+                        ?>
+                        <article class="tc-review-card">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <?php if (!empty($rev['student_avatar_url'])): ?>
+                                        <img src="<?= e((string) $rev['student_avatar_url']) ?>" alt="<?= e($rName) ?>" width="32" height="32" class="rounded-circle object-fit-cover flex-shrink-0">
+                                    <?php else: ?>
+                                        <span class="tc-nav-avatar-placeholder tc-avatar-teal flex-shrink-0" aria-hidden="true"><?= e($rInitials) ?></span>
+                                    <?php endif; ?>
+                                    <span class="fw-semibold small text-truncate"><?= e($rName) ?></span>
+                                    <?php
+                                    $starRating = (float) $rRating;
+                                    $starSize = 'tc-stars-sm';
+                                    require dirname(__DIR__) . '/partials/star-rating.php';
+                                    ?>
+                                </div>
+                                <time class="small text-muted"><?= e((string) ($rev['date_label'] ?? '')) ?></time>
+                            </div>
+                            <?php if (!empty($rev['comment'])): ?>
+                                <p class="small mb-0 tc-review-comment"><?= nl2br(e((string) $rev['comment'])) ?></p>
+                            <?php else: ?>
+                                <p class="small text-muted fst-italic mb-0">Rated <?= $rRating ?> out of 5 stars.</p>
+                            <?php endif; ?>
+                        </article>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+
+            <!-- Reviews Pagination -->
+            <?php
+            $revCurPage = (int) ($reviewsPage['page'] ?? 1);
+            $revTotalPages = (int) ($reviewsPage['total_pages'] ?? 1);
+            ?>
+            <nav
+                id="courseReviewsPaginationNav"
+                class="mt-4<?= $revTotalPages <= 1 ? ' d-none' : '' ?>"
+                aria-label="Course reviews pagination"
+            >
+                <ul id="courseReviewsPagination" class="pagination justify-content-center mb-0 tc-pagination">
+                    <?php if ($revTotalPages > 1): ?>
+                        <li class="page-item<?= $revCurPage <= 1 ? ' disabled' : '' ?>">
+                            <button type="button" class="page-link" data-review-page="<?= max(1, $revCurPage - 1) ?>"<?= $revCurPage <= 1 ? ' disabled' : '' ?>>Previous</button>
+                        </li>
+                        <?php for ($p = 1; $p <= $revTotalPages; $p++): ?>
+                            <li class="page-item<?= $p === $revCurPage ? ' active' : '' ?>">
+                                <button type="button" class="page-link" data-review-page="<?= $p ?>"<?= $p === $revCurPage ? ' aria-current="page"' : '' ?>><?= $p ?></button>
+                            </li>
+                        <?php endfor; ?>
+                        <li class="page-item<?= $revCurPage >= $revTotalPages ? ' disabled' : '' ?>">
+                            <button type="button" class="page-link" data-review-page="<?= min($revTotalPages, $revCurPage + 1) ?>"<?= $revCurPage >= $revTotalPages ? ' disabled' : '' ?>>Next</button>
+                        </li>
+                    <?php endif; ?>
+                </ul>
+            </nav>
         </section>
     </div>
 
