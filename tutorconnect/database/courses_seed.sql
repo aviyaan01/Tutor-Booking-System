@@ -47,15 +47,15 @@ INSERT INTO lessons (id, course_id, title, description, video_path, duration_sec
 (11, 4, 'One-Sample & Two-Sample t-Tests', 'Formulating null hypotheses, computing p-values, and avoiding common pitfalls.', '4/placeholder-stats-02.mp4', 990, 1920, 1080, 66100224, 2, 0),
 (12, 4, 'One-Way ANOVA & Post-Hoc Comparisons', 'Comparing three or more experimental groups with clean interpretation.', '4/placeholder-stats-03.mp4', 900, 1920, 1080, 59904000, 3, 0);
 
--- 2 Enrollments for seeded Student Sara (user id = 7): 1 Free + 1 Paid
+-- 2 Enrollments for seeded Student Noyon (user id = 7): 1 Free + 1 Paid
 INSERT INTO enrollments (id, student_id, course_id, price_paid) VALUES
 (1, 7, 1, 0.00),
 (2, 7, 3, 29.00);
 
--- Simulated Payment record for Sara's Paid Enrollment (Course 3)
+-- Simulated Payment record for Noyon's Paid Enrollment (Course 3)
 INSERT INTO payments (id, enrollment_id, student_id, course_id, amount, status, reference) VALUES
-(1, 2, 7, 3, 29.00, 'paid', 'SIM-SEED-COURSE3-SARA');
+(1, 2, 7, 3, 29.00, 'paid', 'SIM-SEED-COURSE3-NOYON');
 
--- Initial Lesson Progress for Sara (completed lesson 1 of Course 1)
+-- Initial Lesson Progress for Noyon (completed lesson 1 of Course 1)
 INSERT INTO lesson_progress (student_id, lesson_id) VALUES
 (7, 1);

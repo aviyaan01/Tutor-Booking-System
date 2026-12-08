@@ -145,7 +145,7 @@ if (!in_array($oldRole, ['student', 'tutor'], true)) {
                                     minlength="2"
                                     maxlength="100"
                                     autocomplete="name"
-                                    placeholder="e.g. Sara Ahmed"
+                                    placeholder="e.g. Noyon"
                                     aria-describedby="signupNameError"
                                 >
                             </div>

@@ -111,18 +111,18 @@ $createdBookingIds = [];
 
 try {
     $guestCookie = $tmpDir . '/guest.cookie';
-    $saraCookie = $tmpDir . '/sara.cookie';
+    $noyonCookie = $tmpDir . '/noyon.cookie';
     $mayaCookie = $tmpDir . '/maya.cookie';
     $alexCookie = $tmpDir . '/alex.cookie';
     $adminCookie = $tmpDir . '/admin.cookie';
 
-    $saraCsrf = loginAs($baseUrl, 'sara@tutorconnect.local', 'Password123', $saraCookie);
+    $noyonCsrf = loginAs($baseUrl, 'noyon@tutorconnect.local', 'Password123', $noyonCookie);
     $mayaCsrf = loginAs($baseUrl, 'maya@tutorconnect.local', 'Password123', $mayaCookie);
     $alexCsrf = loginAs($baseUrl, 'alex@tutorconnect.local', 'Password123', $alexCookie);
     $adminCsrf = loginAs($baseUrl, 'admin@tutorconnect.local', 'Password123', $adminCookie);
 
     $mayaHeaders = ['Accept: application/json', 'Content-Type: application/json', 'X-CSRF-Token: ' . $mayaCsrf];
-    $saraHeaders = ['Accept: application/json', 'Content-Type: application/json', 'X-CSRF-Token: ' . $saraCsrf];
+    $noyonHeaders = ['Accept: application/json', 'Content-Type: application/json', 'X-CSRF-Token: ' . $noyonCsrf];
 
     // Clear rate limits for user 2 so test is deterministic
     $pdo->exec("DELETE FROM rate_limits WHERE rate_key LIKE 'verify_%:user:2'");
@@ -255,7 +255,7 @@ try {
 
     $rGuestFile = httpRequest('GET', $baseUrl . '/admin/verification/file/' . $mayaDocId, $guestCookie);
     $rTutorFile = httpRequest('GET', $baseUrl . '/admin/verification/file/' . $mayaDocId, $mayaCookie);
-    $rStudentFile = httpRequest('GET', $baseUrl . '/admin/verification/file/' . $mayaDocId, $saraCookie);
+    $rStudentFile = httpRequest('GET', $baseUrl . '/admin/verification/file/' . $mayaDocId, $noyonCookie);
     $rAdminFile = httpRequest('GET', $baseUrl . '/admin/verification/file/' . $mayaDocId, $adminCookie);
     assertCheck(
         'Logged-out and non-admin requests to /admin/verification/file/{id} get 403 (admin gets 200)',
@@ -296,7 +296,7 @@ try {
     $testSlotId = (int) $pdo->lastInsertId();
     $createdSlotIds[] = $testSlotId;
 
-    $rBadAreaBook = httpRequest('POST', $baseUrl . '/api/bookings', $saraCookie, $saraHeaders, json_encode([
+    $rBadAreaBook = httpRequest('POST', $baseUrl . '/api/bookings', $noyonCookie, $noyonHeaders, json_encode([
         'slot_id' => $testSlotId,
         'session_mode' => 'in_person',
         'venue_type' => 'public_place',

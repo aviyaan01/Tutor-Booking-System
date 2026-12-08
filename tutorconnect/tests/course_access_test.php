@@ -130,7 +130,7 @@ echo "=== TutorConnect Recorded Courses Access & Security Test ===\n";
 echo "Target: {$baseUrl}\n\n";
 
 $tmpDir = sys_get_temp_dir();
-$cookieSara = $tmpDir . DIRECTORY_SEPARATOR . 'tc_cat_sara_' . uniqid() . '.txt';
+$cookieNoyon = $tmpDir . DIRECTORY_SEPARATOR . 'tc_cat_noyon_' . uniqid() . '.txt';
 $cookieMaya = $tmpDir . DIRECTORY_SEPARATOR . 'tc_cat_maya_' . uniqid() . '.txt';
 $fakeMp4 = $tmpDir . DIRECTORY_SEPARATOR . 'tc_fake_' . uniqid() . '.mp4';
 file_put_contents($fakeMp4, 'This is plain text disguised as an MP4 file.');
@@ -145,13 +145,13 @@ try {
     $guestVideo = httpReq($baseUrl . '/video/8', 'GET');
     check($guestVideo['status'] === 403, 'Logged-out GET /video/8 (paid non-preview) -> 403', "got {$guestVideo['status']}");
 
-    // Login as seeded student Sara (enrolled in Courses #1 & #3; NOT enrolled in #2 or #4)
-    $saraCsrf = loginAs($baseUrl, 'sara@tutorconnect.local', 'Password123', $cookieSara);
+    // Login as seeded student Noyon (enrolled in Courses #1 & #3; NOT enrolled in #2 or #4)
+    $noyonCsrf = loginAs($baseUrl, 'noyon@tutorconnect.local', 'Password123', $cookieNoyon);
     // Login as seeded tutor Maya (owns Course #1; does NOT own Course #2)
     $mayaCsrf = loginAs($baseUrl, 'maya@tutorconnect.local', 'Password123', $cookieMaya);
 
-    $saraJsonHeaders = [
-        'X-CSRF-Token: ' . $saraCsrf,
+    $noyonJsonHeaders = [
+        'X-CSRF-Token: ' . $noyonCsrf,
         'Content-Type: application/json',
         'Accept: application/json',
         'X-Requested-With: XMLHttpRequest',
@@ -164,14 +164,14 @@ try {
     ];
 
     // 2. Student enrolled in Course A (#1/#3) requesting Course B (#4) paid lesson #11 -> 403
-    $saraOtherVideo = httpReq($baseUrl . '/video/11', 'GET', $cookieSara);
-    check($saraOtherVideo['status'] === 403, 'Student Sara GET /video/11 (unenrolled Course #4) -> 403', "got {$saraOtherVideo['status']}");
+    $noyonOtherVideo = httpReq($baseUrl . '/video/11', 'GET', $cookieNoyon);
+    check($noyonOtherVideo['status'] === 403, 'Student Noyon GET /video/11 (unenrolled Course #4) -> 403', "got {$noyonOtherVideo['status']}");
 
-    $saraOtherLearn = httpReq($baseUrl . '/learn/4', 'GET', $cookieSara);
-    check($saraOtherLearn['status'] === 403, 'Student Sara GET /learn/4 (unenrolled Course #4) -> 403', "got {$saraOtherLearn['status']}");
+    $noyonOtherLearn = httpReq($baseUrl . '/learn/4', 'GET', $cookieNoyon);
+    check($noyonOtherLearn['status'] === 403, 'Student Noyon GET /learn/4 (unenrolled Course #4) -> 403', "got {$noyonOtherLearn['status']}");
 
-    $saraOtherComplete = httpReq($baseUrl . '/api/lessons/11/complete', 'POST', $cookieSara, $saraJsonHeaders, '{}');
-    check($saraOtherComplete['status'] === 403, 'Student Sara POST /api/lessons/11/complete (unenrolled) -> 403', "got {$saraOtherComplete['status']}");
+    $noyonOtherComplete = httpReq($baseUrl . '/api/lessons/11/complete', 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
+    check($noyonOtherComplete['status'] === 403, 'Student Noyon POST /api/lessons/11/complete (unenrolled) -> 403', "got {$noyonOtherComplete['status']}");
 
     // 3. Tutor Maya editing / managing / deleting another tutor's Course #2 -> 403
     $mayaEditOther = httpReq($baseUrl . '/tutor/courses/2/edit', 'GET', $cookieMaya);
@@ -184,22 +184,22 @@ try {
     check($mayaDeleteOther['status'] === 403, 'Tutor Maya POST /api/courses/2/delete (not owner) -> 403', "got {$mayaDeleteOther['status']}");
 
     // 4. Role guards: non-admin & non-tutor -> 403
-    $saraAdmin = httpReq($baseUrl . '/admin/courses', 'GET', $cookieSara);
-    check($saraAdmin['status'] === 403, 'Student Sara GET /admin/courses -> 403', "got {$saraAdmin['status']}");
+    $noyonAdmin = httpReq($baseUrl . '/admin/courses', 'GET', $cookieNoyon);
+    check($noyonAdmin['status'] === 403, 'Student Noyon GET /admin/courses -> 403', "got {$noyonAdmin['status']}");
 
-    $saraTutorStats = httpReq($baseUrl . '/api/tutor/course-stats', 'GET', $cookieSara, ['Accept: application/json']);
-    check($saraTutorStats['status'] === 403, 'Student Sara GET /api/tutor/course-stats -> 403', "got {$saraTutorStats['status']}");
+    $noyonTutorStats = httpReq($baseUrl . '/api/tutor/course-stats', 'GET', $cookieNoyon, ['Accept: application/json']);
+    check($noyonTutorStats['status'] === 403, 'Student Noyon GET /api/tutor/course-stats -> 403', "got {$noyonTutorStats['status']}");
 
     // 5. Missing CSRF token on mutating API route -> 419
-    $noCsrf = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieSara, ['Accept: application/json'], '{}');
+    $noCsrf = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieNoyon, ['Accept: application/json'], '{}');
     check($noCsrf['status'] === 419, 'POST /api/courses/2/enroll without CSRF token -> 419', "got {$noCsrf['status']}");
 
     // 6. Price tampering at checkout: client sends price=0.01, server must charge DB price (39.00)
     $tamperRes = httpReq(
         $baseUrl . '/api/checkout/4/pay',
         'POST',
-        $cookieSara,
-        $saraJsonHeaders,
+        $cookieNoyon,
+        $noyonJsonHeaders,
         json_encode(['price' => 0.01, 'amount' => 0.01])
     );
     $tamperJson = json_decode($tamperRes['body'], true);
@@ -212,7 +212,7 @@ try {
     );
 
     // 7. Double enrollment idempotency (paid & free)
-    $repeatPaid = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $cookieSara, $saraJsonHeaders, '{}');
+    $repeatPaid = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
     $repeatPaidJson = json_decode($repeatPaid['body'], true);
     check(
         $repeatPaid['status'] === 200 && (int) ($repeatPaidJson['data']['enrollment_id'] ?? 0) === $firstPaidEnrollmentId,
@@ -220,8 +220,8 @@ try {
         "status={$repeatPaid['status']}"
     );
 
-    $free1 = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieSara, $saraJsonHeaders, '{}');
-    $free2 = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieSara, $saraJsonHeaders, '{}');
+    $free1 = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
+    $free2 = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
     $free1Json = json_decode($free1['body'], true);
     $free2Json = json_decode($free2['body'], true);
     check(
@@ -283,7 +283,7 @@ try {
         'VideoUploader enforces orientation-aware 2K max (rejects 4K landscape & portrait)'
     );
 } finally {
-    // Clean up only the test rows created for Sara on Courses #2 and #4
+    // Clean up only the test rows created for Noyon on Courses #2 and #4
     $delPay = $pdo->prepare('DELETE FROM payments WHERE student_id = ? AND course_id IN (?, ?)');
     $delPay->execute([7, 2, 4]);
     $delEnr = $pdo->prepare('DELETE FROM enrollments WHERE student_id = ? AND course_id IN (?, ?)');
@@ -291,7 +291,7 @@ try {
     $delNotif = $pdo->prepare('DELETE FROM notifications WHERE id > ?');
     $delNotif->execute([$maxNotifId]);
 
-    @unlink($cookieSara);
+    @unlink($cookieNoyon);
     @unlink($cookieMaya);
     @unlink($fakeMp4);
 }

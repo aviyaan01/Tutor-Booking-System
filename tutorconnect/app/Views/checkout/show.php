@@ -47,7 +47,7 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
                         type="text"
                         id="simCardName"
                         class="form-control"
-                        placeholder="Sara Ahmed"
+                        placeholder="Noyon"
                         autocomplete="off"
                         required
                     >

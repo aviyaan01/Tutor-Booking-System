@@ -24,7 +24,7 @@ INSERT INTO users (id, name, email, password_hash, role, status, avatar, dark_mo
 (4, 'Priya Nair', 'priya@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'tutor', 'active', NULL, 0),
 (5, 'Jordan Lee', 'jordan@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'tutor', 'active', NULL, 0),
 (6, 'Elena Brooks', 'elena@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'tutor', 'active', NULL, 0),
-(7, 'Sara Ahmed', 'sara@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'student', 'active', NULL, 0),
+(7, 'Noyon', 'noyon@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'student', 'active', NULL, 0),
 (8, 'Liam OConnor', 'liam@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'student', 'active', NULL, 0),
 (9, 'Noah Patel', 'noah@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'student', 'active', NULL, 0);
 

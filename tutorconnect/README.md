@@ -217,7 +217,7 @@ All accounts in `database/seed.sql` share the demo password: **`Password123`**
 | Tutor   | Priya Nair      | `priya@tutorconnect.local` | Verified tutor (Physics, Chemistry — Offline)     |
 | Tutor   | Jordan Lee      | `jordan@tutorconnect.local`| Verified tutor (English, Economics — Both)        |
 | Tutor   | Elena Brooks    | `elena@tutorconnect.local` | Verified tutor (Biology, Statistics — Online)     |
-| Student | Sara Ahmed      | `sara@tutorconnect.local`  | Student with seeded completed bookings & reviews  |
+| Student | Noyon      | `noyon@tutorconnect.local`  | Student with seeded completed bookings & reviews  |
 | Student | Liam OConnor    | `liam@tutorconnect.local`  | Student account                                   |
 | Student | Noah Patel      | `noah@tutorconnect.local`  | Student account                                   |
 

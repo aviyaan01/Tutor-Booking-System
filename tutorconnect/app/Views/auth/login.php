@@ -144,7 +144,7 @@ $oldEmail = old('email');
 
                     <div class="tc-demo-box small">
                         <div class="fw-semibold mb-1">Seeded demo accounts (Password: <code>Password123</code>)</div>
-                        <div class="text-muted">Student: <code>sara@tutorconnect.local</code></div>
+                        <div class="text-muted">Student: <code>noyon@tutorconnect.local</code></div>
                         <div class="text-muted">Tutor: <code>maya@tutorconnect.local</code></div>
                         <div class="text-muted">Admin: <code>admin@tutorconnect.local</code></div>
                     </div>

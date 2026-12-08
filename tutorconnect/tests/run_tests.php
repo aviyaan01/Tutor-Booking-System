@@ -125,8 +125,8 @@ assertTrue(
 
 $vOk = new Validator();
 $okErrors = $vOk->validate([
-    'name' => 'Sara',
-    'email' => 'sara@example.com',
+    'name' => 'Noyon',
+    'email' => 'noyon@example.com',
     'password' => 'Password123',
     'password_confirm' => 'Password123',
     'role' => 'student',
@@ -211,25 +211,25 @@ $memDb->exec(
 $userModel = new User($memDb);
 assertTrue($userModel instanceof Model, 'User extends base App\\Core\\Model');
 
-$newId = $userModel->create('Sara Ahmed', 'SARA@Example.com', password_hash('Password123', PASSWORD_DEFAULT), 'student');
+$newId = $userModel->create('Noyon', 'noyon@Example.com', password_hash('Password123', PASSWORD_DEFAULT), 'student');
 assertTrue($newId === 1, 'User::create() inserts user and returns ID');
 
-$byEmail = $userModel->findByEmail('sara@example.com');
-assertTrue($byEmail !== null && $byEmail['name'] === 'Sara Ahmed' && $byEmail['status'] === 'active', 'User::findByEmail() normalizes email and returns user');
+$byEmail = $userModel->findByEmail('noyon@example.com');
+assertTrue($byEmail !== null && $byEmail['name'] === 'Noyon' && $byEmail['status'] === 'active', 'User::findByEmail() normalizes email and returns user');
 
 $byId = $userModel->findById($newId);
 assertTrue($byId !== null && !isset($byId['password_hash']), 'User::findById() returns safe profile fields without password_hash');
 
-assertTrue($userModel->emailExists('sara@example.com') === true, 'User::emailExists() detects existing email');
-assertTrue($userModel->emailExists('sara@example.com', $newId) === false, 'User::emailExists() ignores specified user ID');
+assertTrue($userModel->emailExists('noyon@example.com') === true, 'User::emailExists() detects existing email');
+assertTrue($userModel->emailExists('noyon@example.com', $newId) === false, 'User::emailExists() ignores specified user ID');
 
-$userModel->updateProfile($newId, 'Sara K.', 'sara.k@example.com');
+$userModel->updateProfile($newId, 'Noyon K.', 'noyon.k@example.com');
 $updated = $userModel->findById($newId);
-assertTrue($updated['name'] === 'Sara K.' && $updated['email'] === 'sara.k@example.com', 'User::updateProfile() updates name and email');
+assertTrue($updated['name'] === 'Noyon K.' && $updated['email'] === 'noyon.k@example.com', 'User::updateProfile() updates name and email');
 
 $newHash = password_hash('NewPass456', PASSWORD_DEFAULT);
 $userModel->updatePassword($newId, $newHash);
-$withNewPw = $userModel->findByEmail('sara.k@example.com');
+$withNewPw = $userModel->findByEmail('noyon.k@example.com');
 assertTrue(password_verify('NewPass456', $withNewPw['password_hash']), 'User::updatePassword() updates password hash');
 
 $userModel->setStatus($newId, 'suspended');
@@ -305,21 +305,21 @@ $throttle = new LoginThrottle($memDb);
 $baseTime = time();
 $testIp = '127.0.0.1';
 for ($i = 0; $i < 4; $i++) {
-    $throttle->recordFailure('sara@example.com', $testIp, $baseTime + ($i * 30));
+    $throttle->recordFailure('noyon@example.com', $testIp, $baseTime + ($i * 30));
 }
-assertTrue($throttle->getLockoutMessage('sara@example.com', $testIp, $baseTime + 120) === null, 'LoginThrottle allows attempts below 5 failures');
+assertTrue($throttle->getLockoutMessage('noyon@example.com', $testIp, $baseTime + 120) === null, 'LoginThrottle allows attempts below 5 failures');
 
-$throttle->recordFailure('sara@example.com', $testIp, $baseTime + 120);
-$lockMsg = $throttle->getLockoutMessage('sara@example.com', $testIp, $baseTime + 125);
+$throttle->recordFailure('noyon@example.com', $testIp, $baseTime + 120);
+$lockMsg = $throttle->getLockoutMessage('noyon@example.com', $testIp, $baseTime + 125);
 assertTrue(
     $lockMsg !== null && (bool) preg_match('/^Too many attempts\. Try again in \d+ minutes\.$/', $lockMsg),
     'LoginThrottle blocks 5th failure within 15 minutes with minutes countdown message'
 );
-assertTrue($throttle->isBlocked('sara@example.com', '10.0.0.99', $baseTime + 125) === false, 'LoginThrottle isolates counters by email + IP');
-assertTrue($throttle->isBlocked('sara@example.com', $testIp, $baseTime + 905) === false, 'LoginThrottle expires block after 15-minute window');
+assertTrue($throttle->isBlocked('noyon@example.com', '10.0.0.99', $baseTime + 125) === false, 'LoginThrottle isolates counters by email + IP');
+assertTrue($throttle->isBlocked('noyon@example.com', $testIp, $baseTime + 905) === false, 'LoginThrottle expires block after 15-minute window');
 
-$throttle->clear('sara@example.com', $testIp);
-assertTrue($throttle->isBlocked('sara@example.com', $testIp, $baseTime + 130) === false, 'LoginThrottle::clear() resets attempts after successful login');
+$throttle->clear('noyon@example.com', $testIp);
+assertTrue($throttle->isBlocked('noyon@example.com', $testIp, $baseTime + 130) === false, 'LoginThrottle::clear() resets attempts after successful login');
 
 $throttle->recordFailure('old@example.com', $testIp, $baseTime - 90000); // > 1 day ago
 $prunedCount = $throttle->pruneOldAttempts($baseTime);
