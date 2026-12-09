@@ -8,6 +8,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Database;
+use App\Models\Coupon;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Payment;
@@ -135,12 +136,77 @@ class EnrollmentController extends Controller
     }
 
     /**
+     * POST /api/checkout/{courseId}/coupon — validate a coupon server-side and return discounted pricing.
+     */
+    public function apiValidateCoupon(string $courseId): void
+    {
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+        $user = $this->requireRole(['student'], true);
+
+        $course = $this->findPublishedCourseOrAbort($courseId, true);
+        if (!$course) {
+            return;
+        }
+
+        $studentId = (int) $user['id'];
+        $cid = (int) $course['id'];
+
+        if ($studentId === (int) $course['tutor_id']) {
+            $this->json(false, 'You cannot enroll in your own course.', null, 403);
+        }
+
+        $dbPrice = round((float) ($course['price'] ?? 0), 2);
+        if ($dbPrice <= 0) {
+            $this->json(false, 'This course is already free.', null, 422);
+        }
+
+        $rawCode = (string) ($body['code'] ?? ($_POST['code'] ?? ''));
+        $code = Coupon::normalizeCode($rawCode);
+        if ($code === '' || !Coupon::isValidCodeFormat($code)) {
+            $this->json(false, 'Please enter a valid coupon code.', null, 422);
+        }
+
+        try {
+            $coupon = (new Coupon())->findByCode($code);
+            if (!$coupon) {
+                $this->json(false, 'Coupon code not found.', null, 422);
+            }
+
+            $eval = Coupon::evaluateForCourse($coupon, $cid, $dbPrice);
+            if (!$eval['valid']) {
+                $this->json(false, (string) ($eval['error'] ?? 'This coupon cannot be applied.'), null, 422);
+            }
+
+            $this->json(true, $eval['is_free'] ? 'Coupon applied! This course is now free.' : 'Coupon applied!', [
+                'code' => $coupon['code'],
+                'type' => $coupon['type'],
+                'value' => $coupon['value'],
+                'original_price' => $eval['original_price'],
+                'discount_amount' => $eval['discount_amount'],
+                'final_price' => $eval['final_price'],
+                'is_free' => $eval['is_free'],
+                'formatted' => [
+                    'original' => money($eval['original_price']),
+                    'discount' => money($eval['discount_amount']),
+                    'final' => money($eval['final_price']),
+                ],
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('EnrollmentController::apiValidateCoupon failed', $e);
+            $this->json(false, 'Could not validate coupon right now. Please try again.', null, 500);
+        }
+    }
+
+    /**
      * POST /api/checkout/{courseId}/pay — simulated transactional payment + enrollment (idempotent).
+     * Final price and optional coupon discount are ALWAYS recomputed from the database inside the transaction.
      */
     public function apiPay(string $courseId): void
     {
+        $body = $this->jsonBody();
         $user = $this->requireRole(['student'], true);
-        $this->requireCsrf(true);
+        $this->requireCsrf(true, $body);
 
         $course = $this->findPublishedCourseOrAbort($courseId, true);
         if (!$course) {
@@ -160,19 +226,25 @@ class EnrollmentController extends Controller
             $this->json(false, 'This course is free and does not require checkout.', null, 422);
         }
 
+        $rawCoupon = (string) ($body['coupon_code'] ?? ($body['code'] ?? ($_POST['coupon_code'] ?? '')));
+        $couponCode = Coupon::normalizeCode($rawCoupon);
+
         $pdo = Database::getConnection();
         $enrollmentModel = new Enrollment($pdo);
         $paymentModel = new Payment($pdo);
+        $couponModel = new Coupon($pdo);
 
         $enrollmentId = 0;
         $reference = '';
         $amountPaid = $dbPrice;
+        $appliedCouponCode = null;
+        $enrolledFreeWithCoupon = false;
         $createdNew = false;
 
         try {
             $pdo->beginTransaction();
 
-            // Re-check inside transaction for idempotency
+            // Re-check inside transaction for idempotency BEFORE touching coupon usage
             $existing = $enrollmentModel->findByStudentAndCourse($studentId, $cid);
             if ($existing) {
                 $pdo->commit();
@@ -181,23 +253,73 @@ class EnrollmentController extends Controller
                 $amountPaid = $latestPay ? (float) $latestPay['amount'] : (float) $existing['price_paid'];
                 $enrollmentId = (int) $existing['id'];
             } else {
-                $reference = 'SIM-' . strtoupper(bin2hex(random_bytes(8)));
+                // Re-read authoritative course price from DB inside transaction
+                $coursePriceStmt = $pdo->prepare(
+                    "SELECT price FROM courses WHERE id = ? AND status = 'published' LIMIT 1"
+                );
+                $coursePriceStmt->execute([$cid]);
+                $freshPriceRaw = $coursePriceStmt->fetchColumn();
+                if ($freshPriceRaw === false) {
+                    $pdo->rollBack();
+                    $this->json(false, 'Course is no longer available for enrollment.', null, 404);
+                }
+                $authoritativePrice = round((float) $freshPriceRaw, 2);
+                $finalPrice = $authoritativePrice;
 
-                // 1. Create payment record (status = pending)
-                $paymentModel->create([
-                    'enrollment_id' => null,
-                    'student_id' => $studentId,
-                    'course_id' => $cid,
-                    'amount' => $dbPrice,
-                    'status' => 'pending',
-                    'reference' => $reference,
-                ]);
+                if ($couponCode !== '') {
+                    if (!Coupon::isValidCodeFormat($couponCode)) {
+                        $pdo->rollBack();
+                        $this->json(false, 'Invalid coupon code.', null, 422);
+                    }
 
-                // 2. Create enrollment with price_paid from DB
-                $enrollmentId = $enrollmentModel->create($studentId, $cid, $dbPrice);
+                    $lockedCoupon = $couponModel->findByCodeForUpdate($couponCode);
+                    if (!$lockedCoupon) {
+                        $pdo->rollBack();
+                        $this->json(false, 'Coupon code not found.', null, 422);
+                    }
 
-                // 3. Mark payment as paid and link enrollment_id
-                $paymentModel->markPaid($reference, $enrollmentId);
+                    $eval = Coupon::evaluateForCourse($lockedCoupon, $cid, $authoritativePrice);
+                    if (!$eval['valid']) {
+                        $pdo->rollBack();
+                        $this->json(false, (string) ($eval['error'] ?? 'This coupon cannot be applied.'), null, 422);
+                    }
+
+                    // Increment used_count atomically inside the same transaction
+                    if (!$couponModel->incrementUsedAtomic((int) $lockedCoupon['id'])) {
+                        $pdo->rollBack();
+                        $this->json(false, 'This coupon is no longer available or has reached its usage limit.', null, 422);
+                    }
+
+                    $finalPrice = $eval['final_price'];
+                    $appliedCouponCode = (string) $lockedCoupon['code'];
+                }
+
+                $amountPaid = $finalPrice;
+
+                if ($finalPrice <= 0.0001) {
+                    // 100% off coupon: enroll for free directly with price_paid = 0.00
+                    $enrollmentId = $enrollmentModel->create($studentId, $cid, 0.00);
+                    $amountPaid = 0.00;
+                    $enrolledFreeWithCoupon = true;
+                } else {
+                    $reference = 'SIM-' . strtoupper(bin2hex(random_bytes(8)));
+
+                    // 1. Create payment record (status = pending) with server-computed discounted amount
+                    $paymentModel->create([
+                        'enrollment_id' => null,
+                        'student_id' => $studentId,
+                        'course_id' => $cid,
+                        'amount' => $finalPrice,
+                        'status' => 'pending',
+                        'reference' => $reference,
+                    ]);
+
+                    // 2. Create enrollment with discounted price_paid from DB
+                    $enrollmentId = $enrollmentModel->create($studentId, $cid, $finalPrice);
+
+                    // 3. Mark payment as paid and link enrollment_id
+                    $paymentModel->markPaid($reference, $enrollmentId);
+                }
 
                 $pdo->commit();
                 $createdNew = true;
@@ -208,7 +330,8 @@ class EnrollmentController extends Controller
             }
 
             if ($this->isDuplicateKeyError($e)) {
-                // Concurrent duplicate request hit UNIQUE(student_id, course_id): return existing enrollment idempotently.
+                // Concurrent duplicate request hit UNIQUE(student_id, course_id): rollback reverted used_count & payment;
+                // return existing enrollment idempotently.
                 $existing = $enrollmentModel->findByStudentAndCourse($studentId, $cid);
                 if ($existing) {
                     $latestPay = $paymentModel->findLatestForStudentCourse($studentId, $cid);
@@ -248,11 +371,17 @@ class EnrollmentController extends Controller
             $successUrl .= '?ref=' . rawurlencode($reference);
         }
 
-        $this->json(true, 'Payment confirmed! You are now enrolled.', [
+        $successMsg = $enrolledFreeWithCoupon
+            ? 'Coupon applied — enrolled for free!'
+            : 'Payment confirmed! You are now enrolled.';
+
+        $this->json(true, $successMsg, [
             'enrollment_id' => $enrollmentId,
             'course_id' => $cid,
             'reference' => $reference,
             'amount' => $amountPaid,
+            'coupon_code' => $appliedCouponCode,
+            'enrolled_free' => $enrolledFreeWithCoupon,
             'redirect_url' => $successUrl,
         ], 200);
     }

@@ -83,7 +83,19 @@ class Enrollment extends Model
         $page = max(1, min($page, $totalPages));
         $offset = ($page - 1) * $perPage;
 
-        $sql = 'SELECT e.id AS enrollment_id, e.student_id, e.course_id, e.price_paid,
+        $hasCertTable = false;
+        try {
+            $chk = $this->db()->prepare('SELECT 1 FROM certificates LIMIT 1');
+            $chk->execute();
+            $hasCertTable = true;
+        } catch (\Throwable $e) {
+            $hasCertTable = false;
+        }
+
+        $certSelect = $hasCertTable ? ', cert.code AS certificate_code, cert.issued_at AS certificate_issued_at' : '';
+        $certJoin = $hasCertTable ? 'LEFT JOIN certificates cert ON cert.enrollment_id = e.id' : '';
+
+        $sql = "SELECT e.id AS enrollment_id, e.student_id, e.course_id, e.price_paid,
                        e.created_at AS enrolled_at,
                        c.title, c.description, c.thumbnail, c.price, c.status AS course_status,
                        c.tutor_id, c.subject_id,
@@ -94,14 +106,15 @@ class Enrollment extends Model
                        (SELECT COUNT(*)
                         FROM lesson_progress lp
                         INNER JOIN lessons l2 ON l2.id = lp.lesson_id
-                        WHERE lp.student_id = e.student_id AND l2.course_id = c.id) AS completed_lessons
+                        WHERE lp.student_id = e.student_id AND l2.course_id = c.id) AS completed_lessons{$certSelect}
                 FROM enrollments e
                 INNER JOIN courses c ON c.id = e.course_id
                 INNER JOIN users u ON u.id = c.tutor_id
                 LEFT JOIN subjects s ON s.id = c.subject_id
+                {$certJoin}
                 WHERE e.student_id = ?
                 ORDER BY e.created_at DESC, e.id DESC
-                LIMIT ? OFFSET ?';
+                LIMIT ? OFFSET ?";
 
         $stmt = $this->db()->prepare($sql);
         $stmt->bindValue(1, $studentId, PDO::PARAM_INT);
@@ -127,6 +140,7 @@ class Enrollment extends Model
             $row['total_duration'] = (int) ($row['total_duration'] ?? 0);
             $row['completed_lessons'] = $completedLessons;
             $row['progress_percent'] = $progressPercent;
+            $row['certificate_code'] = !empty($row['certificate_code']) ? (string) $row['certificate_code'] : null;
             return $row;
         }, $stmt->fetchAll());
 

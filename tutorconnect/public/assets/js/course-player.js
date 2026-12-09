@@ -30,6 +30,7 @@
     const progressBar = document.getElementById('courseProgressBar');
     const progressPercentEl = document.getElementById('courseProgressPercent');
     const progressCountsEl = document.getElementById('courseProgressCounts');
+    const downloadCertBtn = document.getElementById('downloadCertificateBtn');
     const lessonListEl = document.getElementById('playerLessonList');
 
     const autoBanner = document.getElementById('autoAdvanceBanner');
@@ -200,6 +201,14 @@
             syncCompleteButton(lid, nowCompleted);
             if (typeof data.percent === 'number') {
                 updateProgressUi(data.percent, Number(data.completed_count || 0), Number(data.total_count || lessonButtons.length));
+            }
+            if (downloadCertBtn) {
+                if (data.certificate_url && Number(data.percent || 0) >= 100) {
+                    downloadCertBtn.setAttribute('href', String(data.certificate_url));
+                    downloadCertBtn.classList.remove('d-none');
+                } else if (Number(data.percent || 0) < 100) {
+                    downloadCertBtn.classList.add('d-none');
+                }
             }
             window.showToast(res.message || 'Progress updated.', 'success');
         } catch (_) {

@@ -499,6 +499,16 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                     </li>
                     <li>
                         <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/coupons') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/coupons')) ?>"
+                            <?= $isNavActive('/tutor/coupons') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
+                            <span>Coupons</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
                             class="tc-drawer-link<?= $isNavActive('/messages') ? ' active' : '' ?>"
                             href="<?= e(url('messages')) ?>"
                             <?= $isNavActive('/messages') ? 'aria-current="page"' : '' ?>
@@ -565,6 +575,16 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                         >
                             <i class="bi bi-collection-play" aria-hidden="true"></i>
                             <span>Courses</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/admin/coupons') ? ' active' : '' ?>"
+                            href="<?= e(url('admin/coupons')) ?>"
+                            <?= $isNavActive('/admin/coupons') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
+                            <span>Coupons</span>
                         </a>
                     </li>
                     <li>

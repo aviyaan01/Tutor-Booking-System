@@ -13,6 +13,9 @@ $canTrackProgress = (bool) ($canTrackProgress ?? false);
 $isOwner = (bool) ($isOwner ?? false);
 $isAdmin = (bool) ($isAdmin ?? false);
 $requestedLessonId = (int) ($requestedLessonId ?? 0);
+$certificate = $certificate ?? null;
+$certificateCode = is_array($certificate) ? (string) ($certificate['code'] ?? '') : '';
+$certificateUrl = $certificateCode !== '' ? url('certificate/' . $certificateCode) : '';
 
 $courseId = (int) ($course['id'] ?? 0);
 $completedLookup = array_flip($completedIds);
@@ -181,6 +184,13 @@ if ($requestedLessonId > 0) {
                         <div id="courseProgressCounts" class="small text-body-secondary">
                             <?= count($completedIds) ?> of <?= count($lessons) ?> <?= count($lessons) === 1 ? 'lesson' : 'lessons' ?> completed
                         </div>
+                        <a
+                            id="downloadCertificateBtn"
+                            href="<?= e($certificateUrl !== '' ? $certificateUrl : '#') ?>"
+                            class="btn btn-success btn-sm w-100 mt-3<?= ($certificateUrl !== '' && $progressPercent >= 100) ? '' : ' d-none' ?>"
+                        >
+                            <i class="bi bi-award me-1" aria-hidden="true"></i>Download certificate
+                        </a>
                     </div>
                 <?php endif; ?>
 

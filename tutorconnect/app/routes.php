@@ -18,6 +18,7 @@ $router->get('/courses', 'CourseController@index');
 $router->get('/courses/{id}', 'CourseController@show');
 $router->get('/checkout/{courseId}', 'EnrollmentController@checkout');
 $router->get('/checkout/{courseId}/success', 'EnrollmentController@success');
+$router->get('/certificate/{code}', 'CertificateController@show');
 
 // Protected video lesson streaming (access control handled in VideoController)
 $router->get('/video/{lessonId}', 'VideoController@stream');
@@ -63,6 +64,7 @@ $router->post('/tutor/courses/create', 'TutorCourseController@store');
 $router->get('/tutor/courses/{id}/edit', 'TutorCourseController@editForm');
 $router->post('/tutor/courses/{id}/edit', 'TutorCourseController@update');
 $router->get('/tutor/courses/{id}/lessons', 'TutorLessonController@index');
+$router->get('/tutor/coupons', 'CouponController@tutorIndex');
 $router->get('/admin', 'AdminController@index');
 $router->get('/admin/tutors', 'AdminController@tutors');
 $router->get('/admin/verification', 'AdminVerificationController@index');
@@ -73,6 +75,7 @@ $router->get('/admin/users', 'AdminController@users');
 $router->get('/admin/subjects', 'AdminController@subjects');
 $router->get('/admin/institutions', 'AdminDirectoryController@institutions');
 $router->get('/admin/locations', 'AdminDirectoryController@locations');
+$router->get('/admin/coupons', 'CouponController@adminIndex');
 
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {
@@ -86,6 +89,7 @@ $router->group('/api', function (Router $router): void {
     $router->get('/courses/{id}/reviews', 'Api\CourseApiController@reviews');
     $router->post('/courses/{id}/review', 'Api\CourseApiController@saveReview');
     $router->post('/courses/{id}/enroll', 'EnrollmentController@apiEnrollFree');
+    $router->post('/checkout/{courseId}/coupon', 'EnrollmentController@apiValidateCoupon');
     $router->post('/checkout/{courseId}/pay', 'EnrollmentController@apiPay');
     $router->post('/lessons/{id}/complete', 'LearningController@apiComplete');
     $router->post('/lessons/{id}/uncomplete', 'LearningController@apiUncomplete');
@@ -118,6 +122,9 @@ $router->group('/api', function (Router $router): void {
     $router->post('/verify/documents', 'VerificationController@apiUploadDocument');
     $router->post('/verify/submit', 'VerificationController@apiSubmit');
     $router->get('/tutor/course-stats', 'TutorCourseController@apiCourseStats');
+    $router->post('/tutor/coupons', 'CouponController@apiTutorCreate');
+    $router->post('/tutor/coupons/{id}/toggle', 'CouponController@apiTutorToggle');
+    $router->post('/tutor/coupons/{id}/delete', 'CouponController@apiTutorDelete');
     $router->post('/tutor/availability', 'TutorDashboardController@apiAddAvailability');
     $router->post('/tutor/availability/{id}/toggle', 'TutorDashboardController@apiToggleAvailability');
     $router->post('/tutor/availability/{id}/delete', 'TutorDashboardController@apiDeleteAvailability');
@@ -170,4 +177,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/admin/courses/{id}/approve', 'AdminCourseController@apiApprove');
     $router->post('/admin/courses/{id}/reject', 'AdminCourseController@apiReject');
     $router->post('/admin/courses/{id}/unpublish', 'AdminCourseController@apiUnpublish');
+    $router->post('/admin/coupons', 'CouponController@apiAdminCreate');
+    $router->post('/admin/coupons/{id}/toggle', 'CouponController@apiAdminToggle');
+    $router->post('/admin/coupons/{id}/delete', 'CouponController@apiAdminDelete');
 });

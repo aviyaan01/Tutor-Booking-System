@@ -40,8 +40,16 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
                 <span class="tc-badge tc-badge-neutral">Demo mode</span>
             </div>
 
-            <form id="simulatedCheckoutForm" data-course-id="<?= $courseId ?>" novalidate>
-                <div class="mb-3">
+            <form id="simulatedCheckoutForm" data-course-id="<?= $courseId ?>" data-original-price-formatted="<?= e($priceFormatted) ?>" novalidate>
+                <div id="freeCouponNotice" class="alert tc-alert tc-alert-success d-none mb-4" role="status">
+                    <i class="bi bi-check-circle-fill tc-alert-icon" aria-hidden="true"></i>
+                    <div class="tc-alert-body">
+                        <strong>100% discount applied!</strong> No payment details are needed &mdash; click below to enroll for free.
+                    </div>
+                </div>
+
+                <div id="simCardFieldsWrap">
+                    <div class="mb-3">
                     <label for="simCardName" class="form-label fw-medium">Cardholder name</label>
                     <input
                         type="text"
@@ -102,10 +110,11 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
                         <div class="invalid-feedback">Enter 3 or 4 digits.</div>
                     </div>
                 </div>
+                </div>
 
                 <div class="d-grid gap-2">
                     <button type="submit" id="payNowBtn" class="btn btn-primary btn-lg">
-                        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Pay <?= e($priceFormatted) ?> (Simulated)
+                        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i><span id="payNowBtnLabel">Pay <?= e($priceFormatted) ?> (Simulated)</span>
                     </button>
                     <p class="small text-body-secondary text-center mb-0">
                         No real charge will be made. Instant lifetime access upon confirmation.
@@ -145,9 +154,37 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
                 </div>
             </div>
 
+            <!-- Coupon Code Box -->
+            <div class="mb-3 pb-3 border-bottom">
+                <label for="checkoutCouponInput" class="form-label small fw-semibold mb-1">Have a coupon code?</label>
+                <div class="input-group">
+                    <input
+                        type="text"
+                        id="checkoutCouponInput"
+                        class="form-control text-uppercase font-monospace"
+                        maxlength="30"
+                        placeholder="Enter code (e.g. WELCOME20)"
+                        autocomplete="off"
+                    >
+                    <button type="button" id="applyCouponBtn" class="btn btn-outline-primary">Apply</button>
+                </div>
+                <div id="couponFeedback" class="small mt-1 d-none" role="status" aria-live="polite"></div>
+                <div id="appliedCouponChip" class="d-none mt-2 d-flex align-items-center justify-content-between gap-2 px-2 py-1 rounded-2 bg-body-tertiary small">
+                    <span>
+                        <i class="bi bi-ticket-perforated-fill text-primary me-1" aria-hidden="true"></i>
+                        <strong id="appliedCouponCodeLabel" class="font-monospace"></strong>
+                    </span>
+                    <button type="button" id="removeCouponBtn" class="btn btn-link btn-sm p-0 text-decoration-none text-danger">Remove</button>
+                </div>
+            </div>
+
             <div class="d-flex justify-content-between align-items-center mb-2 small text-body-secondary">
                 <span>Course price</span>
-                <span><?= e($priceFormatted) ?></span>
+                <span id="summaryOriginalPrice"><?= e($priceFormatted) ?></span>
+            </div>
+            <div id="summaryDiscountRow" class="d-flex justify-content-between align-items-center mb-2 small text-success d-none">
+                <span>Coupon discount</span>
+                <span id="summaryDiscountAmount">-<?= e(money(0)) ?></span>
             </div>
             <div class="d-flex justify-content-between align-items-center mb-3 small text-body-secondary">
                 <span>Platform fee</span>
@@ -156,7 +193,7 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
 
             <div class="d-flex justify-content-between align-items-baseline pt-3 border-top">
                 <span class="fw-bold">Total</span>
-                <span class="h4 fw-bold mb-0"><?= e($priceFormatted) ?></span>
+                <span class="h4 fw-bold mb-0" id="summaryTotalPrice"><?= e($priceFormatted) ?></span>
             </div>
         </aside>
     </div>

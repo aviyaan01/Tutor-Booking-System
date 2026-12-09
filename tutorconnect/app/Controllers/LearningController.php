@@ -6,10 +6,12 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
+use App\Services\Notifier;
 
 class LearningController extends Controller
 {
@@ -25,10 +27,27 @@ class LearningController extends Controller
         try {
             $page = max(1, (int) ($_GET['page'] ?? 1));
             $result = (new Enrollment())->forStudent((int) $student['id'], $page, self::PER_PAGE);
+            $items = $result['items'] ?? [];
+
+            // Ensure any already-100%-complete enrollment has a certificate code available
+            $certModel = new Certificate();
+            foreach ($items as &$item) {
+                $lc = (int) ($item['lesson_count'] ?? 0);
+                $cl = (int) ($item['completed_lessons'] ?? 0);
+                if ($lc > 0 && $cl >= $lc && empty($item['certificate_code']) && !empty($item['enrollment_id'])) {
+                    try {
+                        $issued = $certModel->issueForEnrollment((int) $item['enrollment_id']);
+                        $item['certificate_code'] = (string) ($issued['certificate']['code'] ?? '');
+                    } catch (\Throwable $ce) {
+                        log_error('LearningController::myCourses lazy certificate issue failed', $ce);
+                    }
+                }
+            }
+            unset($item);
 
             $this->render('student/courses', [
                 'pageTitle' => 'My Courses',
-                'enrollments' => $result['items'] ?? [],
+                'enrollments' => $items,
                 'page' => (int) ($result['page'] ?? 1),
                 'totalPages' => (int) ($result['total_pages'] ?? 1),
                 'total' => (int) ($result['total'] ?? 0),
@@ -77,11 +96,26 @@ class LearningController extends Controller
             $canTrackProgress = ($role === 'student' && $isEnrolled);
             $completedIds = [];
             $progressPercent = 0;
+            $certificate = null;
 
             if ($canTrackProgress) {
                 $progressModel = new LessonProgress();
                 $completedIds = $progressModel->completedLessonIds($userId, $cid);
                 $progressPercent = $progressModel->percent($userId, $cid);
+
+                try {
+                    $certModel = new Certificate();
+                    $certificate = $certModel->findByStudentAndCourse($userId, $cid);
+                    if (!$certificate && count($lessons) > 0 && count($completedIds) >= count($lessons)) {
+                        $enrollmentRow = (new Enrollment())->findByStudentAndCourse($userId, $cid);
+                        if ($enrollmentRow) {
+                            $issued = $certModel->issueForEnrollment((int) $enrollmentRow['id']);
+                            $certificate = $issued['certificate'];
+                        }
+                    }
+                } catch (\Throwable $ce) {
+                    log_error('LearningController::player certificate lookup failed', $ce);
+                }
             }
 
             $requestedLessonId = isset($_GET['lesson']) && ctype_digit((string) $_GET['lesson'])
@@ -98,6 +132,7 @@ class LearningController extends Controller
                 'isOwner' => $isOwner,
                 'isAdmin' => $isAdmin,
                 'requestedLessonId' => $requestedLessonId,
+                'certificate' => $certificate,
             ]);
         } catch (\Throwable $e) {
             log_error('LearningController::player failed', $e);
@@ -140,7 +175,8 @@ class LearningController extends Controller
             $studentId = (int) $student['id'];
             $courseId = (int) $lesson['course_id'];
 
-            if (!(new Enrollment())->isEnrolled($studentId, $courseId)) {
+            $enrollmentRow = (new Enrollment())->findByStudentAndCourse($studentId, $courseId);
+            if (!$enrollmentRow) {
                 $this->json(false, 'You must be enrolled in this course to track lesson progress.', null, 403);
             }
 
@@ -155,9 +191,42 @@ class LearningController extends Controller
             $percent = $progressModel->percent($studentId, $courseId);
             $totalCount = count((new Lesson())->forCourse($courseId));
 
+            $certificateCode = null;
+            $certificateUrl = null;
+            $certificateNewlyIssued = false;
+
+            try {
+                $certModel = new Certificate();
+                if ($markComplete && $totalCount > 0 && count($completedIds) >= $totalCount) {
+                    $issued = $certModel->issueForEnrollment((int) $enrollmentRow['id']);
+                    $certificateCode = (string) ($issued['certificate']['code'] ?? '');
+                    $certificateNewlyIssued = !empty($issued['created']);
+                    if ($certificateNewlyIssued && $certificateCode !== '') {
+                        $courseRow = (new Course())->findById($courseId);
+                        $courseTitle = (string) ($courseRow['title'] ?? 'your course');
+                        (new Notifier())->notify(
+                            $studentId,
+                            "Congratulations! You completed \"{$courseTitle}\" and earned certificate #{$certificateCode}."
+                        );
+                    }
+                } else {
+                    $existingCert = $certModel->findByEnrollmentId((int) $enrollmentRow['id']);
+                    if ($existingCert) {
+                        $certificateCode = (string) $existingCert['code'];
+                    }
+                }
+                if ($certificateCode !== null && $certificateCode !== '') {
+                    $certificateUrl = url('certificate/' . $certificateCode);
+                }
+            } catch (\Throwable $ce) {
+                log_error('LearningController::handleProgressToggle certificate handling failed', $ce);
+            }
+
             $this->json(
                 true,
-                $markComplete ? 'Lesson marked as complete.' : 'Lesson marked as incomplete.',
+                $certificateNewlyIssued
+                    ? 'Course completed! Your certificate has been issued.'
+                    : ($markComplete ? 'Lesson marked as complete.' : 'Lesson marked as incomplete.'),
                 [
                     'lesson_id' => $lessonId,
                     'course_id' => $courseId,
@@ -166,6 +235,9 @@ class LearningController extends Controller
                     'completed_count' => count($completedIds),
                     'total_count' => $totalCount,
                     'completed_lesson_ids' => $completedIds,
+                    'certificate_code' => $certificateCode,
+                    'certificate_url' => $certificateUrl,
+                    'certificate_newly_issued' => $certificateNewlyIssued,
                 ],
                 200
             );

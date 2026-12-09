@@ -5244,6 +5244,274 @@ h4,
     }
 }
 
+/* Course Completion Certificate & A4 Landscape Print Layout */
+.tc-cert-valid-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    background-color: rgba(21, 128, 61, 0.14);
+    color: #15803d;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+[data-bs-theme="dark"] .tc-cert-valid-pill {
+    background-color: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+}
+
+.tc-certificate-frame {
+    max-width: 980px;
+    margin: 0 auto 2rem;
+}
+
+.tc-certificate-sheet {
+    background: linear-gradient(135deg, #fffdf8 0%, #faf6ef 100%);
+    color: #0f272a;
+    border: 2px solid #1f7a7a;
+    border-radius: 18px;
+    padding: 1.15rem;
+    box-shadow: 0 18px 40px rgba(15, 39, 42, 0.1);
+}
+
+.tc-certificate-inner {
+    border: 2px double rgba(31, 122, 122, 0.45);
+    border-radius: 12px;
+    padding: 2.25rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 540px;
+    background-color: #ffffff;
+}
+
+.tc-cert-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid rgba(31, 122, 122, 0.18);
+}
+
+.tc-cert-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.tc-cert-brand-mark {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background-color: #1f7a7a;
+    color: #ffffff;
+    font-family: var(--tc-font-serif);
+    font-size: 1.45rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tc-cert-brand-name {
+    font-family: var(--tc-font-serif);
+    font-size: 1.25rem;
+    line-height: 1.1;
+    color: #0f272a;
+}
+
+.tc-cert-brand-sub {
+    font-size: 0.78rem;
+    color: #546e72;
+}
+
+.tc-cert-seal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    border: 1.5px solid #1f7a7a;
+    background-color: rgba(31, 122, 122, 0.08);
+    color: #1f7a7a;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.tc-cert-body {
+    text-align: center;
+    padding: 2rem 0;
+}
+
+.tc-cert-eyebrow {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #d96b52;
+    margin-bottom: 0.85rem;
+}
+
+.tc-cert-lead {
+    font-size: 0.98rem;
+    color: #546e72;
+    margin-bottom: 0.45rem;
+}
+
+.tc-cert-student {
+    font-family: var(--tc-font-serif);
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    color: #0f272a;
+    margin: 0.25rem 0 0.85rem;
+    line-height: 1.15;
+}
+
+.tc-cert-course {
+    font-family: var(--tc-font-serif);
+    font-size: clamp(1.3rem, 2.5vw, 1.85rem);
+    color: #1f7a7a;
+    margin: 0.25rem 0 0.4rem;
+}
+
+.tc-cert-subject {
+    display: inline-block;
+    padding: 0.2rem 0.8rem;
+    border-radius: 999px;
+    background-color: #f3efe6;
+    color: #365256;
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+.tc-cert-footer {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 1.25rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(31, 122, 122, 0.18);
+}
+
+.tc-cert-sig-value {
+    font-weight: 600;
+    color: #0f272a;
+    font-size: 0.98rem;
+}
+
+.tc-cert-sig-line {
+    height: 1px;
+    background-color: rgba(15, 39, 42, 0.25);
+    margin: 0.45rem 0 0.35rem;
+}
+
+.tc-cert-sig-label {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #546e72;
+}
+
+.tc-cert-meta-block {
+    text-align: center;
+}
+
+.tc-cert-meta-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #546e72;
+}
+
+.tc-cert-code {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: #0f272a;
+    letter-spacing: 0.08em;
+}
+
+.tc-cert-verify-url {
+    font-size: 0.7rem;
+    color: #64748b;
+    word-break: break-all;
+    max-width: 280px;
+    margin: 0.2rem auto 0;
+}
+
+@media (max-width: 575.98px) {
+    .tc-certificate-inner {
+        padding: 1.35rem 1.15rem;
+        min-height: 0;
+    }
+
+    .tc-cert-footer {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+}
+
+@page {
+    size: A4 landscape;
+    margin: 10mm;
+}
+
+@media print {
+    html,
+    body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .tc-navbar,
+    .tc-footer,
+    .tc-mobile-tab-bar,
+    .tc-skip-link,
+    #globalSpinner,
+    #toastContainer,
+    #flashArea,
+    .tc-cert-toolbar,
+    .d-print-none {
+        display: none !important;
+    }
+
+    #mainContent {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .tc-certificate-frame {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .tc-certificate-sheet {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        min-height: 184mm;
+        display: flex;
+    }
+
+    .tc-certificate-inner {
+        flex: 1 1 auto;
+        min-height: 174mm;
+        padding: 14mm 18mm !important;
+    }
+}
+
+
 /* Booking-based Chat Inbox & Thread */
 .tc-inbox-card {
     border-radius: 16px;
@@ -5499,5 +5767,272 @@ h4,
     .tc-chat-send-btn {
         width: 100%;
         justify-content: center;
+    }
+}
+
+/* Course Completion Certificate & A4 Landscape Print Layout */
+.tc-cert-valid-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    background-color: rgba(21, 128, 61, 0.14);
+    color: #15803d;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+[data-bs-theme="dark"] .tc-cert-valid-pill {
+    background-color: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+}
+
+.tc-certificate-frame {
+    max-width: 980px;
+    margin: 0 auto 2rem;
+}
+
+.tc-certificate-sheet {
+    background: linear-gradient(135deg, #fffdf8 0%, #faf6ef 100%);
+    color: #0f272a;
+    border: 2px solid #1f7a7a;
+    border-radius: 18px;
+    padding: 1.15rem;
+    box-shadow: 0 18px 40px rgba(15, 39, 42, 0.1);
+}
+
+.tc-certificate-inner {
+    border: 2px double rgba(31, 122, 122, 0.45);
+    border-radius: 12px;
+    padding: 2.25rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 540px;
+    background-color: #ffffff;
+}
+
+.tc-cert-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid rgba(31, 122, 122, 0.18);
+}
+
+.tc-cert-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.tc-cert-brand-mark {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background-color: #1f7a7a;
+    color: #ffffff;
+    font-family: var(--tc-font-serif);
+    font-size: 1.45rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tc-cert-brand-name {
+    font-family: var(--tc-font-serif);
+    font-size: 1.25rem;
+    line-height: 1.1;
+    color: #0f272a;
+}
+
+.tc-cert-brand-sub {
+    font-size: 0.78rem;
+    color: #546e72;
+}
+
+.tc-cert-seal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    border: 1.5px solid #1f7a7a;
+    background-color: rgba(31, 122, 122, 0.08);
+    color: #1f7a7a;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.tc-cert-body {
+    text-align: center;
+    padding: 2rem 0;
+}
+
+.tc-cert-eyebrow {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #d96b52;
+    margin-bottom: 0.85rem;
+}
+
+.tc-cert-lead {
+    font-size: 0.98rem;
+    color: #546e72;
+    margin-bottom: 0.45rem;
+}
+
+.tc-cert-student {
+    font-family: var(--tc-font-serif);
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    color: #0f272a;
+    margin: 0.25rem 0 0.85rem;
+    line-height: 1.15;
+}
+
+.tc-cert-course {
+    font-family: var(--tc-font-serif);
+    font-size: clamp(1.3rem, 2.5vw, 1.85rem);
+    color: #1f7a7a;
+    margin: 0.25rem 0 0.4rem;
+}
+
+.tc-cert-subject {
+    display: inline-block;
+    padding: 0.2rem 0.8rem;
+    border-radius: 999px;
+    background-color: #f3efe6;
+    color: #365256;
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+.tc-cert-footer {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 1.25rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(31, 122, 122, 0.18);
+}
+
+.tc-cert-sig-value {
+    font-weight: 600;
+    color: #0f272a;
+    font-size: 0.98rem;
+}
+
+.tc-cert-sig-line {
+    height: 1px;
+    background-color: rgba(15, 39, 42, 0.25);
+    margin: 0.45rem 0 0.35rem;
+}
+
+.tc-cert-sig-label {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #546e72;
+}
+
+.tc-cert-meta-block {
+    text-align: center;
+}
+
+.tc-cert-meta-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #546e72;
+}
+
+.tc-cert-code {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: #0f272a;
+    letter-spacing: 0.08em;
+}
+
+.tc-cert-verify-url {
+    font-size: 0.7rem;
+    color: #64748b;
+    word-break: break-all;
+    max-width: 280px;
+    margin: 0.2rem auto 0;
+}
+
+@media (max-width: 575.98px) {
+    .tc-certificate-inner {
+        padding: 1.35rem 1.15rem;
+        min-height: 0;
+    }
+
+    .tc-cert-footer {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+}
+
+@page {
+    size: A4 landscape;
+    margin: 10mm;
+}
+
+@media print {
+    html,
+    body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .tc-navbar,
+    .tc-footer,
+    .tc-mobile-tab-bar,
+    .tc-skip-link,
+    #globalSpinner,
+    #toastContainer,
+    #flashArea,
+    .tc-cert-toolbar,
+    .d-print-none {
+        display: none !important;
+    }
+
+    #mainContent {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .tc-certificate-frame {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .tc-certificate-sheet {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        min-height: 184mm;
+        display: flex;
+    }
+
+    .tc-certificate-inner {
+        flex: 1 1 auto;
+        min-height: 174mm;
+        padding: 14mm 18mm !important;
     }
 }

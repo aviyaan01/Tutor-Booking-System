@@ -100,6 +100,15 @@ require dirname(__DIR__) . '/partials/page-header.php';
                             <i class="bi bi-play-fill me-1" aria-hidden="true"></i>
                             <?= $completedLessons > 0 ? 'Continue' : 'Start course' ?>
                         </a>
+
+                        <?php if ($isComplete && !empty($item['certificate_code'])): ?>
+                            <a
+                                href="<?= e(url('certificate/' . (string) $item['certificate_code'])) ?>"
+                                class="btn btn-outline-success w-100 mt-2 js-download-certificate-btn"
+                            >
+                                <i class="bi bi-award me-1" aria-hidden="true"></i>Download certificate
+                            </a>
+                        <?php endif; ?>
                     </div>
                 </article>
             </div>
