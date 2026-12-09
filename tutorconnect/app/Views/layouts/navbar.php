@@ -535,6 +535,16 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                     </li>
                     <li>
                         <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/plans') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/plans')) ?>"
+                            <?= $isNavActive('/tutor/plans') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-calendar-range" aria-hidden="true"></i>
+                            <span>Monthly plans</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
                             class="tc-drawer-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
                             href="<?= e(url('tutor/courses')) ?>"
                             <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>

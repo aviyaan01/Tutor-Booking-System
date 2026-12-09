@@ -651,3 +651,290 @@
         });
     }
 })();
+
+
+/* ==========================================================================
+   Weekly Recurring Availability Grid (GMT+6) on /tutor/availability
+   ========================================================================== */
+(function () {
+    'use strict';
+
+    const grid = document.getElementById('weeklyAvailabilityGrid');
+    const form = document.getElementById('weeklyWindowForm');
+    if (!grid || !form) return;
+
+    const apiBase = grid.dataset.apiBase || '/api/tutor/availability';
+    const daySelect = document.getElementById('weeklyDaySelect');
+    const startInput = document.getElementById('weeklyStartTime');
+    const endInput = document.getElementById('weeklyEndTime');
+    const addBtn = document.getElementById('weeklyAddBtn');
+    const feedbackEl = document.getElementById('weeklyFormFeedback');
+    const countBadge = document.getElementById('weeklyWindowCountBadge');
+
+    const dayNames = {
+        1: 'Mon',
+        2: 'Tue',
+        3: 'Wed',
+        4: 'Thu',
+        5: 'Fri',
+        6: 'Sat',
+        7: 'Sun',
+    };
+
+    function showFeedback(message, isError) {
+        if (!feedbackEl) return;
+        if (!message) {
+            feedbackEl.textContent = '';
+            feedbackEl.className = 'small mb-3 d-none';
+            return;
+        }
+        feedbackEl.textContent = message;
+        feedbackEl.className = isError
+            ? 'alert alert-danger py-2 px-3 small mb-3'
+            : 'alert alert-success py-2 px-3 small mb-3';
+    }
+
+    function updateActiveBadge() {
+        if (!countBadge) return;
+        const activeCount = grid.querySelectorAll('[data-weekly-window-id][data-weekly-active="1"]').length;
+        countBadge.dataset.activeCount = String(activeCount);
+        countBadge.textContent = `${activeCount} active ${activeCount === 1 ? 'window' : 'windows'}`;
+    }
+
+    function ensureDayEmptyState(dayList) {
+        if (!dayList) return;
+        const items = dayList.querySelectorAll('[data-weekly-window-id]');
+        const emptyEl = dayList.querySelector('.tc-weekly-empty');
+        if (items.length === 0 && !emptyEl) {
+            const div = document.createElement('div');
+            div.className = 'tc-weekly-empty';
+            div.textContent = 'Unavailable';
+            dayList.appendChild(div);
+        } else if (items.length > 0 && emptyEl) {
+            emptyEl.remove();
+        }
+    }
+
+    function buildWindowNode(win) {
+        const winId = Number(win.id);
+        const day = Number(win.day_of_week);
+        const startStr = String(win.start_time || '').slice(0, 5);
+        const endStr = String(win.end_time || '').slice(0, 5);
+        const isActive = Number(win.is_active) === 1 || win.is_active === true;
+        const shortDay = dayNames[day] || 'Day';
+
+        const card = document.createElement('div');
+        card.className = `tc-weekly-window${isActive ? '' : ' is-paused'}`;
+        card.dataset.weeklyWindowId = String(winId);
+        card.dataset.weeklyActive = isActive ? '1' : '0';
+
+        const timeWrap = document.createElement('div');
+        timeWrap.className = 'tc-weekly-window-time';
+
+        const rangeSpan = document.createElement('span');
+        rangeSpan.className = 'fw-semibold';
+        rangeSpan.textContent = `${startStr} – ${endStr}`;
+
+        const statusDot = document.createElement('span');
+        statusDot.className = `tc-weekly-status-dot${isActive ? ' is-active' : ''}`;
+        statusDot.title = isActive ? 'Active' : 'Paused';
+        statusDot.textContent = isActive ? 'Active' : 'Paused';
+
+        timeWrap.appendChild(rangeSpan);
+        timeWrap.appendChild(statusDot);
+
+        const actionsWrap = document.createElement('div');
+        actionsWrap.className = 'tc-weekly-window-actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn-outline-secondary btn-sm tc-weekly-icon-btn js-weekly-toggle';
+        toggleBtn.dataset.windowId = String(winId);
+        toggleBtn.dataset.nextActive = isActive ? '0' : '1';
+        toggleBtn.title = isActive ? 'Pause window' : 'Resume window';
+        toggleBtn.setAttribute('aria-label', `${isActive ? 'Pause' : 'Resume'} ${shortDay} ${startStr} to ${endStr}`);
+        const toggleIcon = document.createElement('i');
+        toggleIcon.className = `bi ${isActive ? 'bi-pause-fill' : 'bi-play-fill'}`;
+        toggleIcon.setAttribute('aria-hidden', 'true');
+        toggleBtn.appendChild(toggleIcon);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-outline-secondary btn-sm tc-weekly-icon-btn tc-btn-danger-outline js-weekly-delete';
+        delBtn.dataset.windowId = String(winId);
+        delBtn.title = 'Remove window';
+        delBtn.setAttribute('aria-label', `Remove ${shortDay} ${startStr} to ${endStr}`);
+        const delIcon = document.createElement('i');
+        delIcon.className = 'bi bi-trash3';
+        delIcon.setAttribute('aria-hidden', 'true');
+        delBtn.appendChild(delIcon);
+
+        actionsWrap.appendChild(toggleBtn);
+        actionsWrap.appendChild(delBtn);
+
+        card.appendChild(timeWrap);
+        card.appendChild(actionsWrap);
+        return card;
+    }
+
+    function renderAllWindows(windows) {
+        const grouped = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+        (Array.isArray(windows) ? windows : []).forEach((w) => {
+            const d = Number(w.day_of_week);
+            if (grouped[d]) grouped[d].push(w);
+        });
+
+        Object.keys(grouped).forEach((dKey) => {
+            const listEl = grid.querySelector(`[data-weekly-day-list="${dKey}"]`);
+            if (!listEl) return;
+            listEl.replaceChildren();
+            grouped[dKey].forEach((win) => {
+                listEl.appendChild(buildWindowNode(win));
+            });
+            ensureDayEmptyState(listEl);
+        });
+        updateActiveBadge();
+    }
+
+    function parseMinutes(hhmm) {
+        const parts = String(hhmm || '').split(':');
+        if (parts.length < 2) return null;
+        const h = Number(parts[0]);
+        const m = Number(parts[1]);
+        if (!Number.isInteger(h) || !Number.isInteger(m)) return null;
+        return h * 60 + m;
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showFeedback('', false);
+
+        const dayVal = Number(daySelect?.value || 0);
+        const startVal = (startInput?.value || '').trim();
+        const endVal = (endInput?.value || '').trim();
+
+        if (dayVal < 1 || dayVal > 7) {
+            showFeedback('Please choose a valid day of the week.', true);
+            return;
+        }
+        const sMin = parseMinutes(startVal);
+        const eMin = parseMinutes(endVal);
+        if (sMin === null || eMin === null) {
+            showFeedback('Please enter valid start and end times.', true);
+            return;
+        }
+        if (eMin <= sMin) {
+            showFeedback('End time must be after start time.', true);
+            return;
+        }
+        if (eMin - sMin < 30) {
+            showFeedback('Weekly availability window must be at least 30 minutes long.', true);
+            return;
+        }
+
+        window.setButtonLoading?.(addBtn, true, 'Adding…');
+        try {
+            const res = await window.apiFetch(apiBase, {
+                method: 'POST',
+                body: {
+                    day_of_week: dayVal,
+                    start_time: startVal,
+                    end_time: endVal,
+                },
+                silentError: true,
+            });
+            if (res && res.data && Array.isArray(res.data.availability)) {
+                renderAllWindows(res.data.availability);
+            }
+            showFeedback(res?.message || 'Availability window added.', false);
+            window.showToast?.(res?.message || 'Availability window added.', 'success');
+        } catch (err) {
+            const msg = err?.message || 'Could not add availability window.';
+            showFeedback(msg, true);
+            window.showToast?.(msg, 'danger');
+        } finally {
+            window.setButtonLoading?.(addBtn, false);
+        }
+    });
+
+    grid.addEventListener('click', async (e) => {
+        const quickBtn = e.target.closest('.js-weekly-quick-day');
+        if (quickBtn) {
+            const d = quickBtn.dataset.day;
+            if (daySelect && d) {
+                daySelect.value = d;
+            }
+            startInput?.focus();
+            startInput?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            return;
+        }
+
+        const toggleBtn = e.target.closest('.js-weekly-toggle');
+        if (toggleBtn && !toggleBtn.disabled) {
+            const winId = Number(toggleBtn.dataset.windowId);
+            const nextActive = toggleBtn.dataset.nextActive === '1';
+            const card = toggleBtn.closest('[data-weekly-window-id]');
+            if (!winId || !card) return;
+
+            window.setButtonLoading?.(toggleBtn, true);
+            try {
+                const res = await window.apiFetch(`${apiBase}/${winId}/toggle`, {
+                    method: 'POST',
+                    body: { is_active: nextActive ? 1 : 0 },
+                    silentError: true,
+                });
+                card.classList.toggle('is-paused', !nextActive);
+                card.dataset.weeklyActive = nextActive ? '1' : '0';
+                toggleBtn.dataset.nextActive = nextActive ? '0' : '1';
+                toggleBtn.title = nextActive ? 'Pause window' : 'Resume window';
+                const statusDot = card.querySelector('.tc-weekly-status-dot');
+                if (statusDot) {
+                    statusDot.classList.toggle('is-active', nextActive);
+                    statusDot.textContent = nextActive ? 'Active' : 'Paused';
+                    statusDot.title = nextActive ? 'Active' : 'Paused';
+                }
+                window.setButtonLoading?.(toggleBtn, false);
+                const icon = document.createElement('i');
+                icon.className = `bi ${nextActive ? 'bi-pause-fill' : 'bi-play-fill'}`;
+                icon.setAttribute('aria-hidden', 'true');
+                toggleBtn.replaceChildren(icon);
+
+                updateActiveBadge();
+                window.showToast?.(res?.message || 'Availability updated.', 'success');
+            } catch (err) {
+                window.setButtonLoading?.(toggleBtn, false);
+                const msg = err?.message || 'Could not update window.';
+                showFeedback(msg, true);
+                window.showToast?.(msg, 'danger');
+            }
+            return;
+        }
+
+        const delBtn = e.target.closest('.js-weekly-delete');
+        if (delBtn && !delBtn.disabled) {
+            const winId = Number(delBtn.dataset.windowId);
+            const card = delBtn.closest('[data-weekly-window-id]');
+            const dayList = card?.closest('[data-weekly-day-list]');
+            if (!winId || !card) return;
+
+            window.setButtonLoading?.(delBtn, true);
+            try {
+                const res = await window.apiFetch(`${apiBase}/${winId}/delete`, {
+                    method: 'POST',
+                    body: {},
+                    silentError: true,
+                });
+                card.remove();
+                ensureDayEmptyState(dayList);
+                updateActiveBadge();
+                showFeedback('', false);
+                window.showToast?.(res?.message || 'Availability window removed.', 'success');
+            } catch (err) {
+                window.setButtonLoading?.(delBtn, false);
+                const msg = err?.message || 'Could not remove window.';
+                showFeedback(msg, true);
+                window.showToast?.(msg, 'danger');
+            }
+        }
+    });
+})();

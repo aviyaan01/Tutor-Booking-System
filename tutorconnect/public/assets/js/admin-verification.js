@@ -362,8 +362,13 @@
         if (studentValidText) studentValidText.textContent = tutor.student_valid_until || '—';
         if (adultText) adultText.textContent = tutor.is_adult_confirmed ? 'Yes (18+)' : 'No';
         if (rateModeText) {
-            const rateLabel = window.formatMoney ? window.formatMoney(tutor.hourly_rate || 0) : `৳${Number(tutor.hourly_rate || 0).toFixed(0)}`;
-            rateModeText.textContent = `${rateLabel}/hr · ${tutor.mode || 'online'}`;
+            const minMonthly = tutor.min_monthly_price !== null && tutor.min_monthly_price !== undefined && Number(tutor.min_monthly_price) > 0
+                ? Number(tutor.min_monthly_price)
+                : null;
+            const rateLabel = minMonthly !== null
+                ? `From ${window.formatMoney ? window.formatMoney(minMonthly) : `৳${minMonthly.toFixed(0)}`} / month`
+                : 'No plan yet';
+            rateModeText.textContent = `${rateLabel} · ${tutor.mode || 'online'}`;
         }
         if (subjectsText) {
             const subNames = Array.isArray(tutor.subjects) ? tutor.subjects.map((s) => s.name).filter(Boolean) : [];

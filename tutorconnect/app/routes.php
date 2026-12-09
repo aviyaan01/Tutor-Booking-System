@@ -58,6 +58,8 @@ $router->get('/tutor/verification', 'VerificationController@index');
 $router->get('/verify/email/{token}', 'VerificationController@confirmEmail');
 $router->get('/tutor/availability', 'TutorDashboardController@showAvailability');
 $router->post('/tutor/availability', 'TutorDashboardController@createAvailability');
+$router->get('/tutor/plans', 'TutorPlanController@index');
+$router->post('/tutor/plans', 'TutorPlanController@save');
 $router->get('/tutor/courses', 'TutorCourseController@index');
 $router->get('/tutor/courses/create', 'TutorCourseController@createForm');
 $router->post('/tutor/courses/create', 'TutorCourseController@store');
@@ -82,6 +84,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
+    $router->get('/tutors/{id}/subscription-preview', 'TutorController@apiSubscriptionPreview');
     $router->get('/locations', 'Api\LocationApiController@children');
     $router->get('/locations/search', 'Api\LocationApiController@search');
     $router->get('/courses', 'Api\CourseApiController@index');

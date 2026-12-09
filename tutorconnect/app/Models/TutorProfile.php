@@ -346,9 +346,20 @@ class TutorProfile extends Model
             $params[] = (float) $filters['min_rating'];
         }
 
-        if (isset($filters['max_price']) && $filters['max_price'] !== null) {
-            $where[] = 'tp.hourly_rate <= ?';
-            $params[] = (float) $filters['max_price'];
+        $hasPlans = $this->hasPlansSchema();
+
+        $maxMonthly = $filters['max_monthly_price'] ?? ($filters['max_price'] ?? null);
+        if ($maxMonthly !== null && $maxMonthly !== '') {
+            if ($hasPlans) {
+                $where[] = 'EXISTS (
+                    SELECT 1 FROM tutor_plans tp_mp
+                    WHERE tp_mp.tutor_id = u.id AND tp_mp.active = 1 AND tp_mp.price <= ?
+                )';
+                $params[] = (float) $maxMonthly;
+            } else {
+                $where[] = 'tp.hourly_rate <= ?';
+                $params[] = (float) $maxMonthly;
+            }
         }
 
         if (!empty($filters['mode']) && in_array($filters['mode'], ['online', 'offline', 'both'], true)) {
@@ -407,12 +418,26 @@ class TutorProfile extends Model
         $page = max(1, min($page, $totalPages));
         $offset = ($page - 1) * $perPage;
 
-        $baseOrderBy = match ($filters['sort'] ?? 'rating') {
-            'price_asc' => 'tp.hourly_rate ASC, tp.avg_rating DESC, u.id ASC',
-            'price_desc' => 'tp.hourly_rate DESC, tp.avg_rating DESC, u.id ASC',
-            'newest' => 'u.created_at DESC, u.id DESC',
-            default => 'tp.avg_rating DESC, tp.review_count DESC, u.name ASC, u.id ASC',
-        };
+        $planCols = $hasPlans
+            ? ", (SELECT MIN(tp_p.price) FROM tutor_plans tp_p WHERE tp_p.tutor_id = u.id AND tp_p.active = 1) AS min_monthly_price,
+                 (SELECT COUNT(*) FROM tutor_plans tp_c WHERE tp_c.tutor_id = u.id AND tp_c.active = 1) AS active_plan_count"
+            : '';
+
+        if ($hasPlans) {
+            $baseOrderBy = match ($filters['sort'] ?? 'rating') {
+                'price_asc' => '(min_monthly_price IS NULL) ASC, min_monthly_price ASC, tp.avg_rating DESC, u.id ASC',
+                'price_desc' => '(min_monthly_price IS NULL) ASC, min_monthly_price DESC, tp.avg_rating DESC, u.id ASC',
+                'newest' => 'u.created_at DESC, u.id DESC',
+                default => 'tp.avg_rating DESC, tp.review_count DESC, u.name ASC, u.id ASC',
+            };
+        } else {
+            $baseOrderBy = match ($filters['sort'] ?? 'rating') {
+                'price_asc' => 'tp.hourly_rate ASC, tp.avg_rating DESC, u.id ASC',
+                'price_desc' => 'tp.hourly_rate DESC, tp.avg_rating DESC, u.id ASC',
+                'newest' => 'u.created_at DESC, u.id DESC',
+                default => 'tp.avg_rating DESC, tp.review_count DESC, u.name ASC, u.id ASC',
+            };
+        }
 
         $orderParams = [];
         $orderBy = $baseOrderBy;
@@ -427,7 +452,7 @@ class TutorProfile extends Model
                                tp.verified, tp.avg_rating, tp.review_count,
                                tp.tutor_type, tp.institution_other, tp.teaching_venues,
                                tp.verification_status,
-                               i.name AS institution_name
+                               i.name AS institution_name{$planCols}
                         FROM users u
                         INNER JOIN tutor_profiles tp ON tp.user_id = u.id
                         LEFT JOIN institutions i ON i.id = tp.institution_id
@@ -437,7 +462,7 @@ class TutorProfile extends Model
         } else {
             $dataSql = "SELECT u.id AS user_id, u.name, u.avatar, u.created_at,
                                tp.bio, tp.hourly_rate, tp.mode, tp.education, tp.experience_years,
-                               tp.verified, tp.avg_rating, tp.review_count
+                               tp.verified, tp.avg_rating, tp.review_count{$planCols}
                         FROM users u
                         INNER JOIN tutor_profiles tp ON tp.user_id = u.id
                         WHERE {$whereSql}
@@ -530,6 +555,13 @@ class TutorProfile extends Model
 
                 $row['user_id'] = $tid;
                 $row['hourly_rate'] = (float) $row['hourly_rate'];
+                $row['min_monthly_price'] = (isset($row['min_monthly_price']) && $row['min_monthly_price'] !== null)
+                    ? round((float) $row['min_monthly_price'], 2)
+                    : null;
+                $row['active_plan_count'] = (int) ($row['active_plan_count'] ?? 0);
+                $row['has_active_plan'] = $row['min_monthly_price'] !== null;
+                $trialFlag = defined('TRIAL_ENABLED') ? (bool) TRIAL_ENABLED : true;
+                $row['trial_enabled'] = $trialFlag && ($row['hourly_rate'] > 0);
                 $row['experience_years'] = (int) $row['experience_years'];
                 $row['verified'] = (int) $row['verified'];
                 $row['avg_rating'] = (float) $row['avg_rating'];
@@ -554,6 +586,17 @@ class TutorProfile extends Model
             'total' => $total,
             'total_pages' => $totalPages,
         ];
+    }
+
+    private function hasPlansSchema(): bool
+    {
+        try {
+            $stmt = $this->db()->prepare('SELECT 1 FROM tutor_plans LIMIT 1');
+            $stmt->execute();
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     private function hasVerificationSchema(): bool

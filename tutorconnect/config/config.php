@@ -112,6 +112,11 @@ if (!defined('SESSION_TIMEOUT')) {
 if (!defined('ITEMS_PER_PAGE')) {
     define('ITEMS_PER_PAGE', (int) env('ITEMS_PER_PAGE', 10));
 }
+if (!defined('TRIAL_ENABLED')) {
+    $rawTrial = env('TRIAL_ENABLED', true);
+    $trialBool = !($rawTrial === false || $rawTrial === 'false' || $rawTrial === '0' || $rawTrial === 0);
+    define('TRIAL_ENABLED', $trialBool);
+}
 
 return [
     'APP_NAME' => APP_NAME,
@@ -140,6 +145,7 @@ return [
     'STUDENT_MAX_YEARS' => STUDENT_MAX_YEARS,
     'SESSION_TIMEOUT' => SESSION_TIMEOUT,
     'ITEMS_PER_PAGE' => ITEMS_PER_PAGE,
+    'TRIAL_ENABLED' => TRIAL_ENABLED,
     'app_name' => APP_NAME,
     'env' => APP_ENV,
     'slot_minutes' => 60,

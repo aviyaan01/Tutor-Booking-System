@@ -58,8 +58,14 @@ $renderTutorCard = static function (array $tutor, bool $isVerified) use ($avatar
                     </div>
 
                     <div class="tc-tutor-price flex-shrink-0">
-                        <span class="tc-tutor-price-value"><?= e(money($rate)) ?></span>
-                        <span class="tc-tutor-price-unit">/hr</span>
+                        <?php $adminMinMonthly = isset($tutor['min_monthly_price']) && $tutor['min_monthly_price'] !== null ? (float) $tutor['min_monthly_price'] : null; ?>
+                        <?php if ($adminMinMonthly !== null && $adminMinMonthly > 0): ?>
+                            <span class="tc-tutor-price-unit me-1">From</span>
+                            <span class="tc-tutor-price-value"><?= e(money($adminMinMonthly)) ?></span>
+                            <span class="tc-tutor-price-unit">/ month</span>
+                        <?php else: ?>
+                            <span class="tc-tutor-price-unit fw-semibold">No plan yet</span>
+                        <?php endif; ?>
                     </div>
                 </div>
 

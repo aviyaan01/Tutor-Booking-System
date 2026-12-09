@@ -90,10 +90,20 @@ class Favorite extends Model
         $rows = $stmt->fetchAll();
 
         $tutorModel = new TutorProfile($this->db());
+        $planMap = [];
+        try {
+            $planMap = (new TutorPlan($this->db()))->cheapestActiveMapForTutors(
+                array_map(static fn (array $r): int => (int) ($r['user_id'] ?? 0), $rows)
+            );
+        } catch (\Throwable $pe) {
+            $planMap = [];
+        }
         foreach ($rows as &$row) {
             $tid = (int) $row['user_id'];
             $row['user_id'] = $tid;
             $row['hourly_rate'] = (float) ($row['hourly_rate'] ?? 0);
+            $row['min_monthly_price'] = isset($planMap[$tid]) ? (float) $planMap[$tid]['min_monthly_price'] : null;
+            $row['has_active_plan'] = isset($planMap[$tid]);
             $row['avg_rating'] = round((float) ($row['avg_rating'] ?? 0), 1);
             $row['review_count'] = (int) ($row['review_count'] ?? 0);
             $row['verified'] = (int) ($row['verified'] ?? 0);

@@ -13,7 +13,9 @@ $filters = $filters ?? [
 $districts = $districts ?? [];
 $selectedSubject = $filters['subject'] !== null ? (string) $filters['subject'] : '';
 $selectedMinRating = $filters['min_rating'] !== null ? rtrim(rtrim(number_format((float) $filters['min_rating'], 2, '.', ''), '0'), '.') : '';
-$selectedMaxPrice = $filters['max_price'] !== null ? rtrim(rtrim(number_format((float) $filters['max_price'], 2, '.', ''), '0'), '.') : '';
+$selectedMaxPrice = ($filters['max_monthly_price'] ?? ($filters['max_price'] ?? null)) !== null
+    ? rtrim(rtrim(number_format((float) ($filters['max_monthly_price'] ?? $filters['max_price']), 2, '.', ''), '0'), '.')
+    : '';
 $selectedMode = (string) ($filters['mode'] ?? '');
 $selectedSort = (string) ($filters['sort'] ?? 'rating');
 $selectedDistrict = !empty($filters['district']) ? (string) (int) $filters['district'] : '';
@@ -97,17 +99,17 @@ require dirname(__DIR__) . '/partials/page-header.php';
                         </div>
 
                         <div class="mb-3">
-                            <label for="filterMaxPrice" class="form-label small fw-semibold">Max price (<?= e(defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳') ?>/hr)</label>
+                            <label for="filterMaxPrice" class="form-label small fw-semibold">Max monthly price (<?= e(defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳') ?>/mo)</label>
                             <input
                                 type="number"
                                 class="form-control"
                                 id="filterMaxPrice"
-                                name="max_price"
+                                name="max_monthly_price"
                                 min="0"
                                 max="100000"
-                                step="50"
+                                step="100"
                                 value="<?= e($selectedMaxPrice) ?>"
-                                placeholder="e.g. 1000"
+                                placeholder="e.g. 8000"
                             >
                         </div>
 

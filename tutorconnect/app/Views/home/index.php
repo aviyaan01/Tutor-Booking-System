@@ -296,13 +296,23 @@ $makeInitials = static function (string $name): string {
                         <hr class="tc-tutor-card-divider">
 
                         <div class="tc-tutor-card-footer mt-auto">
+                            <?php $minMonthly = isset($tutor['min_monthly_price']) && $tutor['min_monthly_price'] !== null ? (float) $tutor['min_monthly_price'] : null; ?>
                             <div class="tc-tutor-price tc-price-pill">
-                                <span class="tc-tutor-price-value"><?= e(money($hourlyRate)) ?></span>
-                                <span class="tc-tutor-price-unit">/hr</span>
+                                <?php if ($minMonthly !== null && $minMonthly > 0): ?>
+                                    <span class="tc-tutor-price-unit me-1">From</span>
+                                    <span class="tc-tutor-price-value"><?= e(money($minMonthly)) ?></span>
+                                    <span class="tc-tutor-price-unit">/ month</span>
+                                <?php else: ?>
+                                    <span class="tc-tutor-price-unit fw-semibold">No plan yet</span>
+                                <?php endif; ?>
                             </div>
-                            <a href="<?= e(url('tutors/' . $tutorId)) ?>" class="btn btn-primary btn-sm tc-tutor-profile-btn stretched-link">
-                                View profile
-                            </a>
+                            <?php if ($minMonthly !== null && $minMonthly > 0): ?>
+                                <a href="<?= e(url('tutors/' . $tutorId)) ?>" class="btn btn-primary btn-sm tc-tutor-profile-btn stretched-link">
+                                    View profile
+                                </a>
+                            <?php else: ?>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" disabled aria-disabled="true">Book</button>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </article>

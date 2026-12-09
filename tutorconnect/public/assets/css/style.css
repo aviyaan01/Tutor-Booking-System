@@ -5609,3 +5609,801 @@ h4,
         padding: 14mm 18mm !important;
     }
 }
+
+
+/* ==========================================================================
+   Weekly Recurring Availability 7-Column Grid (/tutor/availability)
+   ========================================================================== */
+
+.tc-tz-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background-color: var(--tc-surface-muted);
+    color: var(--tc-text);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-weekly-form {
+    display: grid;
+    grid-template-columns: minmax(140px, 1.3fr) minmax(120px, 1fr) minmax(120px, 1fr) minmax(140px, 1fr);
+    gap: 0.75rem;
+    align-items: end;
+    padding: 1rem;
+    border-radius: var(--tc-radius);
+    background-color: var(--tc-surface-muted);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-touch-input,
+.tc-touch-btn {
+    min-height: 44px;
+}
+
+.tc-week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.tc-week-day-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--tc-border);
+    border-radius: var(--tc-radius);
+    background-color: var(--tc-surface);
+    overflow: hidden;
+}
+
+.tc-week-day-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 0.65rem 0.7rem;
+    background-color: var(--tc-surface-muted);
+    border-bottom: 1px solid var(--tc-border);
+}
+
+.tc-week-day-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--tc-text);
+    line-height: 1.15;
+}
+
+.tc-week-day-sub {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--tc-text-muted);
+    line-height: 1.2;
+}
+
+.tc-week-quick-add {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+}
+
+.tc-week-day-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    flex: 1 1 auto;
+}
+
+.tc-weekly-empty {
+    font-size: 0.8rem;
+    color: var(--tc-text-muted);
+    text-align: center;
+    padding: 1.1rem 0.25rem;
+    border: 1px dashed var(--tc-border);
+    border-radius: 8px;
+}
+
+.tc-weekly-window {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.55rem 0.6rem;
+    border-radius: 8px;
+    border: 1px solid rgba(31, 122, 122, 0.28);
+    background-color: var(--tc-primary-tint);
+    transition: opacity 150ms ease, border-color 150ms ease;
+}
+
+.tc-weekly-window.is-paused {
+    border-style: dashed;
+    border-color: var(--tc-border);
+    background-color: var(--tc-surface-muted);
+    opacity: 0.78;
+}
+
+.tc-weekly-window-time {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: 0.8125rem;
+    color: var(--tc-text);
+    line-height: 1.25;
+}
+
+.tc-weekly-status-dot {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--tc-text-muted);
+}
+
+.tc-weekly-status-dot.is-active {
+    color: var(--tc-primary);
+}
+
+.tc-weekly-window-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.tc-weekly-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+}
+
+@media (max-width: 1199.98px) {
+    .tc-week-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 991.98px) {
+    .tc-weekly-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tc-week-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tc-week-quick-add,
+    .tc-weekly-icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+        width: 44px;
+        height: 44px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .tc-weekly-form {
+        grid-template-columns: 1fr;
+    }
+
+    .tc-week-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ==========================================================================
+   Monthly Plan 4-Step Configurator Card (/tutors/{id})
+   ========================================================================== */
+
+.tc-plan-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.tc-plan-step-btn {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0.2rem;
+    border-radius: 10px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface-muted);
+    color: var(--tc-text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.tc-plan-step-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background-color: var(--tc-surface);
+    color: var(--tc-text-muted);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-plan-step.is-active .tc-plan-step-btn {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary);
+}
+
+.tc-plan-step.is-active .tc-plan-step-num {
+    background-color: var(--tc-primary);
+    border-color: var(--tc-primary);
+    color: #fff;
+}
+
+.tc-plan-step.is-done .tc-plan-step-btn {
+    border-color: rgba(31, 122, 122, 0.35);
+    color: var(--tc-text);
+}
+
+.tc-plan-step.is-done .tc-plan-step-num {
+    background-color: rgba(31, 122, 122, 0.18);
+    border-color: var(--tc-primary);
+    color: var(--tc-primary);
+}
+
+.tc-plan-option-card {
+    width: 100%;
+    min-height: 68px;
+    display: flex;
+    align-items: center;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    border: 1.5px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    color: var(--tc-text);
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tc-plan-option-card:hover {
+    border-color: var(--tc-primary);
+}
+
+.tc-plan-option-card.is-selected {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    box-shadow: 0 0 0 2px rgba(31, 122, 122, 0.15);
+}
+
+.tc-plan-per-class {
+    color: var(--tc-primary);
+    font-weight: 600;
+}
+
+.tc-weekday-chips {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+
+.tc-weekday-chip {
+    min-height: 44px;
+    padding: 0.25rem 0.1rem;
+    border-radius: 10px;
+    border: 1.5px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    color: var(--tc-text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.tc-weekday-chip:hover:not(:disabled) {
+    border-color: var(--tc-primary);
+}
+
+.tc-weekday-chip.is-selected {
+    background-color: var(--tc-primary);
+    border-color: var(--tc-primary);
+    color: #fff;
+}
+
+.tc-weekday-chip.is-unavailable,
+.tc-weekday-chip:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    background-color: var(--tc-surface-muted);
+}
+
+.tc-day-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 10px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface-muted);
+}
+
+.tc-day-time-select {
+    max-width: 150px;
+    min-height: 38px;
+}
+
+.tc-review-dates-list {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid var(--tc-border);
+    border-radius: 10px;
+    background-color: var(--tc-surface-muted);
+    padding: 0.35rem;
+}
+
+.tc-review-date-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    color: var(--tc-text);
+}
+
+.tc-review-date-item + .tc-review-date-item {
+    border-top: 1px solid var(--tc-border);
+}
+
+.tc-review-date-item.is-conflict {
+    background-color: rgba(224, 90, 71, 0.12);
+}
+
+.tc-review-date-idx {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background-color: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    flex-shrink: 0;
+}
+
+.tc-policy-note {
+    line-height: 1.45;
+    padding: 0.55rem 0.7rem;
+    border-radius: 8px;
+    background-color: var(--tc-surface-muted);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-trial-link {
+    color: var(--tc-text-muted);
+    font-weight: 500;
+}
+
+.tc-trial-link:hover {
+    color: var(--tc-primary);
+}
+
+
+/* ==========================================================================
+   Weekly Recurring Availability 7-Column Grid (/tutor/availability)
+   ========================================================================== */
+
+.tc-tz-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background-color: var(--tc-surface-muted);
+    color: var(--tc-text);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-weekly-form {
+    display: grid;
+    grid-template-columns: minmax(140px, 1.3fr) minmax(120px, 1fr) minmax(120px, 1fr) minmax(140px, 1fr);
+    gap: 0.75rem;
+    align-items: end;
+    padding: 1rem;
+    border-radius: var(--tc-radius);
+    background-color: var(--tc-surface-muted);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-touch-input,
+.tc-touch-btn {
+    min-height: 44px;
+}
+
+.tc-week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.tc-week-day-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--tc-border);
+    border-radius: var(--tc-radius);
+    background-color: var(--tc-surface);
+    overflow: hidden;
+}
+
+.tc-week-day-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 0.65rem 0.7rem;
+    background-color: var(--tc-surface-muted);
+    border-bottom: 1px solid var(--tc-border);
+}
+
+.tc-week-day-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--tc-text);
+    line-height: 1.15;
+}
+
+.tc-week-day-sub {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--tc-text-muted);
+    line-height: 1.2;
+}
+
+.tc-week-quick-add {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+}
+
+.tc-week-day-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    flex: 1 1 auto;
+}
+
+.tc-weekly-empty {
+    font-size: 0.8rem;
+    color: var(--tc-text-muted);
+    text-align: center;
+    padding: 1.1rem 0.25rem;
+    border: 1px dashed var(--tc-border);
+    border-radius: 8px;
+}
+
+.tc-weekly-window {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.55rem 0.6rem;
+    border-radius: 8px;
+    border: 1px solid rgba(31, 122, 122, 0.28);
+    background-color: var(--tc-primary-tint);
+    transition: opacity 150ms ease, border-color 150ms ease;
+}
+
+.tc-weekly-window.is-paused {
+    border-style: dashed;
+    border-color: var(--tc-border);
+    background-color: var(--tc-surface-muted);
+    opacity: 0.78;
+}
+
+.tc-weekly-window-time {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: 0.8125rem;
+    color: var(--tc-text);
+    line-height: 1.25;
+}
+
+.tc-weekly-status-dot {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--tc-text-muted);
+}
+
+.tc-weekly-status-dot.is-active {
+    color: var(--tc-primary);
+}
+
+.tc-weekly-window-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.tc-weekly-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+}
+
+@media (max-width: 1199.98px) {
+    .tc-week-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 991.98px) {
+    .tc-weekly-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tc-week-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tc-week-quick-add,
+    .tc-weekly-icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+        width: 44px;
+        height: 44px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .tc-weekly-form {
+        grid-template-columns: 1fr;
+    }
+
+    .tc-week-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ==========================================================================
+   Monthly Plan 4-Step Configurator Card (/tutors/{id})
+   ========================================================================== */
+
+.tc-plan-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.tc-plan-step-btn {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0.2rem;
+    border-radius: 10px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface-muted);
+    color: var(--tc-text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.tc-plan-step-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background-color: var(--tc-surface);
+    color: var(--tc-text-muted);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-plan-step.is-active .tc-plan-step-btn {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary);
+}
+
+.tc-plan-step.is-active .tc-plan-step-num {
+    background-color: var(--tc-primary);
+    border-color: var(--tc-primary);
+    color: #fff;
+}
+
+.tc-plan-step.is-done .tc-plan-step-btn {
+    border-color: rgba(31, 122, 122, 0.35);
+    color: var(--tc-text);
+}
+
+.tc-plan-step.is-done .tc-plan-step-num {
+    background-color: rgba(31, 122, 122, 0.18);
+    border-color: var(--tc-primary);
+    color: var(--tc-primary);
+}
+
+.tc-plan-option-card {
+    width: 100%;
+    min-height: 68px;
+    display: flex;
+    align-items: center;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    border: 1.5px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    color: var(--tc-text);
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tc-plan-option-card:hover {
+    border-color: var(--tc-primary);
+}
+
+.tc-plan-option-card.is-selected {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    box-shadow: 0 0 0 2px rgba(31, 122, 122, 0.15);
+}
+
+.tc-plan-per-class {
+    color: var(--tc-primary);
+    font-weight: 600;
+}
+
+.tc-weekday-chips {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+
+.tc-weekday-chip {
+    min-height: 44px;
+    padding: 0.25rem 0.1rem;
+    border-radius: 10px;
+    border: 1.5px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    color: var(--tc-text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.tc-weekday-chip:hover:not(:disabled) {
+    border-color: var(--tc-primary);
+}
+
+.tc-weekday-chip.is-selected {
+    background-color: var(--tc-primary);
+    border-color: var(--tc-primary);
+    color: #fff;
+}
+
+.tc-weekday-chip.is-unavailable,
+.tc-weekday-chip:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    background-color: var(--tc-surface-muted);
+}
+
+.tc-day-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 10px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface-muted);
+}
+
+.tc-day-time-select {
+    max-width: 150px;
+    min-height: 38px;
+}
+
+.tc-review-dates-list {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid var(--tc-border);
+    border-radius: 10px;
+    background-color: var(--tc-surface-muted);
+    padding: 0.35rem;
+}
+
+.tc-review-date-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    color: var(--tc-text);
+}
+
+.tc-review-date-item + .tc-review-date-item {
+    border-top: 1px solid var(--tc-border);
+}
+
+.tc-review-date-item.is-conflict {
+    background-color: rgba(224, 90, 71, 0.12);
+}
+
+.tc-review-date-idx {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background-color: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    flex-shrink: 0;
+}
+
+.tc-policy-note {
+    line-height: 1.45;
+    padding: 0.55rem 0.7rem;
+    border-radius: 8px;
+    background-color: var(--tc-surface-muted);
+    border: 1px solid var(--tc-border);
+}
+
+.tc-trial-link {
+    color: var(--tc-text-muted);
+    font-weight: 500;
+}
+
+.tc-trial-link:hover {
+    color: var(--tc-primary);
+}

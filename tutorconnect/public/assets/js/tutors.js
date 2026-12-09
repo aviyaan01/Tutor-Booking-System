@@ -269,17 +269,37 @@
         // 1px divider
         body.appendChild(createEl('hr', 'tc-tutor-card-divider'));
 
-        // Bottom row: Price left ("৳500 /hr") + "View profile" button right (stacks < 320px)
+        // Bottom row: Monthly plan price left ("From ৳X / month" or "No plan yet") + button right
         const footer = createEl('div', 'tc-tutor-card-footer mt-auto');
 
+        const hasPlan = tutor.min_monthly_price !== null && tutor.min_monthly_price !== undefined && Number(tutor.min_monthly_price) > 0;
         const priceWrap = createEl('div', 'tc-tutor-price tc-price-pill');
-        priceWrap.appendChild(createEl('span', 'tc-tutor-price-value', formatPrice(tutor.hourly_rate)));
-        priceWrap.appendChild(createEl('span', 'tc-tutor-price-unit', '/hr'));
+        if (hasPlan) {
+            priceWrap.appendChild(createEl('span', 'tc-tutor-price-unit me-1', 'From'));
+            priceWrap.appendChild(createEl('span', 'tc-tutor-price-value', formatPrice(tutor.min_monthly_price)));
+            priceWrap.appendChild(createEl('span', 'tc-tutor-price-unit', '/ month'));
+        } else {
+            priceWrap.appendChild(createEl('span', 'tc-tutor-price-unit fw-semibold', 'No plan yet'));
+        }
         footer.appendChild(priceWrap);
 
-        const profileLink = createEl('a', 'btn btn-primary btn-sm tc-tutor-profile-btn stretched-link', 'View profile');
-        profileLink.href = buildAppUrl(`tutors/${encodeURIComponent(String(tutor.user_id))}`);
-        footer.appendChild(profileLink);
+        if (hasPlan) {
+            const profileLink = createEl('a', 'btn btn-primary btn-sm tc-tutor-profile-btn stretched-link', 'View profile');
+            profileLink.href = buildAppUrl(`tutors/${encodeURIComponent(String(tutor.user_id))}`);
+            footer.appendChild(profileLink);
+        } else {
+            const actionsWrap = createEl('div', 'd-inline-flex align-items-center gap-1 position-relative');
+            const disabledBook = createEl('button', 'btn btn-outline-secondary btn-sm', 'Book');
+            disabledBook.type = 'button';
+            disabledBook.disabled = true;
+            disabledBook.setAttribute('aria-disabled', 'true');
+            disabledBook.title = 'This tutor has not published a monthly plan yet';
+            const profileLink = createEl('a', 'btn btn-outline-primary btn-sm tc-tutor-profile-btn', 'View');
+            profileLink.href = buildAppUrl(`tutors/${encodeURIComponent(String(tutor.user_id))}`);
+            actionsWrap.appendChild(disabledBook);
+            actionsWrap.appendChild(profileLink);
+            footer.appendChild(actionsWrap);
+        }
 
         body.appendChild(footer);
 
@@ -458,7 +478,7 @@
         const maxPriceVal = (maxPriceInput?.value || '').trim();
         if (maxPriceVal !== '') {
             chips.push({
-                label: `Max: ${formatPrice(maxPriceVal)}/hr`,
+                label: `Max: ${formatPrice(maxPriceVal)} / month`,
                 remove: () => {
                     if (maxPriceInput) maxPriceInput.value = '';
                 },
@@ -624,7 +644,7 @@
         params.set('q', (queryInput?.value || '').trim());
         params.set('subject', subjectSelect?.value || '');
         params.set('min_rating', minRatingSelect?.value || '');
-        params.set('max_price', (maxPriceInput?.value || '').trim());
+        params.set('max_monthly_price', (maxPriceInput?.value || '').trim());
         params.set('mode', modeSelect?.value || '');
         params.set('district', districtSelect?.value || '');
         params.set('area', areaSelect?.value || '');
@@ -696,7 +716,7 @@
         const q = (params.get('q') || '').trim();
         const subject = params.get('subject') || '';
         const minRating = params.get('min_rating') || '';
-        const maxPrice = (params.get('max_price') || '').trim();
+        const maxPrice = (params.get('max_monthly_price') || '').trim();
         const mode = params.get('mode') || '';
         const district = params.get('district') || '';
         const area = params.get('area') || '';
@@ -706,7 +726,7 @@
         if (q !== '') cleanParams.set('q', q);
         if (subject !== '') cleanParams.set('subject', subject);
         if (minRating !== '') cleanParams.set('min_rating', minRating);
-        if (maxPrice !== '') cleanParams.set('max_price', maxPrice);
+        if (maxPrice !== '') cleanParams.set('max_monthly_price', maxPrice);
         if (mode !== '') cleanParams.set('mode', mode);
         if (district !== '') cleanParams.set('district', district);
         if (area !== '') cleanParams.set('area', area);

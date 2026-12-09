@@ -547,6 +547,7 @@ class TutorDashboardController extends Controller
 
             $slotModel = new Slot();
             $pagination = $slotModel->getUpcomingPaginated((int) $tutor['id'], $page, $perPage);
+            $weeklyWindows = (new Availability())->getForTutor((int) $tutor['id'], false);
 
             $errors = Session::get('_avail_errors', []);
             Session::remove('_avail_errors');
@@ -555,6 +556,7 @@ class TutorDashboardController extends Controller
                 'pageTitle' => 'Manage Availability',
                 'slots' => $pagination['slots'],
                 'pagination' => $pagination,
+                'weeklyWindows' => $weeklyWindows,
                 'errors' => is_array($errors) ? $errors : [],
             ]);
         } catch (\Throwable $e) {
@@ -792,11 +794,15 @@ class TutorDashboardController extends Controller
 
         $startDt = DateTimeImmutable::createFromFormat('H:i', $start);
         $endDt = DateTimeImmutable::createFromFormat('H:i', $end);
-        $diffMinutes = (int) (($endDt->getTimestamp() - $startDt->getTimestamp()) / 60);
-        $slotMinutes = (int) app_config('slot_minutes', 60);
+        if (!$startDt || !$endDt || $endDt <= $startDt) {
+            $this->json(false, 'End time must be after start time.', null, 422);
+        }
 
-        if ($diffMinutes < $slotMinutes) {
-            $this->json(false, "Availability window must be at least {$slotMinutes} minutes long.", null, 422);
+        $diffMinutes = (int) (($endDt->getTimestamp() - $startDt->getTimestamp()) / 60);
+        $minMinutes = 30;
+
+        if ($diffMinutes < $minMinutes) {
+            $this->json(false, "Availability window must be at least {$minMinutes} minutes long.", null, 422);
         }
 
         try {
@@ -811,10 +817,12 @@ class TutorDashboardController extends Controller
             }
 
             $id = $availModel->create($tutorId, $dayInt, $startSql, $endSql);
+            $window = $availModel->findByIdForTutor($id, $tutorId);
             $windows = $availModel->getForTutor($tutorId, false);
 
             $this->json(true, 'Availability window added.', [
                 'id' => $id,
+                'window' => $window,
                 'availability' => $windows,
             ], 201);
         } catch (\Throwable $e) {
@@ -837,12 +845,17 @@ class TutorDashboardController extends Controller
 
         try {
             $availModel = new Availability();
-            $ok = $availModel->toggleActive((int) $id, (int) $tutor['id'], $active);
-            if (!$ok) {
+            $existing = $availModel->findByIdForTutor((int) $id, (int) $tutor['id']);
+            if (!$existing) {
                 $this->json(false, 'Availability window not found.', null, 404);
             }
 
-            $this->json(true, 'Availability updated.', ['is_active' => $active], 200);
+            $availModel->toggleActive((int) $id, (int) $tutor['id'], $active);
+
+            $this->json(true, $active ? 'Window resumed.' : 'Window paused.', [
+                'id' => (int) $id,
+                'is_active' => $active,
+            ], 200);
         } catch (\Throwable $e) {
             log_error('TutorDashboardController::apiToggleAvailability failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);

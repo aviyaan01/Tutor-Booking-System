@@ -84,10 +84,10 @@ class TutorApiController extends Controller
             $minRating = max(0.0, min(5.0, round((float) $rawMinRating, 2)));
         }
 
-        $maxPrice = null;
-        $rawMaxPrice = trim((string) ($query['max_price'] ?? ''));
-        if ($rawMaxPrice !== '' && is_numeric($rawMaxPrice)) {
-            $maxPrice = max(0.0, min(100000.0, round((float) $rawMaxPrice, 2)));
+        $maxMonthlyPrice = null;
+        $rawMaxMonthly = trim((string) ($query['max_monthly_price'] ?? ($query['max_price'] ?? '')));
+        if ($rawMaxMonthly !== '' && is_numeric($rawMaxMonthly)) {
+            $maxMonthlyPrice = max(0.0, min(100000.0, round((float) $rawMaxMonthly, 2)));
         }
 
         $rawMode = strtolower(trim((string) ($query['mode'] ?? '')));
@@ -127,7 +127,8 @@ class TutorApiController extends Controller
             'q' => $q,
             'subject' => $subject,
             'min_rating' => $minRating,
-            'max_price' => $maxPrice,
+            'max_monthly_price' => $maxMonthlyPrice,
+            'max_price' => $maxMonthlyPrice,
             'mode' => $mode,
             'sort' => $sort,
             'page' => $page,
