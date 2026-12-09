@@ -330,11 +330,33 @@ if (!function_exists('maskEmail')) {
 
 if (!function_exists('isDev')) {
     /**
-     * Return true ONLY when APP_ENV is 'development'.
+     * Return true ONLY when APP_ENV is 'local' or 'development' (never 'production').
      */
     function isDev(): bool
     {
-        $envVal = env('APP_ENV', defined('APP_ENV') ? (string) APP_ENV : 'development');
-        return strtolower(trim((string) $envVal)) === 'development';
+        $envVal = env('APP_ENV', defined('APP_ENV') ? (string) APP_ENV : 'local');
+        $clean = strtolower(trim((string) $envVal));
+        return in_array($clean, ['local', 'development'], true);
+    }
+}
+
+if (!function_exists('isProduction')) {
+    /**
+     * Return true when APP_ENV is 'production'.
+     */
+    function isProduction(): bool
+    {
+        $envVal = env('APP_ENV', defined('APP_ENV') ? (string) APP_ENV : 'local');
+        return strtolower(trim((string) $envVal)) === 'production';
+    }
+}
+
+if (!function_exists('isDemoMode')) {
+    /**
+     * Return true when DEMO_MODE is enabled.
+     */
+    function isDemoMode(): bool
+    {
+        return defined('DEMO_MODE') && DEMO_MODE === true;
     }
 }

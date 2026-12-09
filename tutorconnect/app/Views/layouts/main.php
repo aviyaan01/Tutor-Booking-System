@@ -100,6 +100,18 @@ $flashItems = array_filter([
 <!-- Toast container for Fetch API feedback -->
 <div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3 tc-toast-container" aria-live="polite" aria-atomic="true"></div>
 
+<?php if (function_exists('isDemoMode') && isDemoMode()): ?>
+<div class="tc-demo-banner" id="demoModeBanner" role="region" aria-label="Demo project notice">
+    <div class="container tc-container d-flex align-items-center justify-content-between gap-2 py-1">
+        <span class="small fw-medium">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            Demo project: payments are simulated
+        </span>
+        <button type="button" class="btn-close btn-close-sm tc-demo-banner-close" id="dismissDemoBannerBtn" aria-label="Dismiss demo notice"></button>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php require __DIR__ . '/navbar.php'; ?>
 
 <main id="mainContent" tabindex="-1" class="container tc-container tc-main flex-grow-1">

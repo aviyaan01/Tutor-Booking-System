@@ -374,3 +374,28 @@
         });
     }
 })();
+
+
+// DEMO_MODE one-click login fill on /login
+(function () {
+    'use strict';
+    const dropdown = document.getElementById('demoLoginDropdown');
+    if (!dropdown) return;
+    const emailInput = document.getElementById('loginEmail');
+    const passInput = document.getElementById('loginPassword');
+    dropdown.addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-demo-login-fill');
+        if (!btn) return;
+        const email = btn.dataset.demoEmail || '';
+        const pass = btn.dataset.demoPassword || '';
+        if (emailInput) {
+            emailInput.value = email;
+            emailInput.classList.remove('is-invalid');
+        }
+        if (passInput) {
+            passInput.value = pass;
+            passInput.classList.remove('is-invalid');
+        }
+        emailInput?.focus();
+    });
+})();

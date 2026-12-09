@@ -21,14 +21,30 @@ if (!defined('APP_NAME')) {
     define('APP_NAME', (string) env('APP_NAME', 'TutorConnect'));
 }
 if (!defined('APP_ENV')) {
-    $rawEnv = strtolower(trim((string) env('APP_ENV', 'development')));
-    define('APP_ENV', $rawEnv !== '' ? $rawEnv : 'development');
+    $rawEnv = strtolower(trim((string) env('APP_ENV', 'local')));
+    define('APP_ENV', in_array($rawEnv, ['local', 'development', 'production'], true) ? $rawEnv : 'local');
 }
 if (!defined('APP_DEBUG')) {
     // Production never enables debug output even if APP_DEBUG=true was left in .env
     $rawDebug = env('APP_DEBUG', false);
     $debugBool = (APP_ENV !== 'production') && ($rawDebug === true || $rawDebug === '1' || $rawDebug === 1);
     define('APP_DEBUG', $debugBool);
+}
+if (!defined('DEMO_MODE')) {
+    $rawDemo = env('DEMO_MODE', false);
+    define('DEMO_MODE', $rawDemo === true || $rawDemo === '1' || $rawDemo === 1 || strtolower((string) $rawDemo) === 'true');
+}
+
+// Always direct PHP error logs to storage/logs/app.log and hide display_errors in production
+$appLogFile = dirname(__DIR__) . '/storage/logs/app.log';
+if (!is_dir(dirname($appLogFile))) {
+    @mkdir(dirname($appLogFile), 0755, true);
+}
+ini_set('log_errors', '1');
+ini_set('error_log', $appLogFile);
+if (APP_ENV === 'production' || !APP_DEBUG) {
+    ini_set('display_errors', '0');
+    ini_set('display_startup_errors', '0');
 }
 if (!defined('BASE_URL')) {
     $envBase = trim((string) env('BASE_URL', ''));
@@ -122,6 +138,7 @@ return [
     'APP_NAME' => APP_NAME,
     'APP_ENV' => APP_ENV,
     'APP_DEBUG' => APP_DEBUG,
+    'DEMO_MODE' => DEMO_MODE,
     'BASE_URL' => BASE_URL,
     'MAIL_DRIVER' => MAIL_DRIVER,
     'CURRENCY_SYMBOL' => CURRENCY_SYMBOL,

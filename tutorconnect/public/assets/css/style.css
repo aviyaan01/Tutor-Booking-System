@@ -6440,3 +6440,20 @@ h4,
     color: #fbbf24;
     background-color: rgba(245, 158, 11, 0.2);
 }
+
+
+/* ==========================================================================
+   DEMO_MODE Dismissible Top Banner
+   ========================================================================== */
+
+.tc-demo-banner {
+    background-color: var(--tc-primary-tint);
+    border-bottom: 1px solid var(--tc-border);
+    color: var(--tc-text);
+}
+
+.tc-demo-banner-close {
+    width: 0.75rem;
+    height: 0.75rem;
+    padding: 0.35rem;
+}

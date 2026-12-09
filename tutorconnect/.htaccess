@@ -14,9 +14,10 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Block direct requests to .env, *.log, and *.sql at any path
+    # Block direct requests to .env, *.log, *.sql, and internal directories
     RewriteRule (^|/)\.env(\.|$) - [F,L]
     RewriteRule \.(log|sql)$ - [F,L,NC]
+    RewriteRule ^(storage|database|tests|cli|app|config)(/|$) - [F,L,NC]
 
     # Do not rewrite requests already targeting public/
     RewriteRule ^public(/.*)?$ - [L]

@@ -5,6 +5,17 @@
 
 declare(strict_types=1);
 
+// Block sensitive directories and dotfiles (.env, storage, database, tests, cli, app, config) at any URL
+$rawReqPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if (
+    preg_match('#(^|/)(\.env(\.|$)|\.git(/|$)|(storage|database|tests|cli|app|config)(/|$))#i', $rawReqPath)
+    || preg_match('/\.(log|sql)$/i', $rawReqPath)
+) {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Forbidden');
+}
+
 // Allow PHP's built-in server to serve existing static files directly (never execute PHP in uploads/).
 if (PHP_SAPI === 'cli-server') {
     $requestedPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -35,6 +46,12 @@ if (!headers_sent()) {
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    $isHttpsReq = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
+        || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    if ($isHttpsReq) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
     header(
         "Content-Security-Policy: default-src 'self'; "
         . "script-src 'self' https://cdn.jsdelivr.net; "

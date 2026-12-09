@@ -21,18 +21,19 @@ class Session
         if (PHP_SAPI !== 'cli') {
             if (!headers_sent()) {
                 $isHttps = self::isHttpsRequest();
+                $forceSecure = $isHttps || (defined('APP_ENV') && APP_ENV === 'production');
                 ini_set('session.use_strict_mode', '1');
                 ini_set('session.use_only_cookies', '1');
                 ini_set('session.use_trans_sid', '0');
                 ini_set('session.cookie_httponly', '1');
                 ini_set('session.cookie_samesite', 'Lax');
-                ini_set('session.cookie_secure', $isHttps ? '1' : '0');
+                ini_set('session.cookie_secure', $forceSecure ? '1' : '0');
 
                 session_set_cookie_params([
                     'lifetime' => 0,
                     'path' => '/',
                     'domain' => '',
-                    'secure' => $isHttps,
+                    'secure' => $forceSecure,
                     'httponly' => true,
                     'samesite' => 'Lax',
                 ]);
