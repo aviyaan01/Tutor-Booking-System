@@ -82,8 +82,8 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
 ?>
 <header class="tc-navbar sticky-top">
     <div class="container tc-container tc-navbar-inner">
-        <!-- Left: mobile hamburger + Brand + desktop inline links (>=992px) -->
-        <div class="tc-navbar-left">
+        <!-- Brand & mobile hamburger (<992px) -->
+        <div class="tc-navbar-brand-group">
             <button
                 type="button"
                 id="navDrawerToggle"
@@ -97,97 +97,143 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
 
-            <a class="tc-brand" href="<?= e(url()) ?>">
+            <a class="tc-brand" href="<?= e(url()) ?>" aria-label="<?= e(APP_NAME) ?> home">
                 <span class="tc-brand-mark" aria-hidden="true">T</span>
                 <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
             </a>
-
-            <nav class="tc-desktop-nav d-none d-lg-flex" aria-label="Primary navigation">
-                <a
-                    class="tc-nav-link<?= $isNavActive('/tutors') ? ' active' : '' ?>"
-                    href="<?= e(url('tutors')) ?>"
-                    <?= $isNavActive('/tutors') ? 'aria-current="page"' : '' ?>
-                >Find tutors</a>
-                <a
-                    class="tc-nav-link<?= $isNavActive('/courses') ? ' active' : '' ?>"
-                    href="<?= e(url('courses')) ?>"
-                    <?= $isNavActive('/courses') ? 'aria-current="page"' : '' ?>
-                >Courses</a>
-                <?php if (!$currentUser): ?>
-                    <a
-                        class="tc-nav-link"
-                        href="<?= e(url()) ?>#how-it-works"
-                    >How it works</a>
-                <?php elseif ($userRole === 'student'): ?>
-                    <a
-                        class="tc-nav-link<?= $isNavActive('/student/dashboard', true) ? ' active' : '' ?>"
-                        href="<?= e(url('student/dashboard')) ?>"
-                        <?= $isNavActive('/student/dashboard', true) ? 'aria-current="page"' : '' ?>
-                    >Dashboard</a>
-                    <a
-                        class="tc-nav-link<?= $isNavActive('/bookings') ? ' active' : '' ?>"
-                        href="<?= e(url('bookings')) ?>"
-                        <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>
-                    >My bookings</a>
-                    <a
-                        class="tc-nav-link<?= $isNavActive('/student/courses') ? ' active' : '' ?>"
-                        href="<?= e(url('student/courses')) ?>"
-                        <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
-                    >My courses</a>
-                    <a
-                        class="tc-nav-link<?= $isNavActive('/student/saved') ? ' active' : '' ?>"
-                        href="<?= e(url('student/saved')) ?>"
-                        <?= $isNavActive('/student/saved') ? 'aria-current="page"' : '' ?>
-                    >Saved</a>
-                <?php elseif ($userRole === 'tutor'): ?>
-                    <a
-                        class="tc-nav-link<?= $isNavActive('/tutor/dashboard', true) ? ' active' : '' ?>"
-                        href="<?= e(url('tutor/dashboard')) ?>"
-                        <?= $isNavActive('/tutor/dashboard', true) ? 'aria-current="page"' : '' ?>
-                    >Dashboard</a>
-                    <a
-                        class="tc-nav-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
-                        href="<?= e(url('tutor/courses')) ?>"
-                        <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
-                    >My courses</a>
-                <?php elseif ($userRole === 'admin'): ?>
-                    <a
-                        class="tc-nav-link<?= $isNavActive('/admin') ? ' active' : '' ?>"
-                        href="<?= e(url('admin')) ?>"
-                        <?= $isNavActive('/admin') ? 'aria-current="page"' : '' ?>
-                    >Dashboard</a>
-                <?php endif; ?>
-            </nav>
         </div>
 
-        <!-- Right: desktop compact search + utility actions (never wraps) -->
-        <div class="tc-navbar-right">
-            <form
-                class="tc-nav-search d-none d-lg-flex"
-                method="GET"
-                action="<?= e(url('tutors')) ?>"
-                role="search"
-                aria-label="Search tutors"
+        <!-- Desktop inline links (>=992px) -->
+        <nav class="tc-desktop-nav d-none d-lg-flex" aria-label="Primary navigation">
+            <a
+                class="tc-nav-link<?= $isNavActive('/tutors') ? ' active' : '' ?>"
+                href="<?= e(url('tutors')) ?>"
+                <?= $isNavActive('/tutors') ? 'aria-current="page"' : '' ?>
+            >Find tutors</a>
+            <a
+                class="tc-nav-link<?= $isNavActive('/courses') ? ' active' : '' ?>"
+                href="<?= e(url('courses')) ?>"
+                <?= $isNavActive('/courses') ? 'aria-current="page"' : '' ?>
+            >Courses</a>
+            <?php if (!$currentUser): ?>
+                <a
+                    class="tc-nav-link"
+                    href="<?= e(url()) ?>#how-it-works"
+                >How it works</a>
+            <?php elseif ($userRole === 'student'): ?>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/student/dashboard', true) ? ' active' : '' ?>"
+                    href="<?= e(url('student/dashboard')) ?>"
+                    <?= $isNavActive('/student/dashboard', true) ? 'aria-current="page"' : '' ?>
+                >Dashboard</a>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/bookings') ? ' active' : '' ?>"
+                    href="<?= e(url('bookings')) ?>"
+                    <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>
+                >My bookings</a>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/student/courses') ? ' active' : '' ?>"
+                    href="<?= e(url('student/courses')) ?>"
+                    <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
+                >My courses</a>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/student/saved') ? ' active' : '' ?>"
+                    href="<?= e(url('student/saved')) ?>"
+                    <?= $isNavActive('/student/saved') ? 'aria-current="page"' : '' ?>
+                >Saved</a>
+            <?php elseif ($userRole === 'tutor'): ?>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/tutor/dashboard', true) ? ' active' : '' ?>"
+                    href="<?= e(url('tutor/dashboard')) ?>"
+                    <?= $isNavActive('/tutor/dashboard', true) ? 'aria-current="page"' : '' ?>
+                >Dashboard</a>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
+                    href="<?= e(url('tutor/courses')) ?>"
+                    <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
+                >My courses</a>
+            <?php elseif ($userRole === 'admin'): ?>
+                <a
+                    class="tc-nav-link<?= $isNavActive('/admin') ? ' active' : '' ?>"
+                    href="<?= e(url('admin')) ?>"
+                    <?= $isNavActive('/admin') ? 'aria-current="page"' : '' ?>
+                >Dashboard</a>
+            <?php endif; ?>
+        </nav>
+
+        <!-- Wide desktop inline search (>=1200px) -->
+        <form
+            class="tc-nav-search d-none d-xl-flex"
+            method="GET"
+            action="<?= e(url('tutors')) ?>"
+            role="search"
+            aria-label="Search tutors"
+        >
+            <label for="navDesktopSearch" class="visually-hidden">Search tutors</label>
+            <input
+                type="search"
+                id="navDesktopSearch"
+                name="q"
+                class="tc-nav-search-input"
+                value="<?= e($navSearchQuery) ?>"
+                placeholder="Search tutors..."
+                autocomplete="off"
             >
-                <label for="navDesktopSearch" class="visually-hidden">Search tutors</label>
-                <input
-                    type="search"
-                    id="navDesktopSearch"
-                    name="q"
-                    class="tc-nav-search-input"
-                    value="<?= e($navSearchQuery) ?>"
-                    placeholder="Search tutors..."
-                    autocomplete="off"
-                >
+            <button
+                type="submit"
+                class="tc-nav-search-btn"
+                aria-label="Search tutors"
+                title="Search tutors"
+            >
+                <i class="bi bi-search" aria-hidden="true"></i>
+            </button>
+        </form>
+
+        <!-- Right: compact search popover (992px-1199px) + utility actions -->
+        <div class="tc-navbar-right">
+            <!-- Compact search dropdown button (992px–1199px only) -->
+            <div class="dropdown d-none d-lg-block d-xl-none" id="navSearchDropdown">
                 <button
-                    type="submit"
-                    class="tc-nav-search-btn"
+                    type="button"
+                    id="navCompactSearchToggle"
+                    class="btn btn-outline-secondary tc-icon-btn"
+                    data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside"
+                    aria-expanded="false"
                     aria-label="Search tutors"
                     title="Search tutors"
                 >
                     <i class="bi bi-search" aria-hidden="true"></i>
                 </button>
-            </form>
+                <div class="dropdown-menu dropdown-menu-end tc-search-popover p-2" aria-labelledby="navCompactSearchToggle">
+                    <form
+                        class="tc-popover-search-form"
+                        method="GET"
+                        action="<?= e(url('tutors')) ?>"
+                        role="search"
+                        aria-label="Search tutors"
+                    >
+                        <label for="navCompactSearch" class="visually-hidden">Search tutors</label>
+                        <input
+                            type="search"
+                            id="navCompactSearch"
+                            name="q"
+                            class="tc-nav-search-input"
+                            value="<?= e($navSearchQuery) ?>"
+                            placeholder="Search tutors..."
+                            autocomplete="off"
+                        >
+                        <button
+                            type="submit"
+                            class="tc-nav-search-btn"
+                            aria-label="Submit tutor search"
+                            title="Search tutors"
+                        >
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
 
             <?php if ($currentUser): ?>
                 <?php if (in_array($userRole, ['student', 'tutor'], true)): ?>
