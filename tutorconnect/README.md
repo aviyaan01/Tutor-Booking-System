@@ -29,7 +29,15 @@ Students can discover verified tutors, book open time slots without double-booki
   - Students browse published courses, preview free lessons in a modal player, enroll for free or via simulated checkout, track per-lesson completion with auto-advance, and resume from their dashboard.
   - Admins review pending courses with embedded lesson playback, approve/reject with reasons, and monitor platform course revenue and enrollments.
 - **Light / Dark Theme & Mobile-First UI:**
-  - Persistent light/dark theme toggle (saved in DB for authenticated users and `localStorage` for guests) with responsive layouts across 360px, 768px, and 1200px viewports and 44px mobile touch targets.
+  - Persistent light/dark theme toggle (saved in DB for authenticated users and `localStorage` for guests) with responsive layouts across 360px, 768px, and 1200px viewports, 44px mobile touch targets, `<768px` bottom tab bar, reusable SVG empty states, and WCAG AA contrast + `:focus-visible` focus rings.
+- **Engagement, Security & Conversion Features:**
+  - **Password Reset (`/forgot-password`, `/reset-password/{token}`):** Non-enumerating reset requests (3/hr `RateLimiter`), 30-min single-use SHA-256 hashed tokens via `Mailer`, strength meter, `session_version` cross-session invalidation, and user notifications.
+  - **Course Reviews (`/api/courses/{id}/review`, `top_rated` sort):** Enrolled students with >=1 completed lesson can post/edit a 1–5 star review with transactional `rating_avg`/`rating_count` updates, 5–1 breakdown bars, and tutor notifications.
+  - **Saved Tutors & Courses (`/student/saved`, `/api/favorites/toggle`):** Student heart bookmarking with optimistic UI + rollback, tabbed saved page, and guest `?next=` login return flow.
+  - **Calendar Export & Reminders (`GET /bookings/{id}/calendar.ics`, `cli/send_reminders.php`):** Participant-only confirmed RFC 5545 `.ics` downloads with UTC `DTSTART`/`DTEND` and 30-min `VALARM`, plus idempotent 24h & 1h in-app + email reminders.
+  - **Booking-Based Chat (`/messages`, `/messages/{id}`, `/api/messages/*`):** Booking-gated student–tutor chat with inbox unread dots, navbar unread badge, visibility-aware 5s polling, 20/min `RateLimiter`, plain-text sanitization, suspended-user blocking, and message reporting via `reports`.
+  - **Course Coupons (`/tutor/coupons`, `/admin/coupons`, `/api/checkout/{id}/coupon`):** Tutor own-course and admin global discount codes (`percent`/`fixed`), server-recomputed transactional checkout discounts with atomic `used_count`, 100%-off free enrollment, and preserved `UNIQUE(student_id, course_id)` idempotency.
+  - **Completion Certificates (`/certificate/{code}`):** Auto-issued `CHAR(16)` certificates with student notification upon 100% lesson completion, public verification page with "Valid" badge, and A4 landscape `@media print` Save-as-PDF layout.
 
 ---
 
@@ -239,11 +247,25 @@ With the local server running (`http://localhost:8000` or XAMPP Apache), verify 
 C:\xampp\php\php.exe tutorconnect/tests/course_access_test.php --base-url=http://localhost:8000
 ```
 
+1. **Import the additional feature migrations** (after `schema.sql`, `seed.sql`, `courses.sql`, `courses_seed.sql`, `verification.sql`, `verification_seed.sql`):
+   ```powershell
+   foreach ($sql in @('password_reset.sql','password_reset_seed.sql','course_reviews.sql','course_reviews_seed.sql','favorites.sql','favorites_seed.sql','reminders.sql','reminders_seed.sql','messages.sql','messages_seed.sql','coupons.sql','coupons_seed.sql','certificates.sql','certificates_seed.sql')) {
+     Get-Content "C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\$sql" -Raw | C:\xampp\mysql\bin\mysql.exe -u root
+   }
+   ```
+
 ### 1c. Verification, Trust & Location Security Test (CLI)
 Verify domain matching, single-use/expired email tokens, OTP attempt lockout & resend cooldown, `.exe`-as-`.jpg` & >5 MB upload blocking, private document 403 guards, student expiry search exclusion, unserved-area booking rejection, and `verified` flag synchronization:
 
 ```powershell
 C:\xampp\php\php.exe tutorconnect/tests/verification_test.php --base-url=http://localhost:8000
+```
+
+### 1d. New Features Security, Access, Rate-Limit & Accessibility Test (CLI)
+Verify every new route across password reset, course reviews, favorites, `.ics` calendar export, booking-based chat, course coupons, completion certificates, and accessibility invariants (logged-out, wrong role, wrong owner, missing CSRF, rate limits, and double-submit idempotency):
+
+```powershell
+C:\xampp\php\php.exe tutorconnect/tests/new_features_test.php --base-url=http://localhost:8000
 ```
 
 ### 2. Concurrent Double-Booking Test (20 Simultaneous Students)

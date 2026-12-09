@@ -33,12 +33,13 @@ This guide walks through every page in TutorConnect by role, describing what use
 - **As a logged-in Student:** Click **Book** on an open slot to open the booking confirmation modal (displaying date, time, and calculated price), then confirm to submit a booking request (`POST /api/bookings`). If another student booked the slot first, a friendly conflict toast appears and the slot is removed automatically.
 - **As a Guest:** Click **Login to book** to sign in first.
 
-### 1.4 Sign Up (`/signup`) & Log In (`/login`)
+### 1.4 Sign Up (`/signup`), Log In (`/login`), & Password Reset (`/forgot-password`)
 `[screenshot here]`
 
 **What the user can do:**
-- Register as either a **Student** or **Tutor** with client-side and server-side validation (name, unique email, password ≥8 chars).
+- Register as either a **Student** or **Tutor** with client-side and server-side validation (name, unique email, password ≥8 chars) and live password strength meter.
 - Log in with email and password (demo accounts are listed on the login card for testing). After 5 failed login attempts within 15 minutes, the login form displays a temporary lockout timer.
+- Click **Forgot password?** on `/login` to request a single-use 30-minute reset link (rate-limited to 3/hr per email+IP; logged to `storage/logs/mail.log` in dev) and set a new password on `/reset-password/{token}`, signing out other active sessions.
 
 ### 1.5 Browse Recorded Courses (`/courses`)
 `[screenshot here]`
@@ -100,12 +101,23 @@ This guide walks through every page in TutorConnect by role, describing what use
 - Review the DB-verified order summary (course, tutor, lesson count, price) and complete the clearly labeled **Simulated payment** form (no real charge; demo card inputs are never sent to the server).
 - View the confirmation receipt (unique `SIM-...` reference, amount paid, date) and click **Start learning**.
 
-### 3.3 My Courses (`/student/courses`) & Course Video Player (`/learn/{courseId}`)
+### 3.3 My Courses (`/student/courses`), Course Video Player (`/learn/{courseId}`), & Certificates (`/certificate/{code}`)
 `[screenshot here]`
 
 **What the user can do:**
 - View all enrolled courses with progress bars, pagination, and **Continue** buttons.
 - Watch lessons on the two-column `/learn/{courseId}` player (`controlsList="nodownload"` with HTTP Range seeking), switch lessons via Previous/Next or the sidebar list, toggle **Mark as complete** (updating the progress bar in place), resume the last opened lesson automatically, and use the 3-second cancelable auto-advance countdown.
+- Once at least 1 lesson is completed, post or edit a 1–5 star **Course Review** on `/courses/{id}` (visible in the 5–1 breakdown bars and **Top rated** catalog sort).
+- Once 100% of lessons are completed, a completion certificate is issued automatically with a notification and a **Download certificate** button on both the player and `/student/courses`; anyone can verify the public `/certificate/{code}` link and save an A4 landscape PDF via **Download / Save as PDF**.
+
+### 3.4 Saved Tutors & Courses (`/student/saved`), Calendar Export, & Booking Chat (`/messages`)
+`[screenshot here]`
+
+**What the user can do:**
+- Click the heart icon on any tutor or course card/detail page to bookmark favorites (guests are redirected to `/login` and returned automatically) and manage them under **Tutors** and **Courses** tabs on `/student/saved`.
+- On `/student/dashboard` (including the top **Next session** countdown hero card) and `/tutor/dashboard`, click **Add to calendar** on any confirmed session to download a `.ics` file with a 30-minute reminder.
+- Click **Message tutor** on any pending, confirmed, or completed booking card to chat in `/messages/{id}` (auto-scrolling bubbles, 5-second visibility-aware polling, navbar unread count badge, and **Report** button on partner messages).
+- Apply tutor or admin **Coupon codes** on `/checkout/{courseId}` to preview server-validated discounts or enroll for free with a 100%-off coupon.
 
 ---
 
@@ -206,9 +218,11 @@ This guide walks through every page in TutorConnect by role, describing what use
 - Search all users by name or email, filter by Role (`Student`, `Tutor`, `Admin`) and Status (`Active`, `Suspended`), and browse 10 users per page.
 - Click **Suspend** or **Reactivate** on student/tutor accounts via a confirmation modal (admin accounts are protected from suspension; suspended users are automatically logged out on their next request).
 
-### 5.4 Subject Management (`/admin/subjects`)
+### 5.4 Subject Management (`/admin/subjects`) & Global Coupons (`/admin/coupons`, `/tutor/coupons`)
 `[screenshot here]`
 
 **What the user can do:**
 - Add new subjects with case-insensitive unique-name validation.
 - View how many tutors use each subject, **Rename** subjects via modal, **Enable / Disable** subjects in place, or **Delete** unused subjects (subjects currently assigned to tutors show *"Subject is in use, disable it instead"*).
+- **Admins (`/admin/coupons`):** Create global (`Scope: Global`) or course-specific percentage/fixed coupons with optional max-use limits and expiry dates, toggle active status, or delete coupons.
+- **Tutors (`/tutor/coupons`):** Create, toggle, and delete discount coupons scoped strictly to their own paid courses, and track completion steps in the **Profile strength** card on `/tutor/dashboard`.

@@ -59,7 +59,7 @@ $oldEmail = old('email');
                     </div>
 
                     <?php if ($submitted): ?>
-                        <div class="alert tc-alert tc-alert-success mb-4" role="status" id="forgotGenericNotice">
+                        <div class="alert tc-alert tc-alert-success mb-4" role="status" aria-live="polite" id="forgotGenericNotice">
                             <i class="bi bi-envelope-check-fill tc-alert-icon" aria-hidden="true"></i>
                             <div class="tc-alert-body">
                                 <div class="fw-semibold mb-1">Check your inbox</div>

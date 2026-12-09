@@ -230,6 +230,32 @@ Per-student lesson completion records.
 | `GET /admin/institutions`, `/api/admin/institutions*` | Admin | Institutions directory CRUD with domain validation |
 | `GET /admin/locations`, `/api/admin/locations*` | Admin | Division → District → Area tree CRUD |
 
+### 2.17 Additional Feature Tables & Migrations
+
+- **`database/password_reset.sql`:** Adds `users.session_version INT UNSIGNED DEFAULT 1` and `password_resets(id, user_id FK, token_hash CHAR(64) UNIQUE, expires_at, used_at, created_at)`.
+- **`database/course_reviews.sql`:** Adds `courses.rating_avg DECIMAL(3,2)`, `courses.rating_count INT UNSIGNED`, and `course_reviews(id, course_id FK, student_id FK, rating TINYINT, comment VARCHAR(500), created_at, updated_at; UNIQUE(course_id, student_id))`.
+- **`database/favorites.sql`:** Adds `favorites(id, user_id FK, type ENUM('tutor','course'), target_id, created_at; UNIQUE(user_id, type, target_id))`.
+- **`database/reminders.sql`:** Adds `bookings.reminder_24h_sent DATETIME NULL`, `bookings.reminder_1h_sent DATETIME NULL`, and `idx_bookings_reminders (status, reminder_24h_sent, reminder_1h_sent)`.
+- **`database/messages.sql`:** Adds `conversations(id, student_id FK, tutor_id FK, last_message_at, created_at; UNIQUE(student_id, tutor_id))`, `messages(id, conversation_id FK, sender_id FK, body VARCHAR(1000), read_at, created_at; INDEX(conversation_id, id))`, and `reports.message_id INT UNSIGNED NULL FK -> messages(id)`.
+- **`database/coupons.sql`:** Adds `coupons(id, code VARCHAR(30) UNIQUE, type ENUM('percent','fixed'), value DECIMAL(8,2), course_id NULL FK, max_uses NULL, used_count, expires_at NULL, active, created_by FK, created_at)`.
+- **`database/certificates.sql`:** Adds `certificates(id, enrollment_id UNIQUE FK -> enrollments.id, code CHAR(16) UNIQUE, issued_at)`.
+
+### 2.18 Additional Feature Routes & CLI Scripts
+
+| Method & Route | Role / Access | Description |
+|---|---|---|
+| `GET/POST /forgot-password`, `GET/POST /reset-password/{token}` | Public | Non-enumerating password reset (3/hr `RateLimiter`, 30-min SHA-256 single-use token, `session_version` bump) |
+| `GET /api/courses/{id}/reviews`, `POST /api/courses/{id}/review` | Public / Enrolled Student (>=1 lesson) | Paginated course reviews, 5–1 breakdown, transactional upsert & `courses.rating_avg`/`rating_count` recompute |
+| `GET /student/saved`, `POST /api/favorites/toggle` | Student | Saved tutors & courses tabs + optimistic heart bookmark toggle |
+| `GET /bookings/{id}/calendar.ics` | Booking participant (confirmed only) | Valid RFC 5545 `.ics` download with UTC `DTSTART`/`DTEND`, meeting link/venue, and 30-min `VALARM` |
+| `GET /messages`, `POST /messages/start`, `GET /messages/{id}` | Active Student / Tutor | Booking-gated inbox with unread dots and auto-scrolling chat thread |
+| `GET /api/messages/{id}?after=`, `POST /api/messages/{id}`, `POST /api/messages/{msgId}/report`, `GET /api/messages/unread-count` | Active Conversation Participant | Visibility-aware 5s polling, 20/min `RateLimiter`, plain-text sanitization, and `reports` message reporting |
+| `GET /tutor/coupons`, `POST /api/tutor/coupons[/{id}/toggle\|delete]` | Tutor (own paid courses) | Tutor course coupon manager (global & foreign courses blocked `403`) |
+| `GET /admin/coupons`, `POST /api/admin/coupons[/{id}/toggle\|delete]` | Admin | Global (`course_id = NULL`) and course-specific coupon manager |
+| `POST /api/checkout/{courseId}/coupon`, `POST /api/checkout/{courseId}/pay` | Student | Server-validated coupon preview + DB-recomputed transactional checkout with `FOR UPDATE` atomic `used_count`, 100%-off free enrollment, and `UNIQUE(student_id, course_id)` idempotency |
+| `GET /certificate/{code}` | Public | Certificate verification page ("Valid" badge, student/course/tutor/date) + A4 landscape `@media print` Save-as-PDF layout |
+| `cli/send_reminders.php` | CLI only | Cron / Task Scheduler script sending 24h & 1h in-app + `Mailer` reminders to both booking parties without duplicates |
+
 ---
 
 ## 3. Entity-Relationship (ER) Diagram
@@ -265,5 +291,8 @@ Per-student lesson completion records.
 6. **Verify installation via CLI tests:**
    ```powershell
    C:\xampp\php\php.exe tutorconnect/tests/run_tests.php
+   C:\xampp\php\php.exe tutorconnect/tests/course_access_test.php --base-url=http://localhost:8000
+   C:\xampp\php\php.exe tutorconnect/tests/verification_test.php --base-url=http://localhost:8000
+   C:\xampp\php\php.exe tutorconnect/tests/new_features_test.php --base-url=http://localhost:8000
    C:\xampp\php\php.exe tutorconnect/tests/concurrency_test.php --base-url=http://localhost/Tutor-Booking-System/tutorconnect/public --cleanup
    ```

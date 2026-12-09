@@ -194,7 +194,11 @@ try {
     $noCsrf = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieNoyon, ['Accept: application/json'], '{}');
     check($noCsrf['status'] === 419, 'POST /api/courses/2/enroll without CSRF token -> 419', "got {$noCsrf['status']}");
 
-    // 6. Price tampering at checkout: client sends price=0.01, server must charge DB price (39.00)
+    // 6. Price tampering at checkout: client sends price=0.01, server must charge authoritative DB price
+    $dbCourse4PriceStmt = $pdo->prepare('SELECT price FROM courses WHERE id = 4 LIMIT 1');
+    $dbCourse4PriceStmt->execute();
+    $expectedCourse4Price = round((float) $dbCourse4PriceStmt->fetchColumn(), 2);
+
     $tamperRes = httpReq(
         $baseUrl . '/api/checkout/4/pay',
         'POST',
@@ -206,8 +210,8 @@ try {
     $paidAmount = (float) ($tamperJson['data']['amount'] ?? 0);
     $firstPaidEnrollmentId = (int) ($tamperJson['data']['enrollment_id'] ?? 0);
     check(
-        $tamperRes['status'] === 200 && abs($paidAmount - 39.00) < 0.001 && $firstPaidEnrollmentId > 0,
-        'Price tampering blocked: forged $0.01 ignored, DB price $39.00 recorded',
+        $tamperRes['status'] === 200 && abs($paidAmount - $expectedCourse4Price) < 0.001 && $firstPaidEnrollmentId > 0,
+        "Price tampering blocked: forged 0.01 ignored, DB price {$expectedCourse4Price} recorded",
         "status={$tamperRes['status']} amount={$paidAmount}"
     );
 
@@ -220,8 +224,11 @@ try {
         "status={$repeatPaid['status']}"
     );
 
-    $free1 = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
-    $free2 = httpReq($baseUrl . '/api/courses/2/enroll', 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
+    $freeCourseStmt = $pdo->prepare("SELECT id FROM courses WHERE status = 'published' AND price = 0 ORDER BY id ASC LIMIT 1");
+    $freeCourseStmt->execute();
+    $freeCourseId = (int) $freeCourseStmt->fetchColumn();
+    $free1 = httpReq($baseUrl . "/api/courses/{$freeCourseId}/enroll", 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
+    $free2 = httpReq($baseUrl . "/api/courses/{$freeCourseId}/enroll", 'POST', $cookieNoyon, $noyonJsonHeaders, '{}');
     $free1Json = json_decode($free1['body'], true);
     $free2Json = json_decode($free2['body'], true);
     check(
