@@ -495,7 +495,7 @@ $gateNotice = is_string($gateNotice ?? null) ? $gateNotice : null;
                                     >
                                 </div>
                                 <div class="invalid-feedback tc-field-error" id="tutorRateError"><?= e($errors['hourly_rate'] ?? '') ?></div>
-                                <div class="form-text">Between <?= e(money($minRate)) ?> and <?= e(money($maxRate)) ?> for an optional 1-hour trial session. Manage 12 &amp; 15 class monthly pricing on <a href="<?= e(url('tutor/plans')) ?>">Monthly Plans</a>.</div>
+                                <div class="form-text">Between <?= money_html($minRate) ?> and <?= money_html($maxRate) ?> for an optional 1-hour trial session. Manage 12 &amp; 15 class monthly pricing on <a href="<?= e(url('tutor/plans')) ?>">Monthly Plans</a>.</div>
                             </div>
                         </div>
                     </div>

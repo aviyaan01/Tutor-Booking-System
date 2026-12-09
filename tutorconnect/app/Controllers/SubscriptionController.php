@@ -228,12 +228,37 @@ class SubscriptionController extends Controller
      */
     public function checkout(string $id): void
     {
-        $student = $this->requireRole(['student'], false);
-
         if (!ctype_digit($id) || (int) $id <= 0) {
             http_response_code(404);
             $pageTitle = 'Checkout Not Found';
             require dirname(__DIR__) . '/Views/errors/404.php';
+            return;
+        }
+
+        $sessionUser = Session::user();
+        if (!$sessionUser || empty($sessionUser['id'])) {
+            $this->renderCheckoutBlocked(401, [
+                'blockedIcon' => 'bi-box-arrow-in-right',
+                'blockedTitle' => 'Log in to continue',
+                'blockedMessage' => 'Sign in with the student account that reserved this schedule to complete payment.',
+                'blockedActionLabel' => 'Log in',
+                'blockedActionHref' => url('login?next=' . rawurlencode(url('subscribe/checkout/' . (int) $id))),
+                'blockedSecondaryLabel' => 'Browse tutors',
+                'blockedSecondaryHref' => url('tutors'),
+            ]);
+            return;
+        }
+
+        $student = $this->requireLogin(false);
+        if (($student['role'] ?? '') !== 'student') {
+            $role = (string) ($student['role'] ?? '');
+            $this->renderCheckoutBlocked(403, [
+                'blockedIcon' => 'bi-mortarboard',
+                'blockedTitle' => 'Only students can subscribe',
+                'blockedMessage' => 'Monthly plan checkout is available to student accounts.',
+                'blockedActionLabel' => 'Go to my dashboard',
+                'blockedActionHref' => url($role === 'admin' ? 'admin' : 'tutor/dashboard'),
+            ]);
             return;
         }
 
@@ -254,8 +279,17 @@ class SubscriptionController extends Controller
                 return;
             }
 
-            if (($sub['status'] ?? '') === 'active') {
-                $this->redirect('subscribe/checkout/' . (int) $sub['id'] . '/success');
+            if (in_array((string) ($sub['status'] ?? ''), ['active', 'completed'], true)) {
+                $this->renderCheckoutBlocked(200, [
+                    'blockedIcon' => 'bi-check-circle-fill',
+                    'blockedTitle' => 'This plan is already active',
+                    'blockedMessage' => 'Payment for this monthly plan was already received, so there is nothing more to pay.',
+                    'blockedActionLabel' => 'Open my subscription',
+                    'blockedActionHref' => url('student/subscriptions'),
+                    'blockedSecondaryLabel' => 'View receipt',
+                    'blockedSecondaryHref' => url('subscribe/checkout/' . (int) $sub['id'] . '/success'),
+                ]);
+                return;
             }
 
             $this->render('subscriptions/checkout', [
@@ -267,6 +301,17 @@ class SubscriptionController extends Controller
             log_error('SubscriptionController::checkout failed', $e);
             $this->render('errors/500', ['pageTitle' => 'Error']);
         }
+    }
+
+    /**
+     * Render the friendly checkout gate page (reuses the actionable error component).
+     *
+     * @param array<string, mixed> $data
+     */
+    private function renderCheckoutBlocked(int $status, array $data): void
+    {
+        http_response_code($status);
+        $this->render('checkout/blocked', array_merge(['pageTitle' => 'Checkout', 'blockedTone' => 'info'], $data));
     }
 
     /**

@@ -80,7 +80,7 @@ $sessionBadgeMap = [
                             </div>
                             <div class="small text-muted">
                                 <?= $total ?> classes / month &middot; <?= (int) $sub['session_minutes'] ?> min each &middot;
-                                <strong class="tc-currency"><?= e(money((float) $sub['price'])) ?></strong> &middot;
+                                <strong class="tc-currency"><?= money_html((float) $sub['price']) ?></strong> &middot;
                                 <?= e((string) $sub['start_date']) ?> &rarr; <?= e((string) $sub['end_date']) ?>
                             </div>
                         </div>

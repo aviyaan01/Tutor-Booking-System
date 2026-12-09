@@ -26,7 +26,7 @@ $paragraphs = preg_split('/\R{2,}/', trim($bodyText)) ?: [];
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title><?= $esc($heading) ?></title>
 </head>
-<body style="margin:0;padding:0;background-color:#FAF6EF;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#12343B;">
+<body style="margin:0;padding:0;background-color:#FAF6EF;font-family:Inter,'Noto Sans Bengali','Nirmala UI',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#12343B;font-variant-numeric:tabular-nums;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF6EF;padding:32px 16px;">
     <tr>
       <td align="center">

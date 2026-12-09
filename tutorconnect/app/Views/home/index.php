@@ -300,7 +300,7 @@ $makeInitials = static function (string $name): string {
                             <div class="tc-tutor-price tc-price-pill">
                                 <?php if ($minMonthly !== null && $minMonthly > 0): ?>
                                     <span class="tc-tutor-price-unit me-1">From</span>
-                                    <span class="tc-tutor-price-value"><?= e(money($minMonthly)) ?></span>
+                                    <span class="tc-tutor-price-value"><?= money_html($minMonthly) ?></span>
                                     <span class="tc-tutor-price-unit">/ month</span>
                                 <?php else: ?>
                                     <span class="tc-tutor-price-unit fw-semibold">No plan yet</span>

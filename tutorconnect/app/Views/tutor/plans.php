@@ -116,7 +116,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                             <div class="invalid-feedback"><?= e($errors[$prefix . '_price'] ?? '') ?></div>
                         </div>
                         <div class="d-flex justify-content-between align-items-center mt-1 small">
-                            <span class="text-body-secondary">Range: <?= e(money(500)) ?> – <?= e(money(50000)) ?></span>
+                            <span class="text-body-secondary">Range: <?= money_html(500) ?> – <?= money_html(50000) ?></span>
                             <span
                                 class="fw-semibold text-primary js-per-class-helper"
                                 id="perClassHelper<?= $cpm ?>"

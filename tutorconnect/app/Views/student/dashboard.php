@@ -148,7 +148,7 @@ $activeSub = is_array($activeSubscription ?? null) ? $activeSubscription : null;
     </div>
     <div class="col-6 col-lg-3">
         <div class="tc-stat tc-stat-coral h-100">
-            <div class="tc-stat-value" id="statTotalSpent"><?= e(money($totalSpent)) ?></div>
+            <div class="tc-stat-value" id="statTotalSpent"><?= money_html($totalSpent) ?></div>
             <div class="tc-stat-label">Total spent</div>
         </div>
     </div>

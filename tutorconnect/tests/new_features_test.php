@@ -477,7 +477,8 @@ try {
     // =========================================================================
     $mainView = (string) file_get_contents($rootDir . '/app/Views/layouts/main.php');
     $chatView = (string) file_get_contents($rootDir . '/app/Views/messages/show.php');
-    $checkoutView = (string) file_get_contents($rootDir . '/app/Views/checkout/show.php');
+    $checkoutView = (string) file_get_contents($rootDir . '/app/Views/checkout/show.php')
+        . (string) file_get_contents($rootDir . '/app/Views/partials/checkout_summary.php');
     $resetView = (string) file_get_contents($rootDir . '/app/Views/auth/reset_password.php');
     $cssText = (string) file_get_contents($rootDir . '/public/assets/css/style.css');
 

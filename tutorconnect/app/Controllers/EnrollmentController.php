@@ -98,27 +98,71 @@ class EnrollmentController extends Controller
      */
     public function checkout(string $courseId): void
     {
-        $user = $this->requireRole(['student'], false);
-
+        // Course lookup first so unknown IDs are a plain 404 for everyone.
         $course = $this->findPublishedCourseOrAbort($courseId, false);
         if (!$course) {
             return;
         }
 
-        $studentId = (int) $user['id'];
         $cid = (int) $course['id'];
+        $sessionUser = \App\Core\Session::user();
+
+        if (!$sessionUser || empty($sessionUser['id'])) {
+            $this->renderCheckoutBlocked(401, [
+                'blockedIcon' => 'bi-box-arrow-in-right',
+                'blockedTitle' => 'Log in to continue',
+                'blockedMessage' => 'Sign in with your student account to enroll in this course.',
+                'blockedActionLabel' => 'Log in',
+                'blockedActionHref' => url('login?next=' . rawurlencode(url('checkout/' . $cid))),
+                'blockedSecondaryLabel' => 'Back to course',
+                'blockedSecondaryHref' => url('courses/' . $cid),
+            ]);
+            return;
+        }
+
+        $user = $this->requireLogin(false);
+        $studentId = (int) $user['id'];
+        $role = (string) ($user['role'] ?? '');
+        $dashboardUrl = url($role === 'admin' ? 'admin' : ($role === 'tutor' ? 'tutor/dashboard' : 'student/dashboard'));
 
         if ($studentId === (int) $course['tutor_id']) {
-            http_response_code(403);
-            $pageTitle = 'Forbidden';
-            require dirname(__DIR__) . '/Views/errors/403.php';
+            $this->renderCheckoutBlocked(403, [
+                'blockedIcon' => 'bi-person-badge',
+                'blockedTitle' => 'This is your course',
+                'blockedMessage' => 'You cannot buy your own course. You can edit it or review its lessons instead.',
+                'blockedActionLabel' => 'Manage my course',
+                'blockedActionHref' => url('tutor/courses/' . $cid . '/edit'),
+                'blockedSecondaryLabel' => 'Back to course',
+                'blockedSecondaryHref' => url('courses/' . $cid),
+            ]);
+            return;
+        }
+
+        if ($role !== 'student') {
+            $this->renderCheckoutBlocked(403, [
+                'blockedIcon' => 'bi-mortarboard',
+                'blockedTitle' => 'Only students can enroll',
+                'blockedMessage' => 'Course checkout is available to student accounts.',
+                'blockedActionLabel' => 'Go to my dashboard',
+                'blockedActionHref' => $dashboardUrl,
+                'blockedSecondaryLabel' => 'Back to course',
+                'blockedSecondaryHref' => url('courses/' . $cid),
+            ]);
             return;
         }
 
         try {
             if ((new Enrollment())->isEnrolled($studentId, $cid)) {
-                flash('info', 'You are already enrolled in this course.');
-                $this->redirect('checkout/' . $cid . '/success');
+                $this->renderCheckoutBlocked(200, [
+                    'blockedIcon' => 'bi-check-circle-fill',
+                    'blockedTitle' => "You're already enrolled",
+                    'blockedMessage' => 'You already have full access to this course, so there is nothing to pay.',
+                    'blockedActionLabel' => 'Go to my course',
+                    'blockedActionHref' => url('learn/' . $cid),
+                    'blockedSecondaryLabel' => 'View receipt',
+                    'blockedSecondaryHref' => url('checkout/' . $cid . '/success'),
+                ]);
+                return;
             }
 
             if ((float) ($course['price'] ?? 0) <= 0) {
@@ -133,6 +177,17 @@ class EnrollmentController extends Controller
             log_error('EnrollmentController::checkout failed', $e);
             $this->render('errors/500', ['pageTitle' => 'Error']);
         }
+    }
+
+    /**
+     * Render the friendly checkout gate page (reuses the actionable error component).
+     *
+     * @param array<string, mixed> $data
+     */
+    private function renderCheckoutBlocked(int $status, array $data): void
+    {
+        http_response_code($status);
+        $this->render('checkout/blocked', array_merge(['pageTitle' => 'Checkout', 'blockedTone' => 'info'], $data));
     }
 
     /**

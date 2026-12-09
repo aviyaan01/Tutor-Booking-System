@@ -176,7 +176,7 @@ foreach ($slotsByDate as $dayGroup) {
                         <?php if ($hasActivePlan): ?>
                             <div class="d-flex align-items-baseline gap-1">
                                 <span class="text-muted small fw-medium">From</span>
-                                <span class="tc-profile-price-value"><?= e(money((float) $cheapestPlan['price'])) ?></span>
+                                <span class="tc-profile-price-value"><?= money_html((float) $cheapestPlan['price']) ?></span>
                                 <span class="text-muted small fw-medium">/ month</span>
                             </div>
                         <?php else: ?>
@@ -184,7 +184,7 @@ foreach ($slotsByDate as $dayGroup) {
                         <?php endif; ?>
                         <?php if ($trialEnabled && $hourlyRate > 0): ?>
                             <div class="small text-body-secondary mt-1">
-                                Optional 1-hour trial: <strong><?= e(money($hourlyRate)) ?></strong>
+                                Optional 1-hour trial: <strong><?= money_html($hourlyRate) ?></strong>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -251,11 +251,11 @@ foreach ($slotsByDate as $dayGroup) {
                                         <div class="tc-info-tile h-100 flex-column align-items-start gap-2">
                                             <span class="tc-chip tc-chip-teal"><?= $pClasses ?> classes / month</span>
                                             <div class="d-flex align-items-baseline gap-1">
-                                                <span class="h4 fw-bold mb-0 tc-currency"><?= e(money($pPrice)) ?></span>
+                                                <span class="h4 fw-bold mb-0 tc-currency"><?= money_html($pPrice) ?></span>
                                                 <span class="small text-muted">/ month</span>
                                             </div>
                                             <div class="small text-body-secondary">
-                                                = <?= e(money($pPerClass)) ?> per class &middot; <?= $pMins ?> min each
+                                                = <?= money_html($pPerClass) ?> per class &middot; <?= $pMins ?> min each
                                             </div>
                                         </div>
                                     </div>
@@ -571,8 +571,8 @@ foreach ($slotsByDate as $dayGroup) {
                                                     <div class="small text-muted"><?= $pMins ?> min per class</div>
                                                 </div>
                                                 <div class="text-end flex-shrink-0">
-                                                    <div class="fw-bold tc-currency tc-plan-option-price"><?= e(money($pPrice)) ?></div>
-                                                    <div class="small tc-plan-per-class">= <?= e(money($pPerClass)) ?>/class</div>
+                                                    <div class="fw-bold tc-currency tc-plan-option-price"><?= money_html($pPrice) ?></div>
+                                                    <div class="small tc-plan-per-class">= <?= money_html($pPerClass) ?>/class</div>
                                                 </div>
                                             </div>
                                         </button>
@@ -730,7 +730,7 @@ foreach ($slotsByDate as $dayGroup) {
                             data-bs-target="#trialSessionModal"
                         >
                             <i class="bi bi-clock-history me-1" aria-hidden="true"></i>
-                            Want to try first? Book a 1-hour trial session (<?= e(money($hourlyRate)) ?>)
+                            Want to try first? Book a 1-hour trial session (<?= money_html($hourlyRate) ?>)
                         </button>
                     </div>
                 <?php endif; ?>
@@ -745,7 +745,7 @@ foreach ($slotsByDate as $dayGroup) {
         <div class="min-w-0">
             <div class="d-flex align-items-baseline gap-1">
                 <?php if ($hasActivePlan): ?>
-                    <span class="fw-bold fs-5 tc-currency" id="mobilePlanPrice"><?= e(money($defaultPlanPrice)) ?></span>
+                    <span class="fw-bold fs-5 tc-currency" id="mobilePlanPrice"><?= money_html($defaultPlanPrice) ?></span>
                     <span class="small text-muted">/ mo</span>
                 <?php else: ?>
                     <span class="fw-bold fs-6 text-muted" id="mobilePlanPrice">No plan yet</span>
@@ -776,7 +776,7 @@ foreach ($slotsByDate as $dayGroup) {
             <div class="modal-header">
                 <div>
                     <h2 class="modal-title tc-section-serif h5 mb-0" id="trialSessionModalLabel">1-hour trial session</h2>
-                    <div class="small text-muted"><?= e(money($hourlyRate)) ?> &middot; single session with <?= e($tutorName) ?></div>
+                    <div class="small text-muted"><?= money_html($hourlyRate) ?> &middot; single session with <?= e($tutorName) ?></div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -902,7 +902,7 @@ foreach ($slotsByDate as $dayGroup) {
                             <hr class="tc-divider my-3">
                             <div class="tc-booking-summary mb-3">
                                 <div class="small text-muted text-truncate" id="bookingSelectionSummary">Select a time slot above</div>
-                                <div class="fw-bold flex-shrink-0" id="bookingSelectionPrice"><?= e(money($hourlyRate)) ?></div>
+                                <div class="fw-bold flex-shrink-0" id="bookingSelectionPrice"><?= money_html($hourlyRate) ?></div>
                             </div>
                             <button type="button" id="requestBookingBtn" class="btn btn-primary w-100" disabled>Select a time slot</button>
                         <?php endif; ?>

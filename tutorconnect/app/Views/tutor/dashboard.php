@@ -173,15 +173,15 @@ $revSeries = is_array($subAna['revenue_per_day'] ?? null) ? $subAna['revenue_per
         <div class="col-6 col-lg-3">
             <div class="tc-video-meta-box rounded-3 p-3 h-100">
                 <div class="small text-muted mb-1">Net earnings (after <?= $commPct ?>%)</div>
-                <div class="h5 fw-bold mb-0 tc-currency" id="tutorSubNetTotal"><?= e(money($netTotal)) ?></div>
-                <div class="small text-muted mt-1">Gross: <?= e(money($grossTotal)) ?></div>
+                <div class="h5 fw-bold mb-0 tc-currency" id="tutorSubNetTotal"><?= money_html($netTotal) ?></div>
+                <div class="small text-muted mt-1">Gross: <?= money_html($grossTotal) ?></div>
             </div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="tc-video-meta-box rounded-3 p-3 h-100">
                 <div class="small text-muted mb-1">This month (net)</div>
-                <div class="h5 fw-bold mb-0 tc-currency" id="tutorSubThisMonth"><?= e(money($thisMonthNet)) ?></div>
-                <div class="small text-muted mt-1">Last month: <?= e(money($lastMonthNet)) ?></div>
+                <div class="h5 fw-bold mb-0 tc-currency" id="tutorSubThisMonth"><?= money_html($thisMonthNet) ?></div>
+                <div class="small text-muted mt-1">Last month: <?= money_html($lastMonthNet) ?></div>
             </div>
         </div>
         <div class="col-6 col-lg-3">
@@ -325,7 +325,7 @@ $ringDashOffset = number_format($ringCircumference * (1 - ($strengthPercent / 10
                 class="tc-stat-value"
                 id="statTotalEarnings"
                 data-total-earnings="<?= e(number_format($totalEarnings, 2, '.', '')) ?>"
-            ><?= e(money($totalEarnings)) ?></div>
+            ><?= money_html($totalEarnings) ?></div>
             <div class="tc-stat-label">Total earnings</div>
         </div>
     </div>

@@ -38,6 +38,9 @@ $isFree = ($price <= 0);
 $priceLabel = $isFree
     ? 'Free'
     : money($price);
+$priceHtml = $isFree
+    ? 'Free'
+    : money_html($price);
 
 $lessonCount = count($lessons);
 $totalDurationSec = (int) ($course['total_duration'] ?? 0);
@@ -96,7 +99,7 @@ $formatLessonDuration = static function (?int $seconds): string {
                     </div>
                 <?php endif; ?>
                 <span class="tc-badge <?= $isFree ? 'tc-badge-confirmed' : 'tc-badge-coral' ?> tc-course-status-pill position-absolute top-0 end-0 m-3">
-                    <?= e($priceLabel) ?>
+                    <?= $priceHtml ?>
                 </span>
             </div>
 
@@ -448,7 +451,7 @@ $formatLessonDuration = static function (?int $seconds): string {
             <div class="d-flex align-items-baseline justify-content-between gap-2 mb-3">
                 <div>
                     <span class="display-6 fw-bold <?= $isFree ? 'tc-price-free' : 'tc-price-paid' ?>">
-                        <?= e($priceLabel) ?>
+                        <?= $priceHtml ?>
                     </span>
                     <?php if (!$isFree): ?>
                         <span class="small text-body-secondary ms-1">one-time</span>
@@ -513,7 +516,7 @@ $formatLessonDuration = static function (?int $seconds): string {
                     </button>
                 <?php else: ?>
                     <a href="<?= e(url('checkout/' . $courseId)) ?>" id="buyCourseBtn" class="btn btn-primary btn-lg w-100 mb-3">
-                        <i class="bi bi-bag-check me-1" aria-hidden="true"></i>Buy now &mdash; <?= e($priceLabel) ?>
+                        <i class="bi bi-bag-check me-1" aria-hidden="true"></i>Buy now &mdash; <?= $priceHtml ?>
                     </a>
                 <?php endif; ?>
             <?php else: ?>

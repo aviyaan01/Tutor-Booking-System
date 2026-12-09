@@ -209,7 +209,7 @@ $rejectReason = $isEdit ? trim((string) ($course['reject_reason'] ?? '')) : '';
                         </div>
                     </div>
                     <div id="coursePriceHelp" class="form-text">
-                        Set between <?= e(money(1)) ?> and <?= e(money($maxCoursePrice)) ?> for paid courses, or switch to Free (<?= e(money(0)) ?>).
+                        Set between <?= money_html(1) ?> and <?= money_html($maxCoursePrice) ?> for paid courses, or switch to Free (<?= money_html(0) ?>).
                     </div>
                 </div>
             </div>

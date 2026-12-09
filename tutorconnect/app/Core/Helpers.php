@@ -38,6 +38,20 @@ if (!function_exists('money')) {
     }
 }
 
+if (!function_exists('money_html')) {
+    /**
+     * money() wrapped in <span class="tc-money"> so the currency symbol and digits always render
+     * with a font stack that contains the Taka glyph (see .tc-money in style.css). Output is HTML-safe.
+     */
+    function money_html(float $amount, string $extraClass = ''): string
+    {
+        $cls = trim('tc-money ' . $extraClass);
+        return '<span class="' . htmlspecialchars($cls, ENT_QUOTES, 'UTF-8') . '">'
+            . htmlspecialchars(money($amount), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+            . '</span>';
+    }
+}
+
 if (!function_exists('e')) {
     /**
      * Escape output for safe HTML rendering.

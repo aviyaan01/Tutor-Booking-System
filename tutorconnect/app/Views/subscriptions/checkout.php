@@ -1,8 +1,9 @@
 <?php
 /**
- * Monthly Subscription Checkout Page (GET /subscribe/checkout/{id}).
- * Price and dates are read strictly from the database.
- * Card inputs have no name attributes and are never submitted to the server.
+ * Monthly subscription checkout (GET /subscribe/checkout/{id}).
+ * Layout + behaviour are shared with /checkout/{courseId} via partials/checkout_summary.php,
+ * partials/checkout_payment_form.php and public/assets/js/checkout.js.
+ * Price and dates are read from the database; card inputs have no name attribute and are never submitted.
  */
 
 $sub = $subscription ?? [];
@@ -13,11 +14,12 @@ $classesTotal = (int) ($sub['classes_total'] ?? 12);
 $sessionMinutes = (int) ($sub['session_minutes'] ?? 60);
 $price = (float) ($sub['price'] ?? 0);
 $perClass = (float) ($sub['per_class_price'] ?? 0);
-$priceFormatted = money($price);
 $status = (string) ($sub['status'] ?? 'pending_payment');
 $sessions = is_array($sub['sessions'] ?? null) ? $sub['sessions'] : [];
 $ttlMinutes = (int) ($ttlMinutes ?? 15);
 $isExpired = ($status === 'expired' || $status === 'cancelled');
+$startDate = (string) ($sub['start_date'] ?? '');
+$endDate = (string) ($sub['end_date'] ?? '');
 ?>
 
 <div class="mb-3">
@@ -49,117 +51,32 @@ $isExpired = ($status === 'expired' || $status === 'cancelled');
         </a>
     </div>
 <?php else: ?>
+    <?php
+    $csTitle = $classesTotal . ' classes / month';
+    $csTutorName = $tutorName;
+    $csThumbUrl = '';
+    $csAvatarUrl = !empty($sub['tutor_avatar']) ? upload_url((string) $sub['tutor_avatar']) : '';
+    $csInitialText = $tutorName;
+    $csRound = true;
+    $csMeta = [
+        ['icon' => 'bi-clock', 'text' => $classesTotal . ' classes, ' . $sessionMinutes . ' min each'],
+        ['icon' => 'bi-tag', 'text' => money($perClass) . ' per class'],
+    ];
+    $csDateRange = $startDate !== '' ? $startDate . ' → ' . $endDate . ' (GMT+6)' : '';
+    $csRows = [
+        ['label' => 'Monthly plan', 'html' => money_html($price)],
+    ];
+    $csFee = 0.0;
+    $csTotal = $price;
+    $csCoupon = false;
+    ?>
     <div class="row g-4 align-items-start">
-        <!-- Left: Card Payment Form -->
-        <div class="col-12 col-lg-7">
-            <div class="tc-card p-4">
-                <h2 class="h5 fw-bold mb-3">Payment details</h2>
+        <div class="col-12 col-lg-5 order-1 order-lg-2">
+            <?php require dirname(__DIR__) . '/partials/checkout_summary.php'; ?>
 
-                <div id="subPayError" class="alert alert-danger py-2 px-3 small mb-3 d-none" role="alert" aria-live="polite"></div>
-
-                <form
-                    id="subscriptionCheckoutForm"
-                    data-subscription-id="<?= $subId ?>"
-                    data-pay-url="<?= e(url('api/subscriptions/' . $subId . '/pay')) ?>"
-                    novalidate
-                >
-                    <div class="mb-3">
-                        <label for="simSubCardName" class="form-label fw-medium">Cardholder name</label>
-                        <input
-                            type="text"
-                            id="simSubCardName"
-                            class="form-control tc-touch-input"
-                            placeholder="Full name on card"
-                            autocomplete="off"
-                            required
-                        >
-                        <div class="invalid-feedback">Please enter the cardholder name.</div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="simSubCardNumber" class="form-label fw-medium">Card number</label>
-                        <div class="input-group">
-                            <span class="input-group-text" aria-hidden="true"><i class="bi bi-credit-card"></i></span>
-                            <input
-                                type="text"
-                                id="simSubCardNumber"
-                                class="form-control tc-touch-input"
-                                inputmode="numeric"
-                                maxlength="19"
-                                placeholder="0000 0000 0000 0000"
-                                autocomplete="off"
-                                required
-                            >
-                            <div class="invalid-feedback">Enter a valid 16-digit card number.</div>
-                        </div>
-                    </div>
-
-                    <div class="row g-3 mb-4">
-                        <div class="col-6">
-                            <label for="simSubCardExpiry" class="form-label fw-medium">Expiry (MM/YY)</label>
-                            <input
-                                type="text"
-                                id="simSubCardExpiry"
-                                class="form-control tc-touch-input"
-                                inputmode="numeric"
-                                maxlength="5"
-                                placeholder="12/28"
-                                autocomplete="off"
-                                required
-                            >
-                            <div class="invalid-feedback">Enter MM/YY (e.g. 12/28).</div>
-                        </div>
-                        <div class="col-6">
-                            <label for="simSubCardCvc" class="form-label fw-medium">CVC</label>
-                            <input
-                                type="text"
-                                id="simSubCardCvc"
-                                class="form-control tc-touch-input"
-                                inputmode="numeric"
-                                maxlength="4"
-                                placeholder="123"
-                                autocomplete="off"
-                                required
-                            >
-                            <div class="invalid-feedback">Enter 3 or 4 digits.</div>
-                        </div>
-                    </div>
-
-                    <div class="d-grid gap-2">
-                        <button type="submit" id="subPayNowBtn" class="btn btn-primary btn-lg tc-touch-btn">
-                            <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>
-                            <span>Pay <?= e($priceFormatted) ?></span>
-                        </button>
-                        <?php if (function_exists('showPaymentTestNotice') && showPaymentTestNotice()): ?>
-                            <p class="small text-body-secondary text-center mb-0" id="subPaymentTestNotice">
-                                Test mode: no real money is charged.
-                            </p>
-                        <?php endif; ?>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Right: Order Summary (DB-verified price + exact reserved dates) -->
-        <div class="col-12 col-lg-5">
-            <aside class="tc-card p-4 tc-sticky-card" aria-label="Subscription summary">
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                    <h2 class="h5 fw-bold mb-0">Plan summary</h2>
-                    <span class="tc-chip-teal small"><?= $classesTotal ?> classes</span>
-                </div>
-
-                <div class="mb-3 pb-3 border-bottom">
-                    <div class="fw-bold"><?= e($tutorName) ?></div>
-                    <div class="small text-body-secondary">
-                        <?= $classesTotal ?> classes / month &middot; <?= $sessionMinutes ?> min each (= <?= e(money($perClass)) ?>/class)
-                    </div>
-                    <div class="small text-body-secondary mt-1">
-                        <?= e((string) ($sub['start_date'] ?? '')) ?> &rarr; <?= e((string) ($sub['end_date'] ?? '')) ?> (GMT+6)
-                    </div>
-                </div>
-
-                <div class="mb-3 pb-3 border-bottom">
-                    <div class="small fw-semibold mb-2">Reserved class dates (<?= count($sessions) ?>)</div>
+            <?php if (!empty($sessions)): ?>
+                <section class="tc-card p-4 mt-3" aria-labelledby="reservedDatesHeading">
+                    <h2 id="reservedDatesHeading" class="h6 fw-bold mb-2">Reserved class dates (<?= count($sessions) ?>)</h2>
                     <ul class="tc-review-dates-list list-unstyled mb-0">
                         <?php foreach ($sessions as $s): ?>
                             <li class="tc-review-date-item">
@@ -172,24 +89,23 @@ $isExpired = ($status === 'expired' || $status === 'cancelled');
                             </li>
                         <?php endforeach; ?>
                     </ul>
-                </div>
-
-                <div class="d-flex justify-content-between align-items-center mb-2 small text-body-secondary">
-                    <span>Monthly plan</span>
-                    <span><?= e($priceFormatted) ?></span>
-                </div>
-                <div class="d-flex justify-content-between align-items-center mb-3 small text-body-secondary">
-                    <span>Platform fee</span>
-                    <span><?= e(money(0)) ?></span>
-                </div>
-
-                <div class="d-flex justify-content-between align-items-baseline pt-3 border-top">
-                    <span class="fw-bold">Total</span>
-                    <span class="h4 fw-bold mb-0 tc-currency"><?= e($priceFormatted) ?></span>
-                </div>
-            </aside>
+                </section>
+            <?php endif; ?>
+        </div>
+        <div class="col-12 col-lg-7 order-2 order-lg-1">
+            <?php
+            $pfMode = 'subscription';
+            $pfPayPath = 'api/subscriptions/' . $subId . '/pay';
+            $pfCouponPath = '';
+            $pfTotal = $price;
+            $pfInstantText = 'Classes reserved for you';
+            $pfRestartUrl = url('tutors/' . $tutorId);
+            $pfRestartLabel = 'Choose a new schedule';
+            $pfAllowFree = false;
+            require dirname(__DIR__) . '/partials/checkout_payment_form.php';
+            ?>
         </div>
     </div>
 
-    <script src="<?= e(asset('js/subscription-checkout.js')) ?>"></script>
+    <script src="<?= e(asset('js/checkout.js')) ?>" defer></script>
 <?php endif; ?>
