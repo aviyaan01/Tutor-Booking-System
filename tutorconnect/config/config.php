@@ -59,6 +59,24 @@ if (!defined('BASE_URL')) {
 if (!defined('MAIL_DRIVER')) {
     define('MAIL_DRIVER', strtolower(trim((string) env('MAIL_DRIVER', 'log'))));
 }
+if (!defined('SMTP_HOST')) {
+    define('SMTP_HOST', trim((string) env('SMTP_HOST', '')));
+}
+if (!defined('SMTP_PORT')) {
+    define('SMTP_PORT', (int) env('SMTP_PORT', 587));
+}
+if (!defined('SMTP_USER')) {
+    define('SMTP_USER', trim((string) env('SMTP_USER', '')));
+}
+if (!defined('SMTP_PASS')) {
+    define('SMTP_PASS', (string) env('SMTP_PASS', ''));
+}
+if (!defined('SMTP_FROM')) {
+    define('SMTP_FROM', trim((string) env('SMTP_FROM', 'no-reply@tutorconnect.local')));
+}
+if (!defined('SMTP_SECURE')) {
+    define('SMTP_SECURE', strtolower(trim((string) env('SMTP_SECURE', 'tls'))));
+}
 if (!defined('CURRENCY_SYMBOL')) {
     define('CURRENCY_SYMBOL', (string) env('CURRENCY_SYMBOL', '৳'));
 }

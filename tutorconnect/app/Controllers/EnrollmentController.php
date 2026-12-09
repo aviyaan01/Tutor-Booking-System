@@ -364,6 +364,22 @@ class EnrollmentController extends Controller
             } catch (\Throwable $ne) {
                 log_error('EnrollmentController::apiPay notification failed', $ne);
             }
+
+            if (!empty($user['email'])) {
+                try {
+                    $courseUrl = rtrim((string) (defined('BASE_URL') ? BASE_URL : 'http://localhost:8000'), '/') . '/learn/' . $cid;
+                    (new \App\Services\Mailer())->sendTemplate(
+                        (string) $user['email'],
+                        'Enrollment confirmed: ' . (string) $course['title'],
+                        'You are enrolled!',
+                        "Hi {$user['name']},\n\nYou now have full access to \"{$course['title']}\".\nAmount paid: " . money($amountPaid) . ($reference !== '' ? "\nReceipt reference: {$reference}" : ''),
+                        'Start learning',
+                        $courseUrl
+                    );
+                } catch (\Throwable $me) {
+                    log_error('EnrollmentController::apiPay mail failed', $me);
+                }
+            }
         }
 
         $successUrl = url('checkout/' . $cid . '/success');

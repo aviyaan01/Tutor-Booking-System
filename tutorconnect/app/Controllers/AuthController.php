@@ -283,10 +283,13 @@ class AuthController extends Controller
                     . "If you did not request a password reset, you can safely ignore this email.\n\n"
                     . "— The " . APP_NAME . " Team";
 
-                (new Mailer())->send(
+                (new Mailer())->sendTemplate(
                     (string) $user['email'],
                     'Reset your ' . APP_NAME . ' password',
-                    $body
+                    'Reset your password',
+                    $body,
+                    'Reset password',
+                    $resetUrl
                 );
             }
 

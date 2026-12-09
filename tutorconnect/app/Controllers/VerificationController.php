@@ -205,7 +205,14 @@ class VerificationController extends Controller
                 . "{$fullLink}\n\n"
                 . "If you did not request this, you can safely ignore this message.\n";
 
-            (new Mailer())->send($email, $subject, $mailBody);
+            (new Mailer())->sendTemplate(
+                $email,
+                $subject,
+                'Verify your email address',
+                $mailBody,
+                'Verify email',
+                $fullLink
+            );
 
             $msg = $requiresAdminReview
                 ? 'Verification link sent to ' . maskEmail($email) . '. Your institution has no registered email domain, so an admin will review this after confirmation.'

@@ -591,6 +591,27 @@ class SubscriptionService
                 (int) $details['student_id'],
                 "Your monthly subscription with {$tutorName} ({$classesTotal} classes) is now active! Receipt: {$refStr}."
             ));
+
+            try {
+                $emailStmt = $this->db->prepare('SELECT email FROM users WHERE id = ? LIMIT 1');
+                $emailStmt->execute([(int) $details['student_id']]);
+                $studentEmail = trim((string) $emailStmt->fetchColumn());
+                if ($studentEmail !== '') {
+                    $baseUrl = rtrim((string) (defined('BASE_URL') ? BASE_URL : 'http://localhost:8000'), '/');
+                    (new Mailer())->sendTemplate(
+                        $studentEmail,
+                        'Monthly plan active — ' . $tutorName,
+                        'Your monthly plan is active!',
+                        "Hi {$studentName},\n\nAll {$classesTotal} classes with {$tutorName} ({$priceLabel}) are confirmed.\nReceipt reference: {$refStr}.",
+                        'View my monthly plan',
+                        "{$baseUrl}/student/subscriptions"
+                    );
+                }
+            } catch (\Throwable $me) {
+                if (function_exists('log_error')) {
+                    log_error('SubscriptionService::pay confirmation mail failed', $me);
+                }
+            }
         }
 
         return [
@@ -1203,10 +1224,16 @@ class SubscriptionService
                 $subject = 'Renew your monthly plan — TutorConnect';
                 $body = "Hi {$studentName},\n\n"
                     . "Your {$classesTotal}-class monthly plan with {$tutorName} ends on {$endDate}.\n"
-                    . "Renew with the same plan pre-selected here:\n{$renewLink}\n\n"
-                    . "— TutorConnect";
+                    . "Renew with the same plan pre-selected before your schedule expires.";
                 try {
-                    $mailer->send($studentEmail, $subject, $body);
+                    $mailer->sendTemplate(
+                        $studentEmail,
+                        $subject,
+                        'Renew your monthly plan',
+                        $body,
+                        'Renew same plan',
+                        $renewLink
+                    );
                 } catch (\Throwable $me) {
                     if (function_exists('log_error')) {
                         log_error('SubscriptionService::sendRenewalReminders mail failed', $me);
