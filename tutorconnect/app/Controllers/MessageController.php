@@ -42,14 +42,47 @@ class MessageController extends Controller
     }
 
     /**
-     * POST /messages/start — Start or open a conversation with a tutor (students with qualifying booking only).
+     * POST /messages/start — Start or open a conversation:
+     * - Active student -> any active verified tutor (supports pre-sales questions, max 3 msgs until tutor replies)
+     * - Active tutor -> active student who has an existing conversation, booking, or subscription with this tutor
      */
     public function start(): void
     {
         $this->requireCsrf(false);
         $user = $this->requireLogin(false);
+        $role = (string) ($user['role'] ?? '');
 
-        if (($user['role'] ?? '') !== 'student') {
+        if ($role === 'tutor') {
+            $studentId = $this->parsePositiveInt($this->input('student_id'));
+            if ($studentId === null) {
+                http_response_code(403);
+                $this->render('errors/403', ['pageTitle' => 'Forbidden']);
+                return;
+            }
+            try {
+                $student = (new User())->findById($studentId);
+                if (!$student || ($student['role'] ?? '') !== 'student' || ($student['status'] ?? '') !== 'active') {
+                    http_response_code(404);
+                    $this->render('errors/404', ['pageTitle' => 'Not Found']);
+                    return;
+                }
+                $convModel = new Conversation();
+                $existing = $convModel->findByPair($studentId, (int) $user['id']);
+                if (!$existing && !$convModel->hasBookingOrSubscription($studentId, (int) $user['id'])) {
+                    http_response_code(403);
+                    $this->render('errors/403', ['pageTitle' => 'Forbidden']);
+                    return;
+                }
+                $conv = $existing ?? $convModel->findOrCreateForStudent($studentId, (int) $user['id']);
+                $this->redirect('messages/' . (int) $conv['id']);
+            } catch (\Throwable $e) {
+                log_error('MessageController::start (tutor) failed', $e);
+                $this->render('errors/500', ['pageTitle' => 'Error']);
+            }
+            return;
+        }
+
+        if ($role !== 'student') {
             http_response_code(403);
             $this->render('errors/403', ['pageTitle' => 'Forbidden']);
             return;
@@ -77,12 +110,6 @@ class MessageController extends Controller
             }
 
             $convModel = new Conversation();
-            if (!$convModel->hasQualifyingBooking((int) $user['id'], $tutorId)) {
-                http_response_code(403);
-                $this->render('errors/403', ['pageTitle' => 'Forbidden']);
-                return;
-            }
-
             $conv = $convModel->findOrCreateForStudent((int) $user['id'], $tutorId);
             $this->redirect('messages/' . (int) $conv['id']);
         } catch (\Throwable $e) {
@@ -135,8 +162,8 @@ class MessageController extends Controller
                 'status' => $isStudent ? (string) $conv['tutor_status'] : (string) $conv['student_status'],
             ];
             $partnerActive = ($partner['status'] === 'active');
-            $hasBooking = $convModel->hasQualifyingBooking((int) $conv['student_id'], (int) $conv['tutor_id']);
-            $canSend = $partnerActive && $hasBooking;
+            $preSales = $convModel->preSalesStatus($convId, (int) $conv['student_id'], (int) $conv['tutor_id']);
+            $canSend = $partnerActive && (!$isStudent || $preSales['can_student_send']);
 
             $this->render('messages/show', [
                 'pageTitle' => 'Chat with ' . $partner['name'],
@@ -145,6 +172,8 @@ class MessageController extends Controller
                 'partner' => $partner,
                 'partnerActive' => $partnerActive,
                 'canSend' => $canSend,
+                'preSales' => $preSales,
+                'isStudentViewer' => $isStudent,
                 'currentUserId' => $userId,
                 'latestReadOwnId' => $latestReadOwnId,
             ]);
@@ -233,8 +262,14 @@ class MessageController extends Controller
                 $this->json(false, 'This user account is suspended. Messaging is disabled.', null, 403);
             }
 
-            if (!$convModel->hasQualifyingBooking((int) $conv['student_id'], (int) $conv['tutor_id'])) {
-                $this->json(false, 'A pending, confirmed, or completed booking is required to message.', null, 403);
+            $preSales = $convModel->preSalesStatus($convId, (int) $conv['student_id'], (int) $conv['tutor_id']);
+            if ($isStudent && !$preSales['can_student_send']) {
+                $this->json(
+                    false,
+                    'You have reached the 3-message pre-sales limit. Wait for the tutor to reply or subscribe to continue.',
+                    ['pre_sales' => $preSales],
+                    403
+                );
             }
 
             $rawText = (string) ($body['body'] ?? ($_POST['body'] ?? ''));

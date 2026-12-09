@@ -31,7 +31,7 @@ $maxFutureDate = date('Y-m-d', strtotime("+{$maxYears} years"));
 
 $headerEyebrow = 'Tutor settings';
 $headerTitle = 'Tutor profile';
-$headerSubtitle = 'Keep your identity, bio, teaching details, subjects, and hourly rate up to date for students.';
+$headerSubtitle = 'Keep your identity, bio, teaching details, subjects, and optional 1-hour trial rate up to date for students.';
 $headerActionLabel = 'Back to dashboard';
 $headerActionUrl = url('tutor/dashboard');
 $headerActionClass = 'btn btn-outline-primary';
@@ -478,7 +478,7 @@ $gateNotice = is_string($gateNotice ?? null) ? $gateNotice : null;
                                 $minRate = defined('MIN_HOURLY_RATE') ? (int) MIN_HOURLY_RATE : 100;
                                 $maxRate = defined('MAX_HOURLY_RATE') ? (int) MAX_HOURLY_RATE : 20000;
                                 ?>
-                                <label for="tutorRate" class="form-label small fw-semibold">Hourly rate (<?= e($currSym) ?>/hr)</label>
+                                <label for="tutorRate" class="form-label small fw-semibold">Optional 1-hour trial rate (<?= e($currSym) ?>)</label>
                                 <div class="input-group tc-input-group">
                                     <span class="input-group-text tc-input-icon tc-currency" aria-hidden="true"><?= e($currSym) ?></span>
                                     <input
@@ -495,7 +495,7 @@ $gateNotice = is_string($gateNotice ?? null) ? $gateNotice : null;
                                     >
                                 </div>
                                 <div class="invalid-feedback tc-field-error" id="tutorRateError"><?= e($errors['hourly_rate'] ?? '') ?></div>
-                                <div class="form-text">Between <?= e(money($minRate)) ?> and <?= e(money($maxRate)) ?>/hr. Used to calculate session totals based on slot duration.</div>
+                                <div class="form-text">Between <?= e(money($minRate)) ?> and <?= e(money($maxRate)) ?> for an optional 1-hour trial session. Manage 12 &amp; 15 class monthly pricing on <a href="<?= e(url('tutor/plans')) ?>">Monthly Plans</a>.</div>
                             </div>
                         </div>
                     </div>

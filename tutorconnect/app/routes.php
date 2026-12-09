@@ -18,6 +18,8 @@ $router->get('/courses', 'CourseController@index');
 $router->get('/courses/{id}', 'CourseController@show');
 $router->get('/checkout/{courseId}', 'EnrollmentController@checkout');
 $router->get('/checkout/{courseId}/success', 'EnrollmentController@success');
+$router->get('/subscribe/checkout/{id}', 'SubscriptionController@checkout');
+$router->get('/subscribe/checkout/{id}/success', 'SubscriptionController@success');
 $router->get('/certificate/{code}', 'CertificateController@show');
 
 // Protected video lesson streaming (access control handled in VideoController)
@@ -42,6 +44,7 @@ $router->post('/profile', 'ProfileController@update');
 $router->post('/profile/password', 'ProfileController@changePassword');
 $router->post('/profile/avatar', 'ProfileController@uploadAvatar');
 $router->get('/student/dashboard', 'StudentDashboardController@index');
+$router->get('/student/subscriptions', 'SubscriptionController@studentIndex');
 $router->get('/student/courses', 'LearningController@myCourses');
 $router->get('/student/saved', 'FavoriteController@index');
 $router->get('/learn/{courseId}', 'LearningController@player');
@@ -51,6 +54,7 @@ $router->get('/messages', 'MessageController@index');
 $router->post('/messages/start', 'MessageController@start');
 $router->get('/messages/{id}', 'MessageController@show');
 $router->get('/tutor/dashboard', 'TutorDashboardController@index');
+$router->get('/tutor/subscriptions', 'SubscriptionController@tutorIndex');
 $router->get('/tutor/profile', 'TutorDashboardController@showProfile');
 $router->post('/tutor/profile', 'TutorDashboardController@updateProfile');
 $router->post('/tutor/type', 'TutorDashboardController@saveType');
@@ -84,6 +88,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
+    $router->get('/tutors/{id}/open-times', 'TutorController@apiOpenTimes');
     $router->get('/tutors/{id}/subscription-preview', 'TutorController@apiSubscriptionPreview');
     $router->get('/locations', 'Api\LocationApiController@children');
     $router->get('/locations/search', 'Api\LocationApiController@search');
@@ -99,6 +104,11 @@ $router->group('/api', function (Router $router): void {
 
     $router->get('/bookings/history', 'Api\BookingApiController@history');
     $router->post('/bookings', 'Api\BookingApiController@create');
+    $router->post('/subscriptions', 'SubscriptionController@apiCreate');
+    $router->post('/subscriptions/{id}/pay', 'SubscriptionController@apiPay');
+    $router->post('/subscriptions/{id}/sessions/{bookingId}/complete', 'SubscriptionController@apiCompleteSession');
+    $router->post('/subscriptions/{id}/sessions/{bookingId}/reschedule', 'SubscriptionController@apiRescheduleSession');
+    $router->post('/subscriptions/{id}/cancel', 'SubscriptionController@apiCancel');
     $router->post('/bookings/{id}/confirm', 'Api\BookingApiController@confirm');
     $router->post('/bookings/{id}/reject', 'Api\BookingApiController@reject');
     $router->post('/bookings/{id}/complete', 'Api\BookingApiController@complete');

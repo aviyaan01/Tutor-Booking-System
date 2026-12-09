@@ -89,6 +89,16 @@ class AdminController extends Controller
             } catch (\Throwable $se) {
                 $stats['pending_subjects'] = 0;
             }
+            try {
+                $subStats = (new \App\Services\SubscriptionService())->getAdminAnalytics();
+                $stats['total_subscription_revenue'] = $subStats['total_subscription_revenue'];
+                $stats['active_subscriptions'] = $subStats['active_subscriptions'];
+                $stats['new_subscriptions_per_day'] = $subStats['new_subscriptions_per_day'];
+            } catch (\Throwable $subErr) {
+                $stats['total_subscription_revenue'] = 0.0;
+                $stats['active_subscriptions'] = 0;
+                $stats['new_subscriptions_per_day'] = [];
+            }
             $this->json(true, 'Stats loaded.', $stats, 200);
         } catch (\Throwable $e) {
             log_error('AdminController::apiStats failed', $e);

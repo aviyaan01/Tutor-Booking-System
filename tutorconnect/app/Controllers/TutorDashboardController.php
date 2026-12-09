@@ -18,6 +18,7 @@ use App\Models\TutorLocation;
 use App\Models\TutorProfile;
 use App\Models\User;
 use App\Services\FileUploader;
+use App\Services\SubscriptionService;
 use App\Services\VerificationStatus;
 use DateTimeImmutable;
 
@@ -83,6 +84,30 @@ class TutorDashboardController extends Controller
             log_error('TutorDashboardController::index failed to load dashboard', $e);
         }
 
+        $activeSubscriptions = [];
+        $subscriptionAnalytics = [
+            'commission_percent' => defined('COMMISSION_PERCENT') ? (int) COMMISSION_PERCENT : 10,
+            'gross_total' => 0.0,
+            'net_total' => 0.0,
+            'this_month_gross' => 0.0,
+            'this_month_net' => 0.0,
+            'last_month_gross' => 0.0,
+            'last_month_net' => 0.0,
+            'active_students' => 0,
+            'revenue_per_day' => [],
+        ];
+        try {
+            $subService = new SubscriptionService();
+            $allSubs = $subService->listForTutor((int) $tutor['id']);
+            $activeSubscriptions = array_values(array_filter(
+                $allSubs,
+                static fn (array $s): bool => ($s['status'] ?? '') === 'active'
+            ));
+            $subscriptionAnalytics = $subService->getTutorAnalytics((int) $tutor['id']);
+        } catch (\Throwable $se) {
+            $activeSubscriptions = [];
+        }
+
         $this->render('tutor/dashboard', [
             'pageTitle' => 'Tutor Dashboard',
             'user' => $tutor,
@@ -95,6 +120,8 @@ class TutorDashboardController extends Controller
             'pending' => $dashboard['pending'],
             'upcoming' => $dashboard['upcoming'],
             'past' => $dashboard['past'],
+            'activeSubscriptions' => $activeSubscriptions,
+            'subscriptionAnalytics' => $subscriptionAnalytics,
         ]);
     }
 

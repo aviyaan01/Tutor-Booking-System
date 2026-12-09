@@ -77,7 +77,9 @@ $formatMsgTime = static function (?string $utcStr): string {
                         <span class="badge text-bg-secondary">Suspended</span>
                     <?php endif; ?>
                 </div>
-                <div class="small text-body-secondary">Booking-verified conversation</div>
+                <div class="small text-body-secondary">
+                    <?= !empty($preSales['is_pre_sales']) ? 'Pre-sales inquiry' : 'Student–tutor conversation' ?>
+                </div>
             </div>
         </div>
     </header>
@@ -139,13 +141,30 @@ $formatMsgTime = static function (?string $utcStr): string {
 
     <!-- Compose form -->
     <footer class="tc-chat-footer">
+        <?php
+        $preSales = is_array($preSales ?? null) ? $preSales : ['is_pre_sales' => false, 'tutor_replied' => true, 'remaining' => null, 'can_student_send' => true];
+        $isStudentViewer = (bool) ($isStudentViewer ?? false);
+        ?>
+        <?php if ($canSend && $isStudentViewer && !empty($preSales['is_pre_sales']) && empty($preSales['tutor_replied']) && $preSales['remaining'] !== null): ?>
+            <div class="alert tc-alert tc-alert-info mb-2 py-2 px-3 small" role="status" id="preSalesBanner">
+                <i class="bi bi-chat-left-text tc-alert-icon" aria-hidden="true"></i>
+                <div class="tc-alert-body">
+                    <strong>Pre-sales question:</strong> You can send up to <strong><?= (int) $preSales['remaining'] ?></strong> more <?= (int) $preSales['remaining'] === 1 ? 'message' : 'messages' ?> until <?= e($partnerName) ?> replies.
+                </div>
+            </div>
+        <?php endif; ?>
         <?php if (!$canSend): ?>
             <div class="alert tc-alert tc-alert-warning mb-0 small" role="note" id="chatDisabledBanner">
                 <i class="bi bi-shield-exclamation tc-alert-icon" aria-hidden="true"></i>
                 <div class="tc-alert-body">
-                    <?= !$partnerActive
-                        ? 'This user account is suspended. Sending new messages is disabled.'
-                        : 'A pending, confirmed, or completed booking is required to send messages.' ?>
+                    <?php if (!$partnerActive): ?>
+                        This user account is suspended. Sending new messages is disabled.
+                    <?php elseif ($isStudentViewer && !empty($preSales['is_pre_sales']) && empty($preSales['tutor_replied'])): ?>
+                        You have sent all 3 pre-sales messages. Please wait for <?= e($partnerName) ?> to reply or
+                        <a href="<?= e(url('tutors/' . (int) ($conversation['tutor_id'] ?? 0) . '#monthlyPlanCard')) ?>" class="fw-semibold">choose a monthly plan</a>.
+                    <?php else: ?>
+                        Messaging is currently unavailable for this conversation.
+                    <?php endif; ?>
                 </div>
             </div>
         <?php else: ?>

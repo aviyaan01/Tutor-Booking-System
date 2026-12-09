@@ -61,13 +61,13 @@
 
     function validateRate() {
         const raw = (rateInput?.value || '').trim();
-        if (!raw) return setError(rateInput, rateErr, "Hourly rate can't be empty.");
+        if (!raw) return setError(rateInput, rateErr, "Trial session rate can't be empty.");
         const num = Number(raw);
         const minRate = Number(rateInput?.getAttribute('min') || '100');
         const maxRate = Number(rateInput?.getAttribute('max') || '20000');
         if (Number.isNaN(num) || num < minRate || num > maxRate) {
             const fmt = window.formatMoney ? window.formatMoney : (n) => `৳${n}`;
-            return setError(rateInput, rateErr, `Hourly rate must be between ${fmt(minRate)} and ${fmt(maxRate)}.`);
+            return setError(rateInput, rateErr, `Trial session rate must be between ${fmt(minRate)} and ${fmt(maxRate)}.`);
         }
         return setError(rateInput, rateErr, '');
     }

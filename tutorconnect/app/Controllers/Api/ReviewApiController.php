@@ -18,9 +18,11 @@ class ReviewApiController extends Controller
         $student = $this->requireRole(['student'], true);
 
         $rawBookingId = $this->input('booking_id');
+        $rawSubscriptionId = $this->input('subscription_id');
         $bookingId = $this->parsePositiveInt($rawBookingId);
-        if ($bookingId === null) {
-            $this->json(false, 'Please provide a valid booking_id.', null, 422);
+        $subscriptionId = $this->parsePositiveInt($rawSubscriptionId);
+        if ($bookingId === null && $subscriptionId === null) {
+            $this->json(false, 'Please provide a valid booking_id or subscription_id.', null, 422);
         }
 
         $rawRating = $this->input('rating');
@@ -40,25 +42,74 @@ class ReviewApiController extends Controller
         $commentToSave = $comment !== '' ? $comment : null;
 
         try {
-            $booking = (new Booking())->findById($bookingId);
-            if (!$booking) {
-                $this->json(false, 'Booking not found.', null, 404);
-            }
-
-            if ((int) $booking['student_id'] !== (int) $student['id']) {
-                $this->json(false, 'You are not authorized to review this booking.', null, 403);
-            }
-
-            if ((string) $booking['status'] !== 'completed') {
-                $this->json(false, 'Only completed bookings can be reviewed.', null, 409);
-            }
-
             $reviewModel = new Review();
-            if ($reviewModel->existsForBooking($bookingId)) {
-                $this->json(false, 'You have already reviewed this booking.', null, 409);
+            $pdo = \App\Core\Database::getConnection();
+
+            if ($subscriptionId !== null) {
+                $subStmt = $pdo->prepare(
+                    'SELECT id, student_id, tutor_id, status FROM subscriptions WHERE id = ? LIMIT 1'
+                );
+                $subStmt->execute([$subscriptionId]);
+                $sub = $subStmt->fetch();
+                if (!$sub) {
+                    $this->json(false, 'Subscription not found.', null, 404);
+                }
+                if ((int) $sub['student_id'] !== (int) $student['id']) {
+                    $this->json(false, 'You are not authorized to review this subscription.', null, 403);
+                }
+                if ((string) $sub['status'] !== 'completed') {
+                    $this->json(false, 'Only completed subscriptions can be reviewed.', null, 409);
+                }
+                if ($reviewModel->existsForSubscription($subscriptionId)) {
+                    $this->json(false, 'You have already reviewed this subscription.', null, 409);
+                }
+
+                $bkStmt = $pdo->prepare(
+                    "SELECT id FROM bookings WHERE subscription_id = ? AND status = 'completed' ORDER BY id DESC LIMIT 1"
+                );
+                $bkStmt->execute([$subscriptionId]);
+                $bookingId = (int) $bkStmt->fetchColumn();
+                if ($bookingId <= 0) {
+                    $this->json(false, 'No completed class found for this subscription.', null, 409);
+                }
+                $tutorId = (int) $sub['tutor_id'];
+            } else {
+                $booking = (new Booking())->findById($bookingId);
+                if (!$booking) {
+                    $this->json(false, 'Booking not found.', null, 404);
+                }
+
+                if ((int) $booking['student_id'] !== (int) $student['id']) {
+                    $this->json(false, 'You are not authorized to review this booking.', null, 403);
+                }
+
+                if ((string) $booking['status'] !== 'completed') {
+                    $this->json(false, 'Only completed bookings can be reviewed.', null, 409);
+                }
+
+                if ($reviewModel->existsForBooking($bookingId)) {
+                    $this->json(false, 'You have already reviewed this booking.', null, 409);
+                }
+
+                // If this booking belongs to a monthly subscription, enforce once-per-subscription review
+                $bkSubStmt = $pdo->prepare('SELECT subscription_id FROM bookings WHERE id = ? LIMIT 1');
+                $bkSubStmt->execute([$bookingId]);
+                $linkedSubId = (int) $bkSubStmt->fetchColumn();
+                if ($linkedSubId > 0) {
+                    $sStatusStmt = $pdo->prepare('SELECT status FROM subscriptions WHERE id = ? LIMIT 1');
+                    $sStatusStmt->execute([$linkedSubId]);
+                    if ((string) $sStatusStmt->fetchColumn() !== 'completed') {
+                        $this->json(false, 'You can review a monthly subscription once all classes are completed.', null, 409);
+                    }
+                    if ($reviewModel->existsForSubscription($linkedSubId)) {
+                        $this->json(false, 'You have already reviewed this subscription.', null, 409);
+                    }
+                    $subscriptionId = $linkedSubId;
+                }
+
+                $tutorId = (int) $booking['tutor_id'];
             }
 
-            $tutorId = (int) $booking['tutor_id'];
             $reviewId = $reviewModel->create($bookingId, (int) $student['id'], $tutorId, $rating, $commentToSave);
             $reviewModel->recalculateTutorRating($tutorId);
 
@@ -66,6 +117,7 @@ class ReviewApiController extends Controller
                 'review' => [
                     'id' => $reviewId,
                     'booking_id' => $bookingId,
+                    'subscription_id' => $subscriptionId,
                     'tutor_id' => $tutorId,
                     'rating' => $rating,
                     'comment' => $commentToSave,

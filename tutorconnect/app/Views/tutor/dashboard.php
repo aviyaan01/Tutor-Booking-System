@@ -89,6 +89,133 @@ require dirname(__DIR__) . '/partials/page-header.php';
 $nextSessionRole = 'tutor';
 require dirname(__DIR__) . '/partials/next_session_hero.php';
 
+$activeSubsList = is_array($activeSubscriptions ?? null) ? $activeSubscriptions : [];
+?>
+
+<!-- Tutor Active Monthly Subscriptions Card -->
+<section class="tc-card p-4 mb-4" aria-labelledby="tutorMonthlySubsHeading" id="tutorMonthlySubsCard">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <span class="tc-eyebrow mb-1">Monthly plans</span>
+            <h2 id="tutorMonthlySubsHeading" class="tc-section-serif h4 mb-0">
+                Active monthly subscriptions (<?= count($activeSubsList) ?>)
+            </h2>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="<?= e(url('tutor/plans')) ?>" class="btn btn-sm btn-outline-secondary">Edit plans</a>
+            <a href="<?= e(url('tutor/subscriptions')) ?>" class="btn btn-sm btn-outline-primary">
+                <span>View all</span>
+                <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+
+    <?php if (empty($activeSubsList)): ?>
+        <div class="p-3 rounded-3 tc-video-meta-box small text-body-secondary">
+            No active monthly students yet. Make sure your <a href="<?= e(url('tutor/plans')) ?>">monthly plans</a> and <a href="<?= e(url('tutor/availability')) ?>">weekly hours</a> are set up.
+        </div>
+    <?php else: ?>
+        <div class="row g-3">
+            <?php foreach (array_slice($activeSubsList, 0, 3) as $sub): ?>
+                <?php $sNext = is_array($sub['next_session'] ?? null) ? $sub['next_session'] : null; ?>
+                <div class="col-12 col-md-4">
+                    <div class="tc-video-meta-box rounded-3 p-3 h-100 d-flex flex-column justify-content-between gap-2">
+                        <div>
+                            <div class="fw-bold"><?= e((string) $sub['student_name']) ?></div>
+                            <div class="small text-muted mb-2">
+                                <?= (int) $sub['classes_completed'] ?> / <?= (int) $sub['classes_total'] ?> classes &middot; <?= (int) $sub['session_minutes'] ?> min
+                            </div>
+                            <div class="progress tc-sub-progress mb-2" role="progressbar" aria-valuenow="<?= (int) $sub['progress_pct'] ?>" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar bg-primary" style="width: <?= (int) $sub['progress_pct'] ?>%"></div>
+                            </div>
+                        </div>
+                        <div class="small text-body-secondary">
+                            <?php if ($sNext): ?>
+                                Next: <strong><?= e((string) $sNext['day_label']) ?></strong> at <?= e((string) $sNext['start_time']) ?>
+                            <?php else: ?>
+                                Ends <?= e((string) $sub['end_date']) ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</section>
+
+<!-- Tutor Monthly Plan Earnings & 14-Day Revenue Chart -->
+<?php
+$subAna = is_array($subscriptionAnalytics ?? null) ? $subscriptionAnalytics : [];
+$commPct = (int) ($subAna['commission_percent'] ?? (defined('COMMISSION_PERCENT') ? COMMISSION_PERCENT : 10));
+$grossTotal = (float) ($subAna['gross_total'] ?? 0);
+$netTotal = (float) ($subAna['net_total'] ?? 0);
+$thisMonthNet = (float) ($subAna['this_month_net'] ?? 0);
+$lastMonthNet = (float) ($subAna['last_month_net'] ?? 0);
+$activeMonthlyStudents = (int) ($subAna['active_students'] ?? 0);
+$revSeries = is_array($subAna['revenue_per_day'] ?? null) ? $subAna['revenue_per_day'] : [];
+?>
+<section
+    class="tc-card p-4 mb-4"
+    id="tutorMonthlyEarningsCard"
+    data-revenue-series="<?= e((string) json_encode($revSeries, JSON_UNESCAPED_UNICODE)) ?>"
+    data-commission-percent="<?= $commPct ?>"
+    aria-labelledby="tutorMonthlyEarningsHeading"
+>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <span class="tc-eyebrow mb-1">Subscription revenue</span>
+            <h2 id="tutorMonthlyEarningsHeading" class="tc-section-serif h4 mb-0">Monthly plan earnings</h2>
+        </div>
+        <span class="tc-chip-teal small">Platform fee: <?= $commPct ?>%</span>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="tc-video-meta-box rounded-3 p-3 h-100">
+                <div class="small text-muted mb-1">Net earnings (after <?= $commPct ?>%)</div>
+                <div class="h5 fw-bold mb-0 tc-currency" id="tutorSubNetTotal"><?= e(money($netTotal)) ?></div>
+                <div class="small text-muted mt-1">Gross: <?= e(money($grossTotal)) ?></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="tc-video-meta-box rounded-3 p-3 h-100">
+                <div class="small text-muted mb-1">This month (net)</div>
+                <div class="h5 fw-bold mb-0 tc-currency" id="tutorSubThisMonth"><?= e(money($thisMonthNet)) ?></div>
+                <div class="small text-muted mt-1">Last month: <?= e(money($lastMonthNet)) ?></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="tc-video-meta-box rounded-3 p-3 h-100">
+                <div class="small text-muted mb-1">Active monthly students</div>
+                <div class="h5 fw-bold mb-0" id="tutorSubActiveStudents"><?= $activeMonthlyStudents ?></div>
+                <div class="small text-muted mt-1">Active plans</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="tc-video-meta-box rounded-3 p-3 h-100">
+                <div class="small text-muted mb-1">Month-over-month</div>
+                <?php
+                if ($lastMonthNet > 0) {
+                    $deltaPct = round((($thisMonthNet - $lastMonthNet) / $lastMonthNet) * 100);
+                    $deltaLabel = ($deltaPct >= 0 ? '+' : '') . $deltaPct . '%';
+                } elseif ($thisMonthNet > 0) {
+                    $deltaLabel = '+100%';
+                } else {
+                    $deltaLabel = '0%';
+                }
+                ?>
+                <div class="h5 fw-bold mb-0"><?= e($deltaLabel) ?></div>
+                <div class="small text-muted mt-1">vs last month</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tc-chart-container" style="height: 220px;">
+        <canvas id="tutorRevenueChart" role="img" aria-label="Bar chart of monthly subscription revenue per day for the last 14 days"></canvas>
+    </div>
+</section>
+<?php
+
 $profileStrength = $profileStrength ?? ['percent' => 100, 'completed' => 8, 'total' => 8, 'items' => []];
 $strengthPercent = max(0, min(100, (int) ($profileStrength['percent'] ?? 100)));
 $strengthItems = is_array($profileStrength['items'] ?? null) ? $profileStrength['items'] : [];
@@ -693,4 +820,5 @@ $ringDashOffset = number_format($ringCircumference * (1 - ($strengthPercent / 10
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="<?= e(url('assets/js/tutor-dashboard.js')) ?>"></script>
 <script src="<?= e(asset('js/tutor-course-stats.js')) ?>" defer></script>
+<script src="<?= e(asset('js/tutor-revenue-chart.js')) ?>" defer></script>
 <script src="<?= e(asset('js/booking-report.js')) ?>" defer></script>

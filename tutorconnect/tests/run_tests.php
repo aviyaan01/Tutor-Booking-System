@@ -1497,6 +1497,90 @@ foreach ($viewIter as $viewFile) {
 }
 assertTrue($inlineJsHits === 0, 'Zero inline <script> blocks or inline event handlers remain in app/Views/ (strict CSP compliant)');
 
+// --- Monthly Plans Pricing, Schedule Generation, 42-Day Span & Conflict Detection Unit Tests ---
+$planSqlite = new PDO('sqlite::memory:');
+$planSqlite->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$planSqlite->exec(
+    'CREATE TABLE tutor_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tutor_id INTEGER NOT NULL,
+        classes_per_month INTEGER NOT NULL,
+        session_minutes INTEGER NOT NULL DEFAULT 60,
+        price REAL NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(tutor_id, classes_per_month)
+    )'
+);
+$planSqlite->exec("INSERT INTO tutor_plans (tutor_id, classes_per_month, session_minutes, price, active) VALUES (10, 12, 60, 6000.00, 1)");
+$planSqlite->exec("INSERT INTO tutor_plans (tutor_id, classes_per_month, session_minutes, price, active) VALUES (10, 15, 60, 7200.00, 1)");
+$planSqlite->exec("INSERT INTO tutor_plans (tutor_id, classes_per_month, session_minutes, price, active) VALUES (11, 12, 60, 3000.00, 0)");
+$planSqlite->exec("INSERT INTO tutor_plans (tutor_id, classes_per_month, session_minutes, price, active) VALUES (11, 15, 90, 9000.00, 1)");
+
+$tpModel = new \App\Models\TutorPlan($planSqlite);
+$cheapest10 = $tpModel->cheapestActiveForTutor(10);
+assertTrue(
+    $cheapest10 !== null && (int) $cheapest10['classes_per_month'] === 12 && (float) $cheapest10['price'] === 6000.0,
+    'TutorPlan::cheapestActiveForTutor() picks cheapest active plan (৳6,000 over ৳7,200)'
+);
+assertTrue(
+    $cheapest10 !== null && (float) $cheapest10['per_class_price'] === 500.0,
+    'TutorPlan computes exact per_class_price (6000 / 12 = 500)'
+);
+
+$cheapest11 = $tpModel->cheapestActiveForTutor(11);
+assertTrue(
+    $cheapest11 !== null && (int) $cheapest11['classes_per_month'] === 15 && (float) $cheapest11['price'] === 9000.0 && (float) $cheapest11['per_class_price'] === 600.0,
+    'TutorPlan::cheapestActiveForTutor() ignores inactive cheaper plan and returns active 15-class plan (৳600/class)'
+);
+assertTrue(
+    $tpModel->cheapestActiveForTutor(999) === null,
+    'TutorPlan::cheapestActiveForTutor() returns null when tutor has no active plan'
+);
+
+$sched12 = \App\Services\SubscriptionService::generateScheduleDates(
+    '2027-01-02', // Saturday
+    [6 => '17:00', 1 => '17:00', 3 => '17:00'],
+    12,
+    60
+);
+$isChrono = true;
+$prevD = '';
+foreach ($sched12['sessions'] as $sItem) {
+    if ($prevD !== '' && $sItem['date'] <= $prevD) {
+        $isChrono = false;
+    }
+    $prevD = $sItem['date'];
+}
+assertTrue(
+    count($sched12['sessions']) === 12 && $sched12['span_exceeded'] === false && $isChrono && $sched12['end_date'] === '2027-01-27',
+    'SubscriptionService::generateScheduleDates() generates 12 chronological dates within 42-day span'
+);
+
+$sched15Span = \App\Services\SubscriptionService::generateScheduleDates(
+    '2027-01-02',
+    [6 => '17:00', 1 => '17:00'], // 2 days/week -> max 12 dates in 42 days
+    15,
+    60,
+    42
+);
+assertTrue(
+    $sched15Span['span_exceeded'] === true && count($sched15Span['sessions']) === 12,
+    'SubscriptionService::generateScheduleDates() enforces 42-day max span (flags span_exceeded for 15 classes on 2 days/wk)'
+);
+
+$targetSession = $sched12['sessions'][1]; // 2nd session
+$busyIntervals = [
+    [$targetSession['start_utc'], $targetSession['end_utc']], // exact overlap
+    [$sched12['sessions'][0]['end_utc'], date('Y-m-d H:i:s', strtotime($sched12['sessions'][0]['end_utc']) + 3600)], // back-to-back (no conflict)
+];
+$detectedConflicts = \App\Services\SubscriptionService::detectScheduleConflicts($sched12['sessions'], $busyIntervals);
+assertTrue(
+    count($detectedConflicts) === 1 && $detectedConflicts[0]['date'] === $targetSession['date'],
+    'SubscriptionService::detectScheduleConflicts() flags exact overlapping session and ignores back-to-back slot'
+);
+
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 
 try {

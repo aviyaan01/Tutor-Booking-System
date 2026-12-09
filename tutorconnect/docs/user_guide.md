@@ -226,3 +226,27 @@ This guide walks through every page in TutorConnect by role, describing what use
 - View how many tutors use each subject, **Rename** subjects via modal, **Enable / Disable** subjects in place, or **Delete** unused subjects (subjects currently assigned to tutors show *"Subject is in use, disable it instead"*).
 - **Admins (`/admin/coupons`):** Create global (`Scope: Global`) or course-specific percentage/fixed coupons with optional max-use limits and expiry dates, toggle active status, or delete coupons.
 - **Tutors (`/tutor/coupons`):** Create, toggle, and delete discount coupons scoped strictly to their own paid courses, and track completion steps in the **Profile strength** card on `/tutor/dashboard`.
+
+
+---
+
+## Monthly Plans & Pre-Sales Messaging Guide
+
+### For Students
+1. **Browse & Filter:** On `/tutors`, filter tutors by subject, maximum monthly plan price, rating, teaching mode, or area. Cards display **"From ৳X / month"** based on each tutor's cheapest active plan.
+2. **Pre-Sales Questions:** Click **Message tutor** on any tutor's profile to ask up to **3 pre-sales questions** about their schedule before subscribing (unlimited once the tutor replies or you subscribe).
+3. **Choose a Monthly Plan:** On `/tutors/{id}`, use the 4-step **Choose your monthly plan** card:
+   - **Step 1 (Plan):** Pick 12 or 15 classes/month (shows total price, `= ৳X/class`, and session length).
+   - **Step 2 (Weekly days):** Select 2–5 weekdays (Sat–Fri) and a GMT+6 start time for each day.
+   - **Step 3 (Start date):** Pick a start date between tomorrow and 30 days ahead.
+   - **Step 4 (Review):** Inspect the server-computed chronological class dates (all within 42 days), end date, total price, and cancellation policy, then click **Continue to payment**.
+4. **Simulated Checkout:** Complete the demo checkout on `/subscribe/checkout/{id}` (held for 15 minutes; no real card data is transmitted or charged) to receive your receipt and confirmed schedule.
+5. **Manage Subscriptions:** Visit `/student/dashboard` (Monthly plan hero card) or `/student/subscriptions` to track progress (`X / Y classes`), join live classes, reschedule up to 2 classes (≥12 hours in advance, within the subscription period), cancel with a reason, renew via the 3-day reminder link, or leave a review once all classes are completed.
+
+### For Tutors
+1. **Set Monthly Plans:** Verified tutors configure 12 and 15 class monthly plans (BDT 500–50,000; 30/45/60/90 min) and optional 1-hour trial rate on `/tutor/plans`.
+2. **Set Weekly Hours:** Define weekly recurring GMT+6 availability windows on `/tutor/availability` using the 7-column grid (coexists with one-off slots).
+3. **Manage Students & Earnings:** View active monthly students, mark classes completed (after start time), reschedule, or message students on `/tutor/subscriptions`, and track gross/net earnings (after platform commission) and 14-day revenue charts on `/tutor/dashboard`.
+
+### For Administrators
+- Monitor **Subscription revenue**, **Active subscriptions**, and the **New monthly subscriptions per day (14 days)** chart directly on `/admin`.

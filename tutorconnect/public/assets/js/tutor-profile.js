@@ -368,11 +368,11 @@
         const fmt = window.formatMoney ? window.formatMoney : (n) => `৳${n}`;
         let msg = '';
         if (!raw) {
-            msg = 'Set your hourly rate.';
+            msg = 'Set your optional 1-hour trial rate.';
         } else {
             const num = Number(raw);
             if (Number.isNaN(num) || num < minRate || num > maxRate) {
-                msg = `Hourly rate must be between ${fmt(minRate)} and ${fmt(maxRate)}.`;
+                msg = `Trial rate must be between ${fmt(minRate)} and ${fmt(maxRate)}.`;
             }
         }
         if (applyUi) setFieldState(rateInput, rateError, msg);

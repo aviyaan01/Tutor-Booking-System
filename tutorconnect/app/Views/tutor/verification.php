@@ -232,7 +232,7 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                     </p>
                 <?php else: ?>
                     <p class="small text-body-secondary mb-2">
-                        Choose whether you are a Teacher or Student tutor, select your institution, confirm you are 18+, and complete your bio, subjects, and hourly rate.
+                        Choose whether you are a Teacher or Student tutor, select your institution, confirm you are 18+, and complete your bio, subjects, and monthly plans.
                     </p>
                 <?php endif; ?>
 

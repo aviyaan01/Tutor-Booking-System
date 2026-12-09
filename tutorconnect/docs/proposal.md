@@ -44,3 +44,13 @@ University students regularly struggle to find reliable 1-on-1 tutors for specif
 1. **Provable Concurrency Safety (Not Just "Hope It Works"):** Most student booking projects run a naive `SELECT` followed by `INSERT`, which breaks under concurrent requests. TutorConnect combines InnoDB row locking (`SELECT ... FOR UPDATE`), an explicit transaction, and a nullable `UNIQUE(active_slot_id)` constraint — verified by a 20-student `curl_multi` concurrency stress test (`tests/concurrency_test.php`) proving exactly 1 booking succeeds and 19 receive `409 Conflict`.
 2. **Explicit Finite State Machine:** All booking status changes pass through a single transition map (`Booking::ALLOWED_TRANSITIONS`) with conditional atomic updates (`WHERE id = ? AND status = ?`), preventing illegal status jumps and double transitions.
 3. **Zero-Framework Clean MVC Craftsmanship:** Built from scratch in pure PHP 8 OOP, PDO prepared statements, and vanilla Fetch JS without heavy framework scaffolding — making every security control, router rule, transaction boundary, and SQL query transparent, testable (167 automated tests), and easy to run on stock XAMPP.
+
+
+---
+
+## Pricing Model Update: Monthly Tutoring Plans
+
+TutorConnect's primary 1-on-1 tutoring pricing model has been upgraded from per-hour single sessions to **Monthly Plans**:
+- Verified tutors publish up to two monthly plans (**12 classes/month** and **15 classes/month**, 30/45/60/90 minutes per class, BDT 500–50,000) alongside weekly recurring GMT+6 availability windows.
+- Students configure a 4-step monthly schedule (plan, 2–5 weekly days + open times, start date, server-verified 42-day preview) and reserve all sessions atomically in a single transaction (`SELECT ... FOR UPDATE` + `UNIQUE active_slot_id`) with 15-minute checkout holds, simulated payment receipts, up to 2 reschedules per subscription, 3-day renewal reminders, and pre-sales tutor messaging (max 3 messages until reply).
+- An optional **1-hour trial session** remains available behind the `TRIAL_ENABLED` configuration flag, and the automated test suite now exceeds **270 passing checks** across unit, security, concurrency, and integration suites.

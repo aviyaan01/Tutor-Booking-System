@@ -249,7 +249,7 @@ C:\xampp\php\php.exe tutorconnect/tests/course_access_test.php --base-url=http:/
 
 1. **Import the additional feature migrations** (after `schema.sql`, `seed.sql`, `courses.sql`, `courses_seed.sql`, `verification.sql`, `verification_seed.sql`):
    ```powershell
-   foreach ($sql in @('password_reset.sql','password_reset_seed.sql','course_reviews.sql','course_reviews_seed.sql','favorites.sql','favorites_seed.sql','reminders.sql','reminders_seed.sql','messages.sql','messages_seed.sql','coupons.sql','coupons_seed.sql','certificates.sql','certificates_seed.sql')) {
+   foreach ($sql in @('password_reset.sql','password_reset_seed.sql','course_reviews.sql','course_reviews_seed.sql','favorites.sql','favorites_seed.sql','reminders.sql','reminders_seed.sql','messages.sql','messages_seed.sql','coupons.sql','coupons_seed.sql','certificates.sql','certificates_seed.sql','monthly_plans.sql','monthly_plans_seed.sql','weekly_availability.sql','weekly_availability_seed.sql','subscription_management.sql')) {
      Get-Content "C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\$sql" -Raw | C:\xampp\mysql\bin\mysql.exe -u root
    }
    ```
@@ -266,6 +266,14 @@ Verify every new route across password reset, course reviews, favorites, `.ics` 
 
 ```powershell
 C:\xampp\php\php.exe tutorconnect/tests/new_features_test.php --base-url=http://localhost:8000
+```
+
+### 1e. Monthly Plans, Subscriptions & Pre-Sales Messaging Security Test (CLI)
+Verify monthly plan access controls, CSRF, price-tampering defense, double-pay idempotency, 10-way parallel reservation conflict handling (`tests/subscription_concurrency_test.php`), reschedule limits, cancel refund math, non-participant chat blocking, and chat rate limiting:
+
+```powershell
+C:\xampp\php\php.exe tutorconnect/tests/monthly_plan_test.php --base-url=http://localhost:8000
+C:\xampp\php\php.exe tutorconnect/tests/subscription_concurrency_test.php
 ```
 
 ### 2. Concurrent Double-Booking Test (20 Simultaneous Students)
@@ -294,19 +302,25 @@ Three CLI-only scripts in `tutorconnect/cli/` handle student tutor expiry, verif
 1. **`cli/expire_students.php`**: Finds verified student tutors whose `student_valid_until` date is in the past, transitions them to `verification_status = 'expired'` and `verified = 0` via the `VerificationStatus` state machine, notifies them with a link to `/tutor/verification`, and prints the updated count.
 2. **`cli/cleanup_verification_files.php`**: Unlinks reviewed verification files older than `VERIFICATION_RETENTION_DAYS` (default `30` days), sets `file_path = NULL` while preserving the audit row, and purges expired `email_tokens`, expired `phone_otps`, and `rate_limits` rows older than 24 hours.
 3. **`cli/send_reminders.php`**: Finds confirmed bookings starting in ~24 hours or ~1 hour, sends in-app notifications (`Notifier`) and reminder emails (`Mailer` → `storage/logs/mail.log`) to both student and tutor, and atomically records `bookings.reminder_24h_sent` / `bookings.reminder_1h_sent` to prevent duplicate reminders.
+4. **`cli/expire_pending_subscriptions.php`**: Expires unpaid `pending_payment` monthly subscription holds older than 15 minutes and releases their reserved slots.
+5. **`cli/expire_subscriptions.php`**: Marks overdue `active` monthly subscriptions (`end_date < today`) as `expired` (releasing remaining uncompleted slots) and sends 3-day renewal reminders (in-app notification + `Mailer` email with a pre-filled plan link).
 
 ### Running Manually (XAMPP / Windows)
 ```powershell
 C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_students.php
 C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\cleanup_verification_files.php
 C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\send_reminders.php
+C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_pending_subscriptions.php
+C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_subscriptions.php
 ```
 
-### Scheduling with Linux Cron (Daily Maintenance + Every-15-Min Session Reminders)
+### Scheduling with Linux Cron (Daily Maintenance + Every-15-Min Reminders & Holds)
 ```cron
 0 2 * * * /usr/bin/php /var/www/tutorconnect/cli/expire_students.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
 15 2 * * * /usr/bin/php /var/www/tutorconnect/cli/cleanup_verification_files.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
+30 2 * * * /usr/bin/php /var/www/tutorconnect/cli/expire_subscriptions.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
 */15 * * * * /usr/bin/php /var/www/tutorconnect/cli/send_reminders.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
+*/5 * * * * /usr/bin/php /var/www/tutorconnect/cli/expire_pending_subscriptions.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
 ```
 
 ### Scheduling with Windows Task Scheduler (XAMPP Example)

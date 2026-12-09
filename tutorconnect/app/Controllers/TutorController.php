@@ -149,6 +149,10 @@ class TutorController extends Controller
             $minStartDate = $todayDhaka->modify('+1 day')->format('Y-m-d');
             $maxStartDate = $todayDhaka->modify('+30 days')->format('Y-m-d');
 
+            $preselectedPlanId = isset($_GET['plan']) && ctype_digit((string) $_GET['plan'])
+                ? (int) $_GET['plan']
+                : 0;
+
             $this->render('tutors/show', [
                 'pageTitle' => $tutor['name'] . ' — Tutor Profile',
                 'tutor' => $tutor,
@@ -165,6 +169,7 @@ class TutorController extends Controller
                 'weeklyTimesByPlan' => $weeklyTimesByPlan,
                 'minStartDate' => $minStartDate,
                 'maxStartDate' => $maxStartDate,
+                'preselectedPlanId' => $preselectedPlanId,
             ]);
         } catch (\Throwable $e) {
             log_error('TutorController::show failed', $e);
@@ -221,6 +226,36 @@ class TutorController extends Controller
         } catch (\Throwable $e) {
             log_error('TutorController::apiSlots failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    /**
+     * GET /api/tutors/{id}/open-times?date=YYYY-MM-DD&minutes=60
+     * Returns genuinely open GMT+6 start times for a tutor on a date (used by reschedule modal).
+     */
+    public function apiOpenTimes(string $id): void
+    {
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            $this->json(false, 'Invalid tutor ID.', null, 422);
+        }
+        $date = trim((string) ($_GET['date'] ?? ''));
+        $minutes = (int) ($_GET['minutes'] ?? 60);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $minutes < 15 || $minutes > 240) {
+            $this->json(false, 'Valid date (YYYY-MM-DD) and minutes are required.', null, 422);
+        }
+
+        try {
+            $tutorId = (int) $id;
+            $times = (new Availability())->openStartTimes($tutorId, $date, $minutes);
+            $this->json(true, 'Open start times loaded.', [
+                'date' => $date,
+                'minutes' => $minutes,
+                'timezone' => 'GMT+6 (Asia/Dhaka)',
+                'times' => $times,
+            ], 200);
+        } catch (\Throwable $e) {
+            log_error('TutorController::apiOpenTimes failed', $e);
+            $this->json(false, 'Could not load open times.', null, 500);
         }
     }
 
@@ -326,6 +361,11 @@ class TutorController extends Controller
             $maxSpanDays = 42;
 
             $availModel = new Availability();
+            try {
+                (new \App\Services\SubscriptionService())->expireStalePending($tutorId);
+            } catch (\Throwable $expErr) {
+                // Non-fatal: continue preview with current slot state
+            }
             $sessions = [];
             $conflicts = [];
 

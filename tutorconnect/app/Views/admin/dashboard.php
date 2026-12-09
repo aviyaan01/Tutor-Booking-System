@@ -109,6 +109,24 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
                     </div>
                 </a>
             </div>
+
+            <div class="col-6 col-md-4">
+                <div class="tc-stat tc-stat-coral h-100">
+                    <div class="tc-stat-value" id="statSubRevenue" data-stat-key="total_subscription_revenue">
+                        <span class="tc-skeleton tc-skeleton-stat tc-skeleton-stat-wide"></span>
+                    </div>
+                    <div class="tc-stat-label">Subscription revenue</div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4">
+                <div class="tc-stat h-100">
+                    <div class="tc-stat-value" id="statActiveSubs" data-stat-key="active_subscriptions">
+                        <span class="tc-skeleton tc-skeleton-stat"></span>
+                    </div>
+                    <div class="tc-stat-label">Active subscriptions</div>
+                </div>
+            </div>
         </div>
 
         <!-- Charts Row -->
@@ -156,6 +174,23 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
                     </div>
                 </div>
             </div>
+
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body p-4">
+                        <div class="mb-3">
+                            <h2 class="tc-section-serif h5 mb-1">New monthly subscriptions per day</h2>
+                            <p class="small text-muted mb-0">Last 14 days (UTC)</p>
+                        </div>
+                        <div id="subsChartSkeleton" class="py-3" aria-hidden="true">
+                            <span class="tc-skeleton w-100 d-block mb-2" style="height: 200px; border-radius: 14px;"></span>
+                        </div>
+                        <div id="subsChartWrap" class="tc-chart-container d-none" style="height: 220px;">
+                            <canvas id="subsPerDayChart" role="img" aria-label="Bar chart of new monthly subscriptions per day for the last 14 days"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Quick Navigation Cards -->
@@ -187,6 +222,23 @@ $activeAdminNav = $activeAdminNav ?? 'dashboard';
                         <h2 class="tc-benefit-title mb-1">Manage subjects</h2>
                         <p class="small text-muted mb-3 flex-grow-1">Add, rename, toggle, or remove platform subjects.</p>
                         <a href="<?= e(url('admin/subjects')) ?>" class="btn btn-outline-primary btn-sm align-self-start stretched-link">Open subjects</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body p-4">
+                        <div class="mb-3">
+                            <h2 class="tc-section-serif h5 mb-1">New monthly subscriptions per day</h2>
+                            <p class="small text-muted mb-0">Last 14 days (UTC)</p>
+                        </div>
+                        <div id="subsChartSkeleton" class="py-3" aria-hidden="true">
+                            <span class="tc-skeleton w-100 d-block mb-2" style="height: 200px; border-radius: 14px;"></span>
+                        </div>
+                        <div id="subsChartWrap" class="tc-chart-container d-none" style="height: 220px;">
+                            <canvas id="subsPerDayChart" role="img" aria-label="Bar chart of new monthly subscriptions per day for the last 14 days"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>

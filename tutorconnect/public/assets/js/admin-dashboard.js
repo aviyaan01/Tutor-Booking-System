@@ -27,6 +27,10 @@
     const statusEmpty = document.getElementById('statusChartEmpty');
     const statusWrap = document.getElementById('statusChartWrap');
 
+    const subsCanvas = document.getElementById('subsPerDayChart');
+    const subsSkeleton = document.getElementById('subsChartSkeleton');
+    const subsWrap = document.getElementById('subsChartWrap');
+
     const statElements = {
         total_students: document.getElementById('statTotalStudents'),
         total_tutors: document.getElementById('statTotalTutors'),
@@ -36,12 +40,15 @@
         total_revenue: document.getElementById('statTotalRevenue'),
         pending_courses: document.getElementById('statPendingCourses'),
         total_course_revenue: document.getElementById('statCourseRevenue'),
+        total_subscription_revenue: document.getElementById('statSubRevenue'),
+        active_subscriptions: document.getElementById('statActiveSubs'),
     };
     const statCourseEnrollmentsEl = document.getElementById('statCourseEnrollments');
 
     let isLoading = false;
     let dailyChart = null;
     let statusChart = null;
+    let subsChart = null;
     let lastStatsData = null;
 
     function getBaseUrl() {
@@ -115,6 +122,9 @@
         if (statusSkeleton) statusSkeleton.classList.remove('d-none');
         if (statusWrap) statusWrap.classList.add('d-none');
         if (statusEmpty) statusEmpty.classList.add('d-none');
+
+        if (subsSkeleton) subsSkeleton.classList.remove('d-none');
+        if (subsWrap) subsWrap.classList.add('d-none');
     }
 
     function formatInteger(val) {
@@ -287,7 +297,7 @@
 
         Object.entries(statElements).forEach(([key, el]) => {
             if (!el) return;
-            el.textContent = (key === 'total_revenue' || key === 'total_course_revenue')
+            el.textContent = (key === 'total_revenue' || key === 'total_course_revenue' || key === 'total_subscription_revenue')
                 ? formatCurrency(data[key])
                 : formatInteger(data[key]);
         });
@@ -332,6 +342,60 @@
 
         renderDailyChart(data.bookings_per_day);
         renderStatusChart(data.bookings_by_status);
+        renderSubsChart(data.new_subscriptions_per_day);
+    }
+
+    function renderSubsChart(subsPerDay) {
+        if (!subsCanvas || typeof window.Chart !== 'function') return;
+        if (subsChart) {
+            subsChart.destroy();
+            subsChart = null;
+        }
+        const series = Array.isArray(subsPerDay) ? subsPerDay : [];
+        const labels = series.map((item) => formatShortDay(item.date));
+        const values = series.map((item) => Number(item.count || 0));
+        const palette = getChartPalette();
+
+        if (subsSkeleton) subsSkeleton.classList.add('d-none');
+        if (subsWrap) subsWrap.classList.remove('d-none');
+
+        subsChart = new window.Chart(subsCanvas, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'New subscriptions',
+                    data: values,
+                    backgroundColor: palette.barColor,
+                    hoverBackgroundColor: palette.barHoverColor,
+                    borderRadius: 6,
+                    maxBarThickness: 28,
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: palette.tooltipBg,
+                        titleColor: palette.tooltipTitle,
+                        bodyColor: palette.tooltipBody,
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: palette.mutedColor, font: { size: 11 } },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: palette.gridColor },
+                        ticks: { color: palette.mutedColor, stepSize: 1, precision: 0, font: { size: 11 } },
+                    },
+                },
+            },
+        });
     }
 
     function renderFallbackDashes() {
@@ -389,6 +453,7 @@
             if (changed) {
                 renderDailyChart(lastStatsData.bookings_per_day);
                 renderStatusChart(lastStatsData.bookings_by_status);
+                renderSubsChart(lastStatsData.new_subscriptions_per_day);
             }
         });
         themeObserver.observe(document.documentElement, {

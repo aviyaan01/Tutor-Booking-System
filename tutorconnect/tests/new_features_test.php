@@ -365,7 +365,7 @@ try {
     check(httpReq('GET', $baseUrl . '/messages')['status'] === 302, 'Chat: logged-out GET /messages -> 302');
     check(httpReq('GET', $baseUrl . '/api/messages/unread-count')['status'] === 401, 'Chat: logged-out GET /api/messages/unread-count -> 401');
     check(httpReq('POST', $baseUrl . '/messages/start', $noyon['cookie'], ['Content-Type: application/x-www-form-urlencoded'], ['tutor_id' => 2])['status'] === 419, 'Chat: POST /messages/start without CSRF -> 419');
-    check(httpReq('POST', $baseUrl . '/messages/start', $noah['cookie'], ['Content-Type: application/x-www-form-urlencoded'], ['_csrf' => $noah['csrf'], 'tutor_id' => 2])['status'] === 403, 'Chat: student without booking -> 403');
+    check(httpReq('POST', $baseUrl . '/messages/start', $noah['cookie'], ['Content-Type: application/x-www-form-urlencoded'], ['_csrf' => $noah['csrf'], 'tutor_id' => 2])['status'] === 302, 'Chat: student without booking opens pre-sales chat -> 302');
     check(httpReq('POST', $baseUrl . '/messages/start', $maya['cookie'], ['Content-Type: application/x-www-form-urlencoded'], ['_csrf' => $maya['csrf'], 'tutor_id' => 2])['status'] === 403, 'Chat: wrong role (tutor starting chat) -> 403');
 
     $startChat = httpReq('POST', $baseUrl . '/messages/start', $noyon['cookie'], ['Content-Type: application/x-www-form-urlencoded'], ['_csrf' => $noyon['csrf'], 'tutor_id' => 2]);

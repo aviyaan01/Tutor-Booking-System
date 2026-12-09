@@ -690,3 +690,7 @@ Table tutor_availability {
 }
 
 Ref: tutor_availability.tutor_id > users.id [delete: cascade]
+
+
+// Subscription Management Extension (database/subscription_management.sql)
+// Adds bookings.rescheduled_at datetime [null] and subscriptions.renewal_notified_at datetime [null].

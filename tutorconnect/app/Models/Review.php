@@ -37,6 +37,18 @@ class Review
         return (int) $stmt->fetchColumn() > 0;
     }
 
+    public function existsForSubscription(int $subscriptionId): bool
+    {
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*)
+             FROM reviews r
+             INNER JOIN bookings b ON b.id = r.booking_id
+             WHERE b.subscription_id = ?'
+        );
+        $stmt->execute([$subscriptionId]);
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
     public function create(int $bookingId, int $studentId, int $tutorId, int $rating, ?string $comment): int
     {
         $stmt = $this->db->prepare(

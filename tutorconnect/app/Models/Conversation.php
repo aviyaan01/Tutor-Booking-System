@@ -12,6 +12,7 @@ use PDO;
 class Conversation extends Model
 {
     public const ELIGIBLE_BOOKING_STATUSES = ['pending', 'confirmed', 'completed'];
+    public const PRE_SALES_MAX_MESSAGES = 3;
 
     /**
      * Check whether a student has at least one pending, confirmed, or completed booking with a tutor.
@@ -28,6 +29,87 @@ class Conversation extends Model
         );
         $stmt->execute([$studentId, $tutorId]);
         return (bool) $stmt->fetchColumn();
+    }
+
+    /**
+     * Check whether a student has a monthly subscription with a tutor (any status except unpaid pending_payment).
+     */
+    public function hasQualifyingSubscription(int $studentId, int $tutorId): bool
+    {
+        try {
+            $stmt = $this->db()->prepare(
+                "SELECT 1
+                 FROM subscriptions
+                 WHERE student_id = ?
+                   AND tutor_id = ?
+                   AND status IN ('active', 'completed', 'cancelled', 'expired')
+                 LIMIT 1"
+            );
+            $stmt->execute([$studentId, $tutorId]);
+            return (bool) $stmt->fetchColumn();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * True when the student already has a qualifying booking OR paid subscription with the tutor.
+     */
+    public function hasBookingOrSubscription(int $studentId, int $tutorId): bool
+    {
+        return $this->hasQualifyingBooking($studentId, $tutorId)
+            || $this->hasQualifyingSubscription($studentId, $tutorId);
+    }
+
+    /**
+     * Evaluate pre-sales messaging state for a conversation.
+     * Before subscribing/booking, a student may send up to 3 messages until the tutor replies.
+     *
+     * @return array{is_pre_sales: bool, student_sent: int, tutor_replied: bool, remaining: ?int, can_student_send: bool}
+     */
+    public function preSalesStatus(int $conversationId, int $studentId, int $tutorId): array
+    {
+        if ($this->hasBookingOrSubscription($studentId, $tutorId)) {
+            return [
+                'is_pre_sales' => false,
+                'student_sent' => 0,
+                'tutor_replied' => true,
+                'remaining' => null,
+                'can_student_send' => true,
+            ];
+        }
+
+        $stmt = $this->db()->prepare(
+            'SELECT
+                SUM(CASE WHEN sender_id = ? THEN 1 ELSE 0 END) AS student_sent,
+                SUM(CASE WHEN sender_id = ? THEN 1 ELSE 0 END) AS tutor_sent
+             FROM messages
+             WHERE conversation_id = ?'
+        );
+        $stmt->execute([$studentId, $tutorId, $conversationId]);
+        $counts = $stmt->fetch() ?: [];
+
+        $studentSent = (int) ($counts['student_sent'] ?? 0);
+        $tutorReplied = ((int) ($counts['tutor_sent'] ?? 0)) > 0;
+
+        if ($tutorReplied) {
+            return [
+                'is_pre_sales' => true,
+                'student_sent' => $studentSent,
+                'tutor_replied' => true,
+                'remaining' => null,
+                'can_student_send' => true,
+            ];
+        }
+
+        $remaining = max(0, self::PRE_SALES_MAX_MESSAGES - $studentSent);
+        return [
+            'is_pre_sales' => true,
+            'student_sent' => $studentSent,
+            'tutor_replied' => false,
+            'remaining' => $remaining,
+            'can_student_send' => $studentSent < self::PRE_SALES_MAX_MESSAGES,
+        ];
     }
 
     /**

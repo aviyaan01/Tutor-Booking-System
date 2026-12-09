@@ -386,7 +386,7 @@
                 'text-muted small mb-4 mx-auto tc-state-desc',
                 hasLocationFilter
                     ? 'No tutors in this area yet. Try a nearby area or online tutors.'
-                    : 'Try removing a filter, widening your maximum hourly rate, or searching another subject.'
+                    : 'Try removing a filter, widening your maximum monthly plan price, or searching another subject.'
             )
         );
 

@@ -464,7 +464,7 @@ $makeInitials = static function (string $name): string {
                         <span class="tc-step-num" aria-hidden="true">01</span>
                     </div>
                     <h3 class="tc-card-title mb-2">Search</h3>
-                    <p class="small text-muted mb-0">Filter verified tutors by subject, hourly rate, rating, and online or in-person preference.</p>
+                    <p class="small text-muted mb-0">Filter verified tutors by subject, monthly plan price, rating, and online or in-person preference.</p>
                 </div>
             </div>
         </div>

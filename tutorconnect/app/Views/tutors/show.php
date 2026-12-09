@@ -190,19 +190,34 @@ foreach ($slotsByDate as $dayGroup) {
                     </div>
                     <?php if ($isGuest || $isStudent): ?>
                         <?php $tutorSaved = !empty($isFavorited); ?>
-                        <button
-                            type="button"
-                            id="tutorDetailFavBtn"
-                            class="btn btn-outline-secondary tc-fav-pill-btn js-favorite-btn<?= $tutorSaved ? ' is-saved' : '' ?>"
-                            data-fav-type="tutor"
-                            data-fav-id="<?= $tutorId ?>"
-                            data-fav-saved="<?= $tutorSaved ? '1' : '0' ?>"
-                            aria-pressed="<?= $tutorSaved ? 'true' : 'false' ?>"
-                            aria-label="<?= e($tutorSaved ? "Remove {$tutorName} from saved" : "Save {$tutorName}") ?>"
-                        >
-                            <i class="bi <?= $tutorSaved ? 'bi-heart-fill' : 'bi-heart' ?>" aria-hidden="true"></i>
-                            <span class="js-fav-label"><?= $tutorSaved ? 'Saved' : 'Save tutor' ?></span>
-                        </button>
+                        <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                            <button
+                                type="button"
+                                id="tutorDetailFavBtn"
+                                class="btn btn-outline-secondary tc-fav-pill-btn js-favorite-btn<?= $tutorSaved ? ' is-saved' : '' ?>"
+                                data-fav-type="tutor"
+                                data-fav-id="<?= $tutorId ?>"
+                                data-fav-saved="<?= $tutorSaved ? '1' : '0' ?>"
+                                aria-pressed="<?= $tutorSaved ? 'true' : 'false' ?>"
+                                aria-label="<?= e($tutorSaved ? "Remove {$tutorName} from saved" : "Save {$tutorName}") ?>"
+                            >
+                                <i class="bi <?= $tutorSaved ? 'bi-heart-fill' : 'bi-heart' ?>" aria-hidden="true"></i>
+                                <span class="js-fav-label"><?= $tutorSaved ? 'Saved' : 'Save tutor' ?></span>
+                            </button>
+                            <?php if ($isStudent): ?>
+                                <form method="POST" action="<?= e(url('messages/start')) ?>" class="d-inline">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="tutor_id" value="<?= $tutorId ?>">
+                                    <button type="submit" id="messageTutorProfileBtn" class="btn btn-outline-primary tc-touch-btn">
+                                        <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Message tutor
+                                    </button>
+                                </form>
+                            <?php else: ?>
+                                <a href="<?= e(url('login?next=' . rawurlencode(url('tutors/' . $tutorId)))) ?>" id="messageTutorProfileBtn" class="btn btn-outline-primary tc-touch-btn d-inline-flex align-items-center">
+                                    <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Message tutor
+                                </a>
+                            <?php endif; ?>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
@@ -366,7 +381,16 @@ foreach ($slotsByDate as $dayGroup) {
         $weeklyTimesByPlan = is_array($weeklyTimesByPlan ?? null) ? $weeklyTimesByPlan : [];
         $minStartDate = (string) ($minStartDate ?? date('Y-m-d', strtotime('+1 day')));
         $maxStartDate = (string) ($maxStartDate ?? date('Y-m-d', strtotime('+30 days')));
+        $preselectedPlanId = (int) ($preselectedPlanId ?? 0);
         $defaultPlan = !empty($activePlans) ? $activePlans[0] : null;
+        if ($preselectedPlanId > 0) {
+            foreach ($activePlans as $cand) {
+                if ((int) ($cand['id'] ?? 0) === $preselectedPlanId) {
+                    $defaultPlan = $cand;
+                    break;
+                }
+            }
+        }
         $defaultPlanId = $defaultPlan ? (int) $defaultPlan['id'] : 0;
         $defaultPlanClasses = $defaultPlan ? (int) $defaultPlan['classes_per_month'] : 12;
         $defaultPlanPrice = $defaultPlan ? (float) $defaultPlan['price'] : 0.0;
@@ -403,7 +427,7 @@ foreach ($slotsByDate as $dayGroup) {
                     id="monthlyPlanCard"
                     data-tutor-id="<?= $tutorId ?>"
                     data-preview-url="<?= e(url('api/tutors/' . $tutorId . '/subscription-preview')) ?>"
-                    data-checkout-url="<?= e($checkoutBaseUrl) ?>"
+                    data-create-url="<?= e(url('api/subscriptions')) ?>"
                     data-login-url="<?= e($loginReturnUrl) ?>"
                     data-is-guest="<?= $isGuest ? '1' : '0' ?>"
                     data-is-student="<?= $isStudent ? '1' : '0' ?>"
@@ -411,6 +435,7 @@ foreach ($slotsByDate as $dayGroup) {
                     data-min-start="<?= e($minStartDate) ?>"
                     data-max-start="<?= e($maxStartDate) ?>"
                     data-plans="<?= e((string) json_encode($plansPayload, JSON_UNESCAPED_UNICODE)) ?>"
+                    data-default-plan-id="<?= $defaultPlanId ?>"
                     data-weekly-times="<?= e((string) json_encode($weeklyTimesByPlan, JSON_UNESCAPED_UNICODE)) ?>"
                     aria-labelledby="monthlyPlanCardHeading"
                 >
@@ -481,7 +506,7 @@ foreach ($slotsByDate as $dayGroup) {
                                         $pMins = (int) ($plan['session_minutes'] ?? 60);
                                         $pPrice = (float) ($plan['price'] ?? 0);
                                         $pPerClass = round($pPrice / max(1, $pClasses), 2);
-                                        $isSelected = $idx === 0;
+                                        $isSelected = ($pid === $defaultPlanId);
                                         ?>
                                         <button
                                             type="button"

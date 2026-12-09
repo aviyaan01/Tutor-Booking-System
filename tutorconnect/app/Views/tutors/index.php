@@ -24,7 +24,7 @@ $selectedVenue = (string) ($filters['venue'] ?? '');
 
 $headerEyebrow = 'Tutor directory';
 $headerTitle = 'Find a verified tutor';
-$headerSubtitle = 'Filter by subject, hourly rate, student rating, and online or in-person availability.';
+$headerSubtitle = 'Filter by subject, monthly plan price, student rating, and online or in-person availability.';
 require dirname(__DIR__) . '/partials/page-header.php';
 ?>
 

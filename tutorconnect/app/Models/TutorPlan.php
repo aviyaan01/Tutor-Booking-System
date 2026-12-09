@@ -210,6 +210,14 @@ class TutorPlan extends Model
         }
     }
 
+    public static function perClassPrice(float $price, int $classesPerMonth): float
+    {
+        if ($classesPerMonth <= 0) {
+            return 0.0;
+        }
+        return round($price / $classesPerMonth, 2);
+    }
+
     private function normalizeRow(array $row): array
     {
         $row['id'] = (int) $row['id'];
@@ -217,6 +225,7 @@ class TutorPlan extends Model
         $row['classes_per_month'] = (int) $row['classes_per_month'];
         $row['session_minutes'] = (int) $row['session_minutes'];
         $row['price'] = round((float) $row['price'], 2);
+        $row['per_class_price'] = self::perClassPrice($row['price'], $row['classes_per_month']);
         $row['active'] = !empty($row['active']);
         return $row;
     }

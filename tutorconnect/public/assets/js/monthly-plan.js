@@ -10,7 +10,7 @@
 
     const tutorId = Number(card.dataset.tutorId || 0);
     const previewUrl = card.dataset.previewUrl || '';
-    const checkoutUrl = card.dataset.checkoutUrl || '/subscriptions/checkout';
+    const createUrl = card.dataset.createUrl || '/api/subscriptions';
     const loginUrl = card.dataset.loginUrl || '/login';
     const isGuest = card.dataset.isGuest === '1';
     const isStudent = card.dataset.isStudent === '1';
@@ -70,7 +70,8 @@
     const mobileContinueBtn = document.getElementById('mobilePlanContinueBtn');
 
     let currentStep = 1;
-    let selectedPlan = plans[0];
+    const defaultPlanId = Number(card.dataset.defaultPlanId || 0);
+    let selectedPlan = plans.find((p) => Number(p.id) === defaultPlanId) || plans[0];
     /** @type {Map<number, string>} isoDay => HH:MM */
     const selectedDayTimes = new Map();
     let lastPreview = null;
@@ -482,18 +483,52 @@
         });
     });
 
-    // Continue to payment (or login with return URL for guests)
+    // Continue to payment (calls POST /api/subscriptions -> /subscribe/checkout/{id}; or login for guests)
     if (continuePaymentBtn) {
-        continuePaymentBtn.addEventListener('click', () => {
+        continuePaymentBtn.addEventListener('click', async () => {
             if (continuePaymentBtn.disabled) return;
             if (isGuest) {
                 window.location.href = loginUrl;
                 return;
             }
             if (!isStudent || isSelf || !lastPreview || !lastPreview.can_continue) return;
-            const params = buildQueryParams();
-            params.set('tutor', String(tutorId));
-            window.location.href = `${checkoutUrl}?${params.toString()}`;
+
+            showError('');
+            const orderedDays = DAY_ORDER.filter((d) => selectedDayTimes.has(d));
+            const times = orderedDays.map((d) => selectedDayTimes.get(d) || '');
+            const startDate = (startDateInput?.value || minStart).trim();
+
+            window.setButtonLoading?.(continuePaymentBtn, true, 'Reserving…');
+            try {
+                const res = await window.apiFetch(createUrl, {
+                    method: 'POST',
+                    body: {
+                        tutor_id: tutorId,
+                        plan_id: Number(selectedPlan.id),
+                        days: orderedDays,
+                        times,
+                        start_date: startDate,
+                    },
+                    silentError: true,
+                });
+                if (res?.data?.checkout_url) {
+                    window.location.href = res.data.checkout_url;
+                    return;
+                }
+                window.setButtonLoading?.(continuePaymentBtn, false);
+            } catch (err) {
+                window.setButtonLoading?.(continuePaymentBtn, false);
+                const conflicts = Array.isArray(err?.data?.conflicts) ? err.data.conflicts : [];
+                if (conflicts.length > 0 && reviewAlert) {
+                    const cList = conflicts.map((c) => `${c.day_short || ''} ${c.date} (${c.start_time})`).join(', ');
+                    reviewAlert.textContent = `Schedule conflict on: ${cList}. Go back to Step 2 or 3 to change days or times.`;
+                    reviewAlert.classList.remove('d-none');
+                    continuePaymentBtn.disabled = true;
+                } else {
+                    showError(err?.message || 'Could not reserve your schedule. Please try again.');
+                }
+                window.showToast?.(err?.message || 'Could not reserve schedule.', 'danger');
+            }
         });
     }
 

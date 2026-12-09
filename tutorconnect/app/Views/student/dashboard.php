@@ -33,7 +33,98 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
 $nextSessionRole = 'student';
 require dirname(__DIR__) . '/partials/next_session_hero.php';
+
+$activeSub = is_array($activeSubscription ?? null) ? $activeSubscription : null;
 ?>
+
+<!-- Monthly Plan Hero Card -->
+<section class="tc-card p-4 mb-4 tc-sub-hero-card" aria-labelledby="studentMonthlyPlanHeading" id="studentMonthlyPlanCard">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <span class="tc-eyebrow mb-1">Monthly plan</span>
+            <h2 id="studentMonthlyPlanHeading" class="tc-section-serif h4 mb-0">
+                <?= $activeSub ? e((string) $activeSub['tutor_name']) . ' · ' . (int) $activeSub['classes_total'] . ' classes / month' : 'No active monthly plan' ?>
+            </h2>
+        </div>
+        <a href="<?= e(url('student/subscriptions')) ?>" class="btn btn-sm btn-outline-primary tc-touch-btn d-inline-flex align-items-center">
+            <span>Manage plans</span>
+            <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+        </a>
+    </div>
+
+    <?php if ($activeSub): ?>
+        <?php
+        $subDone = (int) $activeSub['classes_completed'];
+        $subTotal = (int) $activeSub['classes_total'];
+        $subPct = (int) ($activeSub['progress_pct'] ?? 0);
+        $subNext = is_array($activeSub['next_session'] ?? null) ? $activeSub['next_session'] : null;
+        $renewState = (string) ($activeSub['renewal_state'] ?? 'none');
+        ?>
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-7">
+                <div class="d-flex justify-content-between align-items-baseline small mb-1">
+                    <span class="fw-semibold"><?= $subDone ?> / <?= $subTotal ?> classes completed</span>
+                    <span class="text-muted">Ends <?= e((string) $activeSub['end_date']) ?></span>
+                </div>
+                <div class="progress tc-sub-progress mb-2" role="progressbar" aria-valuenow="<?= $subPct ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Monthly plan progress">
+                    <div class="progress-bar bg-primary" style="width: <?= $subPct ?>%"></div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <span class="tc-chip-teal"><?= (int) $activeSub['session_minutes'] ?> min / class</span>
+                    <span class="tc-chip"><?= (int) $activeSub['reschedules_left'] ?> reschedules left</span>
+                    <?php if ($renewState === 'renew_soon'): ?>
+                        <span class="tc-chip-coral">
+                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                            <span>Ending soon</span>
+                        </span>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-5">
+                <div class="tc-video-meta-box rounded-3 p-3">
+                    <?php if ($subNext): ?>
+                        <div class="small text-muted mb-1">Next class</div>
+                        <div class="fw-semibold small mb-1">
+                            <?= e((string) $subNext['day_label']) ?> &middot; <?= e((string) $subNext['start_time']) ?> GMT+6
+                        </div>
+                        <div class="small text-primary fw-semibold mb-2 js-sub-countdown" data-start-iso="<?= e((string) $subNext['start_iso']) ?>"></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php if (!empty($subNext['meeting_link'])): ?>
+                                <a
+                                    href="<?= e((string) $subNext['meeting_link']) ?>"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="btn btn-primary btn-sm<?= !empty($subNext['can_join']) ? '' : ' disabled' ?>"
+                                    <?= !empty($subNext['can_join']) ? '' : 'aria-disabled="true" tabindex="-1"' ?>
+                                >
+                                    <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Join class
+                                </a>
+                            <?php endif; ?>
+                            <?php if ($renewState === 'renew_soon'): ?>
+                                <a href="<?= e(url((string) $activeSub['renew_url'])) ?>" class="btn btn-outline-primary btn-sm">
+                                    Renew plan
+                                </a>
+                            <?php endif; ?>
+                        </div>
+                    <?php else: ?>
+                        <div class="small text-muted mb-2">All scheduled classes have passed or been completed.</div>
+                        <a href="<?= e(url((string) $activeSub['renew_url'])) ?>" class="btn btn-primary btn-sm">Renew plan</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    <?php else: ?>
+        <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3 p-3 rounded-3 tc-video-meta-box">
+            <div class="small text-body-secondary">
+                Subscribe to a verified tutor's 12 or 15 class monthly plan for a consistent weekly schedule.
+            </div>
+            <a href="<?= e(url('tutors')) ?>" class="btn btn-sm btn-primary text-nowrap">
+                <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Explore tutors
+            </a>
+        </div>
+    <?php endif; ?>
+</section>
 
 <!-- 2. Four Stat Cards (.tc-stat with 28x4px top bar: teal, amber, green, coral) -->
 <section class="row g-3 mb-4" aria-label="Booking summary">
@@ -589,3 +680,4 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
 
 <script src="<?= e(asset('js/student-dashboard.js')) ?>"></script>
 <script src="<?= e(asset('js/booking-report.js')) ?>" defer></script>
+<script src="<?= e(asset('js/subscriptions.js')) ?>" defer></script>

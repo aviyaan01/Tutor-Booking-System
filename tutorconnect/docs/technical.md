@@ -296,3 +296,28 @@ Per-student lesson completion records.
    C:\xampp\php\php.exe tutorconnect/tests/new_features_test.php --base-url=http://localhost:8000
    C:\xampp\php\php.exe tutorconnect/tests/concurrency_test.php --base-url=http://localhost/Tutor-Booking-System/tutorconnect/public --cleanup
    ```
+
+
+---
+
+## Monthly Plans, Subscriptions & Pre-Sales Messaging Architecture
+
+### Schema (`monthly_plans.sql`, `weekly_availability.sql`, `subscription_management.sql`)
+- `tutor_plans(id, tutor_id, classes_per_month [12|15], session_minutes [30|45|60|90], price [500..50000 BDT], active)` with `UNIQUE(tutor_id, classes_per_month)`.
+- `subscriptions(id, student_id, tutor_id, plan_id, classes_total, classes_completed, price, session_minutes, start_date, end_date, status [pending_payment|active|completed|cancelled|expired], reschedules_used, cancelled_reason, renewal_notified_at)`.
+- `subscription_payments(id, subscription_id, student_id, amount, status, reference UNIQUE)`.
+- `tutor_availability(id, tutor_id, day_of_week [1..7], start_time, end_time, is_active)` storing weekly recurring GMT+6 windows; `bookings.subscription_id` (nullable FK) and `bookings.rescheduled_at`.
+
+### Locking & Concurrency (`SubscriptionService`)
+- `createPendingSubscription()` acquires a `SELECT ... FOR UPDATE` lock on `tutor_profiles(user_id)` to serialize concurrent reservations for the same tutor without InnoDB gap-lock deadlocks, then locks overlapping `availability_slots` `FOR UPDATE` and inserts all `classes_total` bookings inside **one transaction** using the existing `UNIQUE active_slot_id` constraint. Any conflicting date rolls back the entire transaction and returns HTTP `409` with the exact conflicting dates.
+- Unpaid `pending_payment` holds auto-expire after **15 minutes** (reopening their slots) both lazily at read time and via `cli/expire_pending_subscriptions.php`.
+- `pay()` runs inside a transaction, reads `subscriptions.price` strictly from the DB, creates a unique `SUB-*` receipt idempotently, activates the subscription, auto-confirms all its bookings with Jitsi links (for online/both tutors), and notifies both tutor and student.
+- `rescheduleSession()` (max 2 per subscription, ≥12h before start, strictly inside `[start_date, end_date]`) reuses the exact same `FOR UPDATE` + `UNIQUE active_slot_id` locking.
+- `cancelSubscription()` requires a reason, cancels remaining classes, reopens their slots, and displays a simulated pro-rated refund `price / classes_total * remaining_classes`.
+- `cli/expire_subscriptions.php` marks overdue subscriptions (`end_date < today GMT+6`) expired and sends idempotent 3-day renewal reminders (in-app + `Mailer` email with `?plan=` pre-fill link).
+
+### Analytics, Reviews & Pre-Sales Messaging
+- Tutor dashboard shows gross/net earnings (after `COMMISSION_PERCENT`), this month vs last month, active monthly students, and a dark-mode-aware 14-day Chart.js revenue bar chart.
+- Admin dashboard (`/api/admin/stats`) tracks `total_subscription_revenue`, `active_subscriptions`, and 14-day `new_subscriptions_per_day`.
+- `POST /api/reviews` accepts `subscription_id` for completed subscriptions (enforcing one review per completed subscription via `Review::existsForSubscription()` and reusing `Review::recalculateTutorRating()`) while preserving single/trial booking reviews.
+- Students may message any active tutor before subscribing (pre-sales cap: max 3 messages until the tutor replies); subscribers and booked students message without cap.
