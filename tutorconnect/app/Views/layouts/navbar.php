@@ -77,6 +77,8 @@ $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubject
 $navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
     ? trim((string) $_GET['q'])
     : '';
+$unreadMessagesCount = isset($unreadMessagesCount) ? max(0, (int) $unreadMessagesCount) : 0;
+$unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessagesCount;
 ?>
 <header class="tc-navbar sticky-top">
     <div class="container tc-container tc-navbar-inner">
@@ -188,6 +190,23 @@ $navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
             </form>
 
             <?php if ($currentUser): ?>
+                <?php if (in_array($userRole, ['student', 'tutor'], true)): ?>
+                    <!-- Messages icon link with unread badge -->
+                    <a
+                        href="<?= e(url('messages')) ?>"
+                        id="navMessagesBtn"
+                        class="btn btn-outline-secondary tc-icon-btn position-relative<?= $isNavActive('/messages') ? ' active' : '' ?>"
+                        aria-label="Messages<?= $unreadMessagesCount > 0 ? ' (' . $unreadMessagesCount . ' unread)' : '' ?>"
+                        title="Messages"
+                    >
+                        <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                        <span
+                            id="messagesUnreadBadge"
+                            class="position-absolute top-0 start-100 translate-middle badge rounded-pill tc-badge-coral js-messages-unread-badge<?= $unreadMessagesCount > 0 ? '' : ' d-none' ?>"
+                        ><?= e($unreadMessagesLabel) ?></span>
+                    </a>
+                <?php endif; ?>
+
                 <!-- Notification bell dropdown -->
                 <div class="dropdown" id="notificationsDropdown">
                     <button
@@ -431,6 +450,17 @@ $navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
                             <span>Saved</span>
                         </a>
                     </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/messages') ? ' active' : '' ?>"
+                            href="<?= e(url('messages')) ?>"
+                            <?= $isNavActive('/messages') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                            <span>Messages</span>
+                            <span class="badge rounded-pill tc-badge-coral ms-auto js-messages-unread-badge<?= $unreadMessagesCount > 0 ? '' : ' d-none' ?>"><?= e($unreadMessagesLabel) ?></span>
+                        </a>
+                    </li>
                 </ul>
             </div>
         <?php elseif ($userRole === 'tutor'): ?>
@@ -465,6 +495,17 @@ $navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
                         >
                             <i class="bi bi-collection-play" aria-hidden="true"></i>
                             <span>My courses</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/messages') ? ' active' : '' ?>"
+                            href="<?= e(url('messages')) ?>"
+                            <?= $isNavActive('/messages') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                            <span>Messages</span>
+                            <span class="badge rounded-pill tc-badge-coral ms-auto js-messages-unread-badge<?= $unreadMessagesCount > 0 ? '' : ' d-none' ?>"><?= e($unreadMessagesLabel) ?></span>
                         </a>
                     </li>
                     <li>

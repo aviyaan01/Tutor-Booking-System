@@ -342,6 +342,15 @@ $ringDashOffset = number_format($ringCircumference * (1 - ($strengthPercent / 10
                                         <?php endif; ?>
                                     </span>
 
+                                    <a
+                                        href="<?= e(url('bookings/' . $bookingId . '/calendar.ics')) ?>"
+                                        class="btn btn-outline-secondary btn-sm js-add-calendar-btn"
+                                        aria-label="Add session with <?= e($studentName) ?> to calendar"
+                                    >
+                                        <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                                        <span>Add to calendar</span>
+                                    </a>
+
                                     <span class="js-actions-cell">
                                         <?php if ($canComplete): ?>
                                             <button

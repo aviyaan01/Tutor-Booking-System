@@ -20,6 +20,14 @@ class Controller
     {
         extract($data, EXTR_SKIP);
         $currentUser = Session::user();
+        $unreadMessagesCount = 0;
+        if ($currentUser && !empty($currentUser['id']) && in_array($currentUser['role'] ?? '', ['student', 'tutor'], true)) {
+            try {
+                $unreadMessagesCount = (new \App\Models\Message())->countUnreadForUser((int) $currentUser['id']);
+            } catch (\Throwable $e) {
+                $unreadMessagesCount = 0;
+            }
+        }
         $flashSuccess = Session::flash('success');
         $flashError = Session::flash('error');
         $flashWarning = Session::flash('warning');

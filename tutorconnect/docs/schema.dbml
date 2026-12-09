@@ -502,3 +502,44 @@ Table favorites {
 }
 
 Ref: favorites.user_id > users.id [delete: cascade]
+
+
+// Session Reminders Extension (database/reminders.sql)
+// Adds bookings.reminder_24h_sent datetime [null], bookings.reminder_1h_sent datetime [null]
+// and index idx_bookings_reminders (status, reminder_24h_sent, reminder_1h_sent) on bookings.
+
+
+// Booking-Based Messaging Feature (database/messages.sql)
+// Also adds reports.message_id int [null] FK -> messages.id [delete: set null]
+Table conversations {
+  id int [pk, increment]
+  student_id int [not null]
+  tutor_id int [not null]
+  last_message_at datetime [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (student_id, tutor_id) [unique, name: 'uq_conversations_student_tutor']
+    (student_id, last_message_at) [name: 'idx_conversations_student_last']
+    (tutor_id, last_message_at) [name: 'idx_conversations_tutor_last']
+  }
+}
+
+Table messages {
+  id int [pk, increment]
+  conversation_id int [not null]
+  sender_id int [not null]
+  body varchar(1000) [not null]
+  read_at datetime [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (conversation_id, id) [name: 'idx_messages_conv_id']
+    (conversation_id, sender_id, read_at) [name: 'idx_messages_unread']
+  }
+}
+
+Ref: conversations.student_id > users.id [delete: cascade]
+Ref: conversations.tutor_id > users.id [delete: cascade]
+Ref: messages.conversation_id > conversations.id [delete: cascade]
+Ref: messages.sender_id > users.id [delete: cascade]

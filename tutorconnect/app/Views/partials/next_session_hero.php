@@ -153,6 +153,16 @@ $venueLabelMap = [
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
+                    <?php if (!empty($nextSession['id'])): ?>
+                        <a
+                            href="<?= e(url('bookings/' . (int) $nextSession['id'] . '/calendar.ics')) ?>"
+                            class="btn btn-outline-secondary btn-sm mt-1 js-add-calendar-btn"
+                            aria-label="Add next session to calendar"
+                        >
+                            <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>
+                            <span>Add to calendar</span>
+                        </a>
+                    <?php endif; ?>
                 </div>
             </div>
         </article>

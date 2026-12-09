@@ -431,6 +431,55 @@ class Booking extends Model
         }
     }
 
+    /**
+     * Load booking details needed for RFC 5545 calendar export (GET /bookings/{id}/calendar.ics).
+     */
+    public function findForCalendar(int $bookingId): ?array
+    {
+        $hasLoc = $this->hasLocationSchema();
+        $hasSub = $this->hasSubjectSchema();
+        $locCols = $hasLoc
+            ? ", b.venue_type, b.location_id,
+               CASE WHEN b.status IN ('confirmed', 'completed') THEN b.meeting_place ELSE NULL END AS meeting_place,
+               loc_a.name AS area_name, loc_d.name AS district_name, loc_v.name AS division_name"
+            : '';
+        $locJoins = $hasLoc
+            ? "LEFT JOIN locations loc_a ON loc_a.id = b.location_id
+               LEFT JOIN locations loc_d ON loc_a.parent_id = loc_d.id
+               LEFT JOIN locations loc_v ON loc_d.parent_id = loc_v.id"
+            : '';
+        $subCol = $hasSub
+            ? ", (SELECT sub.name
+                    FROM tutor_subjects ts
+                    INNER JOIN subjects sub ON sub.id = ts.subject_id
+                   WHERE ts.tutor_id = b.tutor_id
+                   ORDER BY sub.name ASC
+                   LIMIT 1) AS subject_name"
+            : '';
+
+        $stmt = $this->db()->prepare(
+            "SELECT b.id, b.student_id, b.tutor_id, b.status,
+                    CASE WHEN b.status = 'confirmed' THEN b.meeting_link ELSE NULL END AS meeting_link,
+                    s.start_time, s.end_time,
+                    stu.name AS student_name, stu.email AS student_email,
+                    tut.name AS tutor_name, tut.email AS tutor_email{$locCols}{$subCol}
+             FROM bookings b
+             INNER JOIN availability_slots s ON s.id = b.slot_id
+             INNER JOIN users stu ON stu.id = b.student_id
+             INNER JOIN users tut ON tut.id = b.tutor_id
+             {$locJoins}
+             WHERE b.id = ?
+             LIMIT 1"
+        );
+        $stmt->execute([$bookingId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+
+        return $this->enrichLocationRow($row);
+    }
+
     private function enrichLocationRow(array $row): array
     {
         $rawParts = array_filter([

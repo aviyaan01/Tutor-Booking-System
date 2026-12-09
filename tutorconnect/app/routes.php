@@ -45,6 +45,10 @@ $router->get('/student/courses', 'LearningController@myCourses');
 $router->get('/student/saved', 'FavoriteController@index');
 $router->get('/learn/{courseId}', 'LearningController@player');
 $router->get('/bookings', 'BookingController@studentIndex');
+$router->get('/bookings/{id}/calendar.ics', 'BookingController@calendarIcs');
+$router->get('/messages', 'MessageController@index');
+$router->post('/messages/start', 'MessageController@start');
+$router->get('/messages/{id}', 'MessageController@show');
 $router->get('/tutor/dashboard', 'TutorDashboardController@index');
 $router->get('/tutor/profile', 'TutorDashboardController@showProfile');
 $router->post('/tutor/profile', 'TutorDashboardController@updateProfile');
@@ -98,6 +102,10 @@ $router->group('/api', function (Router $router): void {
 
     $router->get('/notifications', 'Api\NotificationApiController@index');
     $router->post('/notifications/read', 'Api\NotificationApiController@markRead');
+    $router->get('/messages/unread-count', 'MessageController@apiUnreadCount');
+    $router->get('/messages/{id}', 'MessageController@apiPoll');
+    $router->post('/messages/{id}', 'MessageController@apiSend');
+    $router->post('/messages/{messageId}/report', 'MessageController@apiReport');
 
     $router->post('/tutor/profile', 'TutorDashboardController@apiUpdateProfile');
     $router->post('/tutor/type', 'TutorDashboardController@apiSaveType');

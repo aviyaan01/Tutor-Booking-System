@@ -109,6 +109,21 @@ require dirname(__DIR__) . '/partials/page-header.php';
                                 </a>
                             <?php endif; ?>
 
+                            <?php if (in_array($status, ['pending', 'confirmed', 'completed'], true)): ?>
+                                <form method="POST" action="<?= e(url('messages/start')) ?>" class="d-inline m-0">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="tutor_id" value="<?= (int) ($booking['tutor_id'] ?? 0) ?>">
+                                    <button
+                                        type="submit"
+                                        class="btn btn-outline-primary btn-sm js-message-tutor-btn"
+                                        aria-label="Message <?= e((string) ($booking['tutor_name'] ?? 'Tutor')) ?>"
+                                    >
+                                        <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                                        <span>Message tutor</span>
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+
                             <?php if (in_array($status, ['pending', 'confirmed'], true)): ?>
                                 <button
                                     type="button"

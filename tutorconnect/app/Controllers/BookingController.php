@@ -29,6 +29,160 @@ class BookingController extends Controller
         }
     }
 
+    /**
+     * GET /bookings/{id}/calendar.ics
+     * Downloads a valid RFC 5545 .ics calendar file for confirmed bookings (booking participants only).
+     */
+    public function calendarIcs(string $id): void
+    {
+        $user = auth();
+        if (!$user || empty($user['id'])) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            exit('Forbidden');
+        }
+
+        if (!ctype_digit($id) || (int) $id <= 0) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            exit('Booking not found');
+        }
+
+        try {
+            $bookingId = (int) $id;
+            $userId = (int) $user['id'];
+            $booking = (new Booking())->findForCalendar($bookingId);
+
+            if (!$booking) {
+                http_response_code(404);
+                header('Content-Type: text/plain; charset=utf-8');
+                exit('Booking not found');
+            }
+
+            $isParticipant = ((int) ($booking['student_id'] ?? 0) === $userId)
+                || ((int) ($booking['tutor_id'] ?? 0) === $userId);
+            if (!$isParticipant) {
+                http_response_code(403);
+                header('Content-Type: text/plain; charset=utf-8');
+                exit('Forbidden');
+            }
+
+            if (($booking['status'] ?? '') !== 'confirmed') {
+                http_response_code(403);
+                header('Content-Type: text/plain; charset=utf-8');
+                exit('Calendar export is only available for confirmed bookings.');
+            }
+
+            $startTs = strtotime((string) ($booking['start_time'] ?? ''));
+            $endTs = strtotime((string) ($booking['end_time'] ?? ''));
+            if ($startTs === false || $endTs === false || $endTs <= $startTs) {
+                http_response_code(500);
+                header('Content-Type: text/plain; charset=utf-8');
+                exit('Invalid booking schedule.');
+            }
+
+            $dtStamp = gmdate('Ymd\THis\Z');
+            $dtStart = gmdate('Ymd\THis\Z', $startTs);
+            $dtEnd = gmdate('Ymd\THis\Z', $endTs);
+
+            $subject = trim((string) ($booking['subject_name'] ?? ''));
+            $subjectLabel = $subject !== '' ? $subject : '1-on-1 Tutoring Session';
+            $isStudentViewer = ((int) $booking['student_id'] === $userId);
+            $partnerName = $isStudentViewer
+                ? (string) ($booking['tutor_name'] ?? 'Tutor')
+                : (string) ($booking['student_name'] ?? 'Student');
+            $summary = APP_NAME . ': ' . $subjectLabel . ' with ' . $partnerName;
+
+            $meetingLink = trim((string) ($booking['meeting_link'] ?? ''));
+            $venueLabels = [
+                'student_home' => "Student's home",
+                'tutor_place' => "Tutor's place",
+                'public_place' => 'Public place',
+                'campus' => 'Campus',
+            ];
+            $venueKey = (string) ($booking['venue_type'] ?? '');
+            $venueLabel = $venueLabels[$venueKey] ?? ($venueKey !== '' ? ucfirst(str_replace('_', ' ', $venueKey)) : '');
+            $areaPath = trim((string) ($booking['location_breadcrumb'] ?? ($booking['area_path'] ?? ($booking['area_name'] ?? ''))));
+            $meetingPlace = trim((string) ($booking['meeting_place'] ?? ''));
+
+            $descLines = [
+                APP_NAME . ' Confirmed Session',
+                'Subject: ' . $subjectLabel,
+                'Tutor: ' . (string) ($booking['tutor_name'] ?? 'Tutor'),
+                'Student: ' . (string) ($booking['student_name'] ?? 'Student'),
+            ];
+            $locationLine = '';
+            if ($meetingLink !== '') {
+                $descLines[] = 'Mode: Online';
+                $descLines[] = 'Meeting link: ' . $meetingLink;
+                $locationLine = $meetingLink;
+            } else {
+                $descLines[] = 'Mode: In-person';
+                $venueParts = array_values(array_filter([$venueLabel, $areaPath, $meetingPlace]));
+                $venueText = !empty($venueParts) ? implode(' - ', $venueParts) : 'In-person venue (see dashboard)';
+                $descLines[] = 'Venue: ' . $venueText;
+                $locationLine = $venueText;
+            }
+
+            $description = implode("\n", $descLines);
+            $uid = 'booking-' . $bookingId . '@tutorconnect.local';
+
+            $icsLines = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//' . APP_NAME . '//Booking Calendar//EN',
+                'CALSCALE:GREGORIAN',
+                'METHOD:PUBLISH',
+                'BEGIN:VEVENT',
+                $this->foldIcsLine('UID:' . $uid),
+                'DTSTAMP:' . $dtStamp,
+                'DTSTART:' . $dtStart,
+                'DTEND:' . $dtEnd,
+                $this->foldIcsLine('SUMMARY:' . $this->escapeIcsText($summary)),
+                $this->foldIcsLine('DESCRIPTION:' . $this->escapeIcsText($description)),
+                $this->foldIcsLine('LOCATION:' . $this->escapeIcsText($locationLine)),
+                'STATUS:CONFIRMED',
+                'BEGIN:VALARM',
+                'TRIGGER:-PT30M',
+                'ACTION:DISPLAY',
+                $this->foldIcsLine('DESCRIPTION:' . $this->escapeIcsText('Reminder: ' . $summary . ' starts in 30 minutes.')),
+                'END:VALARM',
+                'END:VEVENT',
+                'END:VCALENDAR',
+            ];
+
+            $icsBody = implode("\r\n", $icsLines) . "\r\n";
+
+            header('Content-Type: text/calendar; charset=utf-8');
+            header('Content-Disposition: attachment; filename="tutorconnect-booking-' . $bookingId . '.ics"');
+            header('Cache-Control: private, no-store');
+            header('X-Content-Type-Options: nosniff');
+            echo $icsBody;
+            exit;
+        } catch (\Throwable $e) {
+            log_error('BookingController::calendarIcs failed', $e);
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=utf-8');
+            exit('Could not generate calendar file.');
+        }
+    }
+
+    private function escapeIcsText(string $text): string
+    {
+        $clean = str_replace(["\r\n", "\r"], "\n", $text);
+        $clean = str_replace('\\', '\\\\', $clean);
+        $clean = str_replace([',', ';'], ['\,', '\;'], $clean);
+        return str_replace("\n", '\n', $clean);
+    }
+
+    private function foldIcsLine(string $line): string
+    {
+        if (strlen($line) <= 75) {
+            return $line;
+        }
+        return implode("\r\n ", str_split($line, 74));
+    }
+
     public function apiCreate(): void
     {
         $student = $this->requireRole('student', true);

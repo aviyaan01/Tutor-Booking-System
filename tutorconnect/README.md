@@ -267,21 +267,24 @@ Optional flags:
 
 ## Verification Maintenance CLI Scripts (Cron / Task Scheduler)
 
-Two CLI-only scripts in `tutorconnect/cli/` handle student tutor expiry and verification file retention cleanup (both refuse to run over HTTP via `php_sapi_name() !== 'cli'`):
+Three CLI-only scripts in `tutorconnect/cli/` handle student tutor expiry, verification file retention cleanup, and session reminders (all refuse to run over HTTP via `php_sapi_name() !== 'cli'`):
 
 1. **`cli/expire_students.php`**: Finds verified student tutors whose `student_valid_until` date is in the past, transitions them to `verification_status = 'expired'` and `verified = 0` via the `VerificationStatus` state machine, notifies them with a link to `/tutor/verification`, and prints the updated count.
 2. **`cli/cleanup_verification_files.php`**: Unlinks reviewed verification files older than `VERIFICATION_RETENTION_DAYS` (default `30` days), sets `file_path = NULL` while preserving the audit row, and purges expired `email_tokens`, expired `phone_otps`, and `rate_limits` rows older than 24 hours.
+3. **`cli/send_reminders.php`**: Finds confirmed bookings starting in ~24 hours or ~1 hour, sends in-app notifications (`Notifier`) and reminder emails (`Mailer` → `storage/logs/mail.log`) to both student and tutor, and atomically records `bookings.reminder_24h_sent` / `bookings.reminder_1h_sent` to prevent duplicate reminders.
 
 ### Running Manually (XAMPP / Windows)
 ```powershell
 C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_students.php
 C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\cleanup_verification_files.php
+C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\send_reminders.php
 ```
 
-### Scheduling with Linux Cron (Daily at 02:00 & 02:15 UTC)
+### Scheduling with Linux Cron (Daily Maintenance + Every-15-Min Session Reminders)
 ```cron
 0 2 * * * /usr/bin/php /var/www/tutorconnect/cli/expire_students.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
 15 2 * * * /usr/bin/php /var/www/tutorconnect/cli/cleanup_verification_files.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
+*/15 * * * * /usr/bin/php /var/www/tutorconnect/cli/send_reminders.php >> /var/www/tutorconnect/storage/logs/cron.log 2>&1
 ```
 
 ### Scheduling with Windows Task Scheduler (XAMPP Example)
@@ -289,7 +292,7 @@ C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\clean
 2. Action: **Start a program**:
    - **Program/script:** `C:\xampp\php\php.exe`
    - **Add arguments:** `C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_students.php`
-3. Repeat for `cleanup_verification_files.php` at `02:15`.
+3. Repeat for `cleanup_verification_files.php` at `02:15`, and add a recurring **Every 15 minutes** task for `send_reminders.php`.
 
 ### How to Test via phpMyAdmin
 1. **Test student expiry**: Open `tutor_profiles` in phpMyAdmin, pick a verified student tutor (e.g. `tutor_type = 'student'`), temporarily set `student_valid_until` to yesterday's date (e.g. `2025-01-01`), and run `C:\xampp\php\php.exe tutorconnect/cli/expire_students.php`. Confirm it prints `Expired student tutors: 1`, sets `verification_status = 'expired'` and `verified = 0`, and inserts a notification. Restore the date and `verified = 1` afterward.

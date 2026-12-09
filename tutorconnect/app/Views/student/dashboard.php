@@ -261,6 +261,28 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
                                             </a>
                                         <?php endif; ?>
 
+                                        <a
+                                            href="<?= e(url('bookings/' . (int) $b['id'] . '/calendar.ics')) ?>"
+                                            class="btn btn-outline-secondary btn-sm js-add-calendar-btn"
+                                            aria-label="Add session with <?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?> to calendar"
+                                        >
+                                            <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                                            <span>Add to calendar</span>
+                                        </a>
+
+                                        <form method="POST" action="<?= e(url('messages/start')) ?>" class="d-inline m-0">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="tutor_id" value="<?= (int) ($b['tutor_id'] ?? 0) ?>">
+                                            <button
+                                                type="submit"
+                                                class="btn btn-outline-primary btn-sm js-message-tutor-btn"
+                                                aria-label="Message <?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?>"
+                                            >
+                                                <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                                                <span>Message tutor</span>
+                                            </button>
+                                        </form>
+
                                         <span class="action-container">
                                             <button
                                                 type="button"
@@ -338,6 +360,19 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
                                     <span class="badge tc-badge-pending booking-status-badge">Pending</span>
 
                                     <div class="tc-booking-actions">
+                                        <form method="POST" action="<?= e(url('messages/start')) ?>" class="d-inline m-0">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="tutor_id" value="<?= (int) ($b['tutor_id'] ?? 0) ?>">
+                                            <button
+                                                type="submit"
+                                                class="btn btn-outline-primary btn-sm js-message-tutor-btn"
+                                                aria-label="Message <?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?>"
+                                            >
+                                                <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                                                <span>Message tutor</span>
+                                            </button>
+                                        </form>
+
                                         <span class="action-container">
                                             <button
                                                 type="button"
@@ -422,6 +457,21 @@ require dirname(__DIR__) . '/partials/next_session_hero.php';
                                     <span class="badge <?= e($badgeClass) ?> text-capitalize booking-status-badge"><?= e($status) ?></span>
 
                                     <div class="tc-booking-actions">
+                                        <?php if ($status === 'completed'): ?>
+                                            <form method="POST" action="<?= e(url('messages/start')) ?>" class="d-inline m-0">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="tutor_id" value="<?= (int) ($b['tutor_id'] ?? 0) ?>">
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-outline-primary btn-sm js-message-tutor-btn"
+                                                    aria-label="Message <?= e((string) ($b['tutor_name'] ?? 'Tutor')) ?>"
+                                                >
+                                                    <i class="bi bi-chat-dots" aria-hidden="true"></i>
+                                                    <span>Message tutor</span>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+
                                         <?php if (!empty($b['review_id'])): ?>
                                             <span class="tc-rated-pill">
                                                 <i class="bi bi-star-fill tc-star" aria-hidden="true"></i>
