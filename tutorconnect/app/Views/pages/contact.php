@@ -121,7 +121,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     <i class="bi bi-envelope text-primary mt-1" aria-hidden="true"></i>
                     <div>
                         <div class="fw-semibold">Email</div>
-                        <div class="text-muted">support@tutorconnect.local</div>
+                        <div class="text-muted">support@tutorconnect.bd</div>
                     </div>
                 </li>
                 <li class="d-flex align-items-start gap-2">
@@ -135,7 +135,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     <i class="bi bi-geo-alt text-primary mt-1" aria-hidden="true"></i>
                     <div>
                         <div class="fw-semibold">Location</div>
-                        <div class="text-muted">Dhaka, Bangladesh (Demo project)</div>
+                        <div class="text-muted">Dhaka, Bangladesh</div>
                     </div>
                 </li>
             </ul>

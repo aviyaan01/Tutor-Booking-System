@@ -2,7 +2,7 @@
 -- TutorConnect Migration: Multi-Domain Institution Support (Path A)
 -- Creates institution_domains(id, institution_id, domain) and migrates
 -- existing institutions.email_domain values. Keeps email_domain unused.
--- Also seeds "Demo University" with demo.edu.bd & student.demo.edu.bd.
+-- Also seeds "Rajshahi University of Engineering & Technology (RUET)" with ruet.ac.bd & student.ruet.ac.bd.
 -- ============================================================================
 
 SET NAMES utf8mb4;
@@ -26,14 +26,14 @@ SELECT id, LOWER(TRIM(LEADING '@' FROM TRIM(email_domain)))
 FROM institutions
 WHERE email_domain IS NOT NULL AND TRIM(email_domain) <> '';
 
--- Seed development institution "Demo University" with demo.edu.bd and student.demo.edu.bd
+-- Seed institution "Rajshahi University of Engineering & Technology (RUET)" with ruet.ac.bd and student.ruet.ac.bd
 INSERT INTO institutions (name, type, email_domain, is_active)
-SELECT 'Demo University', 'university', NULL, 1
+SELECT 'Rajshahi University of Engineering & Technology (RUET)', 'university', 'ruet.ac.bd', 1
 FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM institutions WHERE LOWER(name) = 'demo university');
+WHERE NOT EXISTS (SELECT 1 FROM institutions WHERE LOWER(name) = 'rajshahi university of engineering & technology (ruet)');
 
 INSERT IGNORE INTO institution_domains (institution_id, domain)
-SELECT id, 'demo.edu.bd' FROM institutions WHERE LOWER(name) = 'demo university' LIMIT 1;
+SELECT id, 'ruet.ac.bd' FROM institutions WHERE LOWER(name) = 'rajshahi university of engineering & technology (ruet)' LIMIT 1;
 
 INSERT IGNORE INTO institution_domains (institution_id, domain)
-SELECT id, 'student.demo.edu.bd' FROM institutions WHERE LOWER(name) = 'demo university' LIMIT 1;
+SELECT id, 'student.ruet.ac.bd' FROM institutions WHERE LOWER(name) = 'rajshahi university of engineering & technology (ruet)' LIMIT 1;

@@ -29,7 +29,7 @@ class PageController extends Controller
     {
         $this->render('pages/terms', [
             'pageTitle' => 'Terms of Service',
-            'metaDescription' => 'Plain-language Terms of Service for TutorConnect (demo project), covering monthly plans, simulated checkout, and tutor verification.',
+            'metaDescription' => 'Plain-language Terms of Service for TutorConnect, covering monthly tutoring plans, recorded courses, payments, and tutor verification.',
         ]);
     }
 
@@ -37,7 +37,7 @@ class PageController extends Controller
     {
         $this->render('pages/privacy', [
             'pageTitle' => 'Privacy Policy',
-            'metaDescription' => 'How TutorConnect (demo project) handles account data, simulated payments, messaging, and tutor ID verification documents.',
+            'metaDescription' => 'How TutorConnect handles account data, payment records, direct messaging, and tutor ID verification documents.',
         ]);
     }
 

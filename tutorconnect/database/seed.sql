@@ -1,5 +1,5 @@
 -- TutorConnect Seed Data
--- Demo password for ALL accounts: Password123
+-- Default password for all seeded accounts: Password123
 -- Hash generated via: php database/make_hash.php
 
 USE tutorconnect;
@@ -18,7 +18,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- 1 Admin + 5 Verified Tutors + 3 Students (9 users)
 INSERT INTO users (id, name, email, password_hash, role, status, avatar, dark_mode) VALUES
-(1, 'Admin User', 'admin@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'admin', 'active', NULL, 0),
+(1, 'Tanvir Ahmed', 'admin@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'admin', 'active', NULL, 0),
 (2, 'Dr. Maya Rahman', 'maya@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'tutor', 'active', NULL, 0),
 (3, 'Alex Carter', 'alex@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'tutor', 'active', NULL, 0),
 (4, 'Priya Nair', 'priya@tutorconnect.local', '$2y$10$308ieeT5TqXqxg3.VMEGD.Ldhn0EmKk5m.Rs8aljmI1YPCUv8kMNy', 'tutor', 'active', NULL, 0),
@@ -106,12 +106,12 @@ INSERT INTO availability_slots (id, tutor_id, start_time, end_time, status) VALU
 
 -- Past Completed Bookings matching tutor_profiles ratings
 INSERT INTO bookings (id, student_id, tutor_id, slot_id, status, price, meeting_link, active_slot_id) VALUES
-(1, 7, 2, 31, 'completed', 45.00, 'https://meet.jit.si/TutorConnect-demo101', NULL),
+(1, 7, 2, 31, 'completed', 45.00, 'https://meet.jit.si/TutorConnect-tc101', NULL),
 (2, 8, 2, 32, 'completed', 45.00, NULL, NULL),
-(3, 7, 3, 33, 'completed', 35.00, 'https://meet.jit.si/TutorConnect-demo102', NULL),
+(3, 7, 3, 33, 'completed', 35.00, 'https://meet.jit.si/TutorConnect-tc102', NULL),
 (4, 8, 4, 34, 'completed', 30.00, NULL, NULL),
 (5, 9, 4, 35, 'completed', 30.00, NULL, NULL),
-(6, 9, 6, 36, 'completed', 50.00, 'https://meet.jit.si/TutorConnect-demo103', NULL),
+(6, 9, 6, 36, 'completed', 50.00, 'https://meet.jit.si/TutorConnect-tc103', NULL),
 (7, 7, 3, 37, 'completed', 35.00, NULL, NULL),
 (8, 7, 2, 38, 'completed', 45.00, NULL, NULL);
 

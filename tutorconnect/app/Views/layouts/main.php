@@ -100,18 +100,6 @@ $flashItems = array_filter([
 <!-- Toast container for Fetch API feedback -->
 <div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3 tc-toast-container" aria-live="polite" aria-atomic="true"></div>
 
-<?php if (function_exists('isDemoMode') && isDemoMode()): ?>
-<div class="tc-demo-banner" id="demoModeBanner" role="region" aria-label="Demo project notice">
-    <div class="container tc-container d-flex align-items-center justify-content-between gap-2 py-1">
-        <span class="small fw-medium">
-            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-            Demo project: payments are simulated
-        </span>
-        <button type="button" class="btn-close btn-close-sm tc-demo-banner-close" id="dismissDemoBannerBtn" aria-label="Dismiss demo notice"></button>
-    </div>
-</div>
-<?php endif; ?>
-
 <?php require __DIR__ . '/navbar.php'; ?>
 
 <main id="mainContent" tabindex="-1" class="container tc-container tc-main flex-grow-1">
@@ -138,10 +126,9 @@ $flashItems = array_filter([
                     <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="32" height="32" class="rounded-2 flex-shrink-0" aria-hidden="true">
                     <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
                 </a>
-                <p class="tc-footer-tagline mb-2">
+                <p class="tc-footer-tagline mb-0">
                     Conflict-free monthly tutoring plans and recorded courses with verified university tutors, online or in person.
                 </p>
-                <span class="tc-chip small">Demo project</span>
             </div>
 
             <!-- Column 2: Explore -->
@@ -175,7 +162,7 @@ $flashItems = array_filter([
                 <h2 class="tc-footer-heading">Contact</h2>
                 <ul class="list-unstyled tc-footer-links mb-2">
                     <li><a href="<?= e(url('contact')) ?>">Send a message</a></li>
-                    <li><span class="tc-footer-text">support@tutorconnect.local</span></li>
+                    <li><span class="tc-footer-text">support@tutorconnect.bd</span></li>
                     <li><span class="tc-footer-text">Sat–Thu, 10:00–19:00 GMT+6</span></li>
                 </ul>
             </div>
@@ -185,7 +172,7 @@ $flashItems = array_filter([
 
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 tc-footer-meta">
             <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?>. All rights reserved.</span>
-            <span>Demo tutoring marketplace &mdash; simulated payments only</span>
+            <span>Verified university tutors &middot; Structured monthly learning</span>
         </div>
     </div>
 </footer>

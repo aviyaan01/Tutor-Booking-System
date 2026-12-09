@@ -36,7 +36,7 @@ SET @student_id := (
 SET @plan1_id := (
     SELECT id FROM tutor_plans WHERE tutor_id = @tutor1_id AND classes_per_month = 12 LIMIT 1
 );
-SET @seed_ref := 'SIM-SUB-SEED-0001';
+SET @seed_ref := 'SUB-TC-PLAN12-0001';
 SET @existing_sub_id := (
     SELECT subscription_id FROM subscription_payments WHERE reference = @seed_ref LIMIT 1
 );

@@ -1,6 +1,6 @@
 <?php
 /**
- * EnrollmentController: handles free course enrollment and simulated paid course checkout.
+ * EnrollmentController: handles free course enrollment and paid course checkout.
  * Prices are always read from the database (never trusted from the client).
  */
 
@@ -94,7 +94,7 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * GET /checkout/{courseId} — render the simulated checkout page for a paid course.
+     * GET /checkout/{courseId} — render the checkout page for a paid course.
      */
     public function checkout(string $courseId): void
     {
@@ -199,7 +199,7 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * POST /api/checkout/{courseId}/pay — simulated transactional payment + enrollment (idempotent).
+     * POST /api/checkout/{courseId}/pay — transactional payment + enrollment (idempotent).
      * Final price and optional coupon discount are ALWAYS recomputed from the database inside the transaction.
      */
     public function apiPay(string $courseId): void
@@ -302,7 +302,7 @@ class EnrollmentController extends Controller
                     $amountPaid = 0.00;
                     $enrolledFreeWithCoupon = true;
                 } else {
-                    $reference = 'SIM-' . strtoupper(bin2hex(random_bytes(8)));
+                    $reference = 'PAY-' . strtoupper(bin2hex(random_bytes(8)));
 
                     // 1. Create payment record (status = pending) with server-computed discounted amount
                     $paymentModel->create([
@@ -403,7 +403,7 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * GET /checkout/{courseId}/success — show simulated payment receipt and "Start learning" CTA.
+     * GET /checkout/{courseId}/success — show payment receipt and "Start learning" CTA.
      */
     public function success(string $courseId): void
     {

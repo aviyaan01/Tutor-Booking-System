@@ -9,13 +9,6 @@ $headerActionIcon = 'bi-search';
 require dirname(__DIR__) . '/partials/page-header.php';
 ?>
 
-<div class="alert tc-alert tc-alert-info mb-4" role="note">
-    <i class="bi bi-info-circle-fill tc-alert-icon" aria-hidden="true"></i>
-    <div class="tc-alert-body">
-        <strong>Demo project:</strong> TutorConnect is an educational tutoring marketplace prototype built with pure PHP 8, MySQL, and Bootstrap 5. All payments are simulated and no real money is charged.
-    </div>
-</div>
-
 <div class="row g-4 mb-4">
     <div class="col-12 col-lg-7">
         <section class="tc-card p-4 p-md-5 h-100">

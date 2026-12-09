@@ -49,7 +49,7 @@ ALTER TABLE tutor_profiles
     ADD CONSTRAINT fk_tutor_profiles_institution
         FOREIGN KEY (institution_id) REFERENCES institutions(id) ON DELETE SET NULL;
 
--- Backfill existing verified tutors so demo/existing data remains consistent with verification_status
+-- Backfill existing verified tutors so seeded/existing data remains consistent with verification_status
 UPDATE tutor_profiles
 SET verification_status = 'verified',
     is_adult_confirmed = 1
@@ -102,7 +102,7 @@ CREATE TABLE email_tokens (
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 8. Hashed 6-digit phone verification OTPs (simulated delivery)
+-- 8. Hashed 6-digit phone verification OTPs
 CREATE TABLE phone_otps (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id INT UNSIGNED NOT NULL,

@@ -38,8 +38,22 @@ This guide walks through every page in TutorConnect by role, describing what use
 
 **What the user can do:**
 - Register as either a **Student** or **Tutor** with client-side and server-side validation (name, unique email, password ≥8 chars) and live password strength meter.
-- Log in with email and password (demo accounts are listed on the login card for testing). After 5 failed login attempts within 15 minutes, the login form displays a temporary lockout timer.
-- Click **Forgot password?** on `/login` to request a single-use 30-minute reset link (rate-limited to 3/hr per email+IP; logged to `storage/logs/mail.log` in dev) and set a new password on `/reset-password/{token}`, signing out other active sessions.
+- Log in with email and password. After 5 failed login attempts within 15 minutes, the login form displays a temporary lockout timer.
+- Click **Forgot password?** on `/login` to request a single-use 30-minute reset link (rate-limited to 3/hr per email+IP; logged to `storage/logs/mail.log` when SMTP is unconfigured) and set a new password on `/reset-password/{token}`, signing out other active sessions.
+
+**Seeded Test Accounts (Password: `Password123`):**
+
+| Role    | Name            | Email                       | Notes                                             |
+|---------|-----------------|-----------------------------|---------------------------------------------------|
+| Admin   | Tanvir Ahmed    | `admin@tutorconnect.local`  | Full `/admin` dashboard, charts, users & subjects |
+| Tutor   | Dr. Maya Rahman | `maya@tutorconnect.local`   | Verified tutor (Math, Physics, Statistics — Both) |
+| Tutor   | Alex Carter     | `alex@tutorconnect.local`   | Verified tutor (CS, Math — Online)                |
+| Tutor   | Priya Nair      | `priya@tutorconnect.local`  | Verified tutor (Physics, Chemistry — Offline)     |
+| Tutor   | Jordan Lee      | `jordan@tutorconnect.local` | Verified tutor (English, Economics — Both)        |
+| Tutor   | Elena Brooks    | `elena@tutorconnect.local`  | Verified tutor (Biology, Statistics — Online)     |
+| Student | Noyon           | `noyon@tutorconnect.local`  | Student with seeded completed bookings & reviews  |
+| Student | Liam OConnor    | `liam@tutorconnect.local`   | Student account                                   |
+| Student | Noah Patel      | `noah@tutorconnect.local`   | Student account                                   |
 
 ### 1.5 Browse Recorded Courses (`/courses`)
 `[screenshot here]`
@@ -94,12 +108,12 @@ This guide walks through every page in TutorConnect by role, describing what use
 - Scroll to **Booking History** to filter all personal bookings by status and paginate 10 per page.
 - Resume enrolled video courses directly from the **Continue learning** card.
 
-### 3.2 Simulated Checkout & Receipt (`/checkout/{courseId}`, `/checkout/{courseId}/success`)
+### 3.2 Course Checkout & Receipt (`/checkout/{courseId}`, `/checkout/{courseId}/success`)
 `[screenshot here]`
 
 **What the user can do:**
-- Review the DB-verified order summary (course, tutor, lesson count, price) and complete the clearly labeled **Simulated payment** form (no real charge; demo card inputs are never sent to the server).
-- View the confirmation receipt (unique `SIM-...` reference, amount paid, date) and click **Start learning**.
+- Review the DB-verified order summary (course, tutor, lesson count, price), optionally apply a coupon code, and complete the **Payment details** form (card inputs have no `name` attributes and are never sent to the server; when `PAYMENT_TEST_NOTICE=true`, a small muted line under the Pay button notes `"Test mode: no real money is charged."`).
+- View the confirmation receipt (unique `PAY-...` reference, amount paid, date) and click **Start learning**.
 
 ### 3.3 My Courses (`/student/courses`), Course Video Player (`/learn/{courseId}`), & Certificates (`/certificate/{code}`)
 `[screenshot here]`
@@ -240,7 +254,7 @@ This guide walks through every page in TutorConnect by role, describing what use
    - **Step 2 (Weekly days):** Select 2–5 weekdays (Sat–Fri) and a GMT+6 start time for each day.
    - **Step 3 (Start date):** Pick a start date between tomorrow and 30 days ahead.
    - **Step 4 (Review):** Inspect the server-computed chronological class dates (all within 42 days), end date, total price, and cancellation policy, then click **Continue to payment**.
-4. **Simulated Checkout:** Complete the demo checkout on `/subscribe/checkout/{id}` (held for 15 minutes; no real card data is transmitted or charged) to receive your receipt and confirmed schedule.
+4. **Checkout:** Complete payment on `/subscribe/checkout/{id}` (held for 15 minutes; no card data is transmitted or charged; shows `"Test mode: no real money is charged."` when `PAYMENT_TEST_NOTICE=true`) to receive your `SUB-...` receipt and confirmed schedule.
 5. **Manage Subscriptions:** Visit `/student/dashboard` (Monthly plan hero card) or `/student/subscriptions` to track progress (`X / Y classes`), join live classes, reschedule up to 2 classes (≥12 hours in advance, within the subscription period), cancel with a reason, renew via the 3-day reminder link, or leave a review once all classes are completed.
 
 ### For Tutors

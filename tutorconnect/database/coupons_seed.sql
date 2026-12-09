@@ -5,7 +5,7 @@ USE tutorconnect;
 
 -- Global 20% discount created by admin (user_id = 1)
 INSERT IGNORE INTO coupons (code, type, value, course_id, max_uses, used_count, expires_at, active, created_by)
-SELECT 'WELCOME20', 'percent', 20.00, NULL, 100, 0, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 180 DAY), 1, u.id
+SELECT 'SCHOLAR20', 'percent', 20.00, NULL, 100, 0, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 180 DAY), 1, u.id
 FROM users u
 WHERE u.role = 'admin'
 ORDER BY u.id ASC

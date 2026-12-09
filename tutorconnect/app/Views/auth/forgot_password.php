@@ -99,7 +99,7 @@ $oldEmail = old('email');
                                     required
                                     maxlength="150"
                                     autocomplete="email"
-                                    placeholder="you@example.com"
+                                    placeholder="name@gmail.com"
                                     aria-describedby="forgotEmailError"
                                 >
                             </div>

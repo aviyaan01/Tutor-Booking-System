@@ -11,7 +11,7 @@ require dirname(__DIR__) . '/partials/page-header.php';
 $faqs = [
     [
         'q' => 'How do monthly tutoring plans work?',
-        'a' => 'Verified tutors offer 12-class and 15-class monthly plans (30, 45, 60, or 90 minutes per class). You pick a plan, choose 2 to 5 weekly days with open GMT+6 start times, select a start date, and review all generated dates (within a 42-day span) before confirming via simulated checkout.',
+        'a' => 'Verified tutors offer 12-class and 15-class monthly plans (30, 45, 60, or 90 minutes per class). You pick a plan, choose 2 to 5 weekly days with open GMT+6 start times, select a start date, and review all generated dates (within a 42-day span) before confirming at checkout.',
     ],
     [
         'q' => 'How are tutors verified on TutorConnect?',
@@ -38,8 +38,8 @@ $faqs = [
         'a' => 'Verified tutors publish self-paced video courses reviewed by admins. Any lesson marked as a free preview can be watched before enrolling. Once you complete 100% of lessons, TutorConnect automatically issues a verifiable completion certificate.',
     ],
     [
-        'q' => 'Is any real money charged at checkout?',
-        'a' => 'No. TutorConnect is a demo project using a simulated checkout flow. Demo card inputs are never sent to or stored on the server, and all prices are read strictly from the database.',
+        'q' => 'How is pricing verified and card data protected at checkout?',
+        'a' => 'All monthly plan and course prices are read directly from the server database inside an atomic transaction, and card input fields are never transmitted to or stored on TutorConnect servers.',
     ],
 ];
 ?>

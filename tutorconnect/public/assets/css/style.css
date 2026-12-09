@@ -2618,20 +2618,6 @@ h4,
     color: var(--tc-success);
 }
 
-/* Subtle demo account helper on login */
-.tc-demo-box {
-    background-color: var(--tc-bg);
-    border: 1px solid var(--tc-border);
-    border-radius: 14px;
-    padding: 0.9rem 1rem;
-    color: var(--tc-text);
-}
-
-.tc-demo-box code {
-    color: var(--tc-primary);
-    font-size: 0.84rem;
-}
-
 /* ==========================================================================
    7c. Tutors Listing (Filter Sidebar, Offcanvas, Active Chips, Figma Card)
    ========================================================================== */
@@ -6439,23 +6425,6 @@ h4,
 [data-theme="dark"] .tc-badge-warning {
     color: #fbbf24;
     background-color: rgba(245, 158, 11, 0.2);
-}
-
-
-/* ==========================================================================
-   DEMO_MODE Dismissible Top Banner
-   ========================================================================== */
-
-.tc-demo-banner {
-    background-color: var(--tc-primary-tint);
-    border-bottom: 1px solid var(--tc-border);
-    color: var(--tc-text);
-}
-
-.tc-demo-banner-close {
-    width: 0.75rem;
-    height: 0.75rem;
-    padding: 0.35rem;
 }
 
 

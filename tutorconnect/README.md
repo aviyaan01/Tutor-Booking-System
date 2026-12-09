@@ -208,18 +208,19 @@ Recorded Courses store lesson MP4 videos **outside** the public webroot in `stor
    ```
 
 4. **Simulated Payment Note:**
-   - Paid course checkout (`/checkout/{courseId}`) is **simulated** for demonstration — no real payment gateway is called and no money is charged. Demo card fields have no `name` attributes and are never transmitted or stored; the server always reads the course price from MySQL and records a `SIM-...` receipt in `payments`.
+   - Paid course checkout (`/checkout/{courseId}`) and monthly plan checkout (`/subscribe/checkout/{id}`) are **simulated** — no real payment gateway is called and no money is charged. Card fields have no `name` attributes and are never transmitted or stored; the server always reads prices strictly from MySQL and records `PAY-...` / `SUB-...` receipts.
+   - Controlled by `PAYMENT_TEST_NOTICE` (default `true` in `.env` / `config/config.php`), a single minimal notice (`"Test mode: no real money is charged."`) appears under the checkout Pay button.
    - Platform commission defaults to `COMMISSION_PERCENT = 10` in `config/config.php` (displaying net tutor earnings separately without modifying stored payment amounts).
 
 ---
 
-## Demo Accounts (Seeded)
+## Seeded Test Accounts
 
-All accounts in `database/seed.sql` share the demo password: **`Password123`**
+All seeded accounts in `database/seed.sql` share the password: **`Password123`** (documented only in `README.md` and `docs/user_guide.md`, never displayed on `/login`).
 
 | Role    | Name            | Email                      | Notes                                             |
 |---------|-----------------|----------------------------|---------------------------------------------------|
-| Admin   | Admin User      | `admin@tutorconnect.local` | Full `/admin` dashboard, charts, users & subjects |
+| Admin   | Tanvir Ahmed    | `admin@tutorconnect.local` | Full `/admin` dashboard, charts, users & subjects |
 | Tutor   | Dr. Maya Rahman | `maya@tutorconnect.local`  | Verified tutor (Math, Physics, Statistics — Both) |
 | Tutor   | Alex Carter     | `alex@tutorconnect.local`  | Verified tutor (CS, Math — Online)                |
 | Tutor   | Priya Nair      | `priya@tutorconnect.local` | Verified tutor (Physics, Chemistry — Offline)     |
@@ -350,9 +351,9 @@ C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expir
 - **Two Verification Paths (`/tutor/verification`):**
   - **Path A (Institution Email):** One-time 24-hour verification link matching `institutions.email_domain` (exact or subdomain). Once email, phone (OTP), and profile details are complete, submitting grants instant verification (`verified = 1`).
   - **Path B (Private ID Upload):** Upload JPG/PNG/PDF (max 5 MB, `finfo` verified) stored outside `public/` in `storage/verification/<userId>/<random>.<ext>`, with required consent and optional salted SHA-256 `id_hash` + `id_last4` (raw ID number discarded immediately). Reviewed by admins in `/admin/verification` with a secure streaming viewer (`/admin/verification/file/{docId}`), duplicate-ID alerts, and full audit logging (`/admin/audit-log`).
-- **Simulated Delivery Logs (Development Mode):**
-  - Outgoing verification emails are appended to `tutorconnect/storage/logs/mail.log`.
-  - Simulated 6-digit phone OTP codes are appended to `tutorconnect/storage/logs/otp.log` (and shown in a dev-only banner when `APP_ENV === 'development'`).
+- **Local Delivery Logs (`APP_ENV=local`):**
+  - Outgoing verification emails fall back to `tutorconnect/storage/logs/mail.log` when `SMTP_HOST` is not configured.
+  - 6-digit phone OTP codes are appended to `tutorconnect/storage/logs/otp.log` (never exposed in the UI or API when `APP_ENV=production`).
 - **Location & In-Person Safety:** Hierarchical Bangladesh locations (`Division > District > Area`) managed in `/admin/locations`. Offline/both tutors pick 1–5 teaching areas and accepted venues (`student_home`, `tutor_place`, `public_place`, `campus`). Students filter by District/Area/Venue on `/tutors`, choose an area + venue when booking in person, and see the tutor's exact `meeting_place` only after confirmation (with a **Report** button on bookings).
 - **Demo Verification Flow:**
   1. Import `database/verification.sql` and `database/verification_seed.sql` after `schema.sql` and `seed.sql`.

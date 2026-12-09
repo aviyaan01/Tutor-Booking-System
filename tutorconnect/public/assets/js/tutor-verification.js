@@ -454,10 +454,11 @@
             window.showToast(res.message || 'Verification code sent.', 'success');
 
             if (devOtpBox && devOtpText) {
-                if (data.dev_code) {
-                    devOtpText.textContent = `Dev mode: your code is ${data.dev_code}`;
+                if (typeof data.dev_code === 'string' && data.dev_code.length > 0) {
+                    devOtpText.textContent = `Local OTP code: ${data.dev_code}`;
                     devOtpBox.classList.remove('d-none');
                 } else {
+                    devOtpText.textContent = '';
                     devOtpBox.classList.add('d-none');
                 }
             }

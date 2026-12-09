@@ -901,24 +901,3 @@
         });
     });
 })();
-
-
-// Dismissible DEMO_MODE banner (persisted per browser session)
-(function () {
-    'use strict';
-    const banner = document.getElementById('demoModeBanner');
-    const closeBtn = document.getElementById('dismissDemoBannerBtn');
-    if (!banner) return;
-    try {
-        if (window.sessionStorage.getItem('tc_demo_banner_dismissed') === '1') {
-            banner.classList.add('d-none');
-            return;
-        }
-    } catch (_) {}
-    closeBtn?.addEventListener('click', () => {
-        banner.classList.add('d-none');
-        try {
-            window.sessionStorage.setItem('tc_demo_banner_dismissed', '1');
-        } catch (_) {}
-    });
-})();

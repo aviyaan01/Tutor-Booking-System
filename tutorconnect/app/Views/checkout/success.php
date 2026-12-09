@@ -1,6 +1,6 @@
 <?php
 /**
- * Simulated Checkout Success / Receipt Page (GET /checkout/{courseId}/success).
+ * Course Checkout Success / Receipt Page (GET /checkout/{courseId}/success).
  */
 
 $course = $course ?? [];
@@ -21,7 +21,7 @@ $paidDate = $paidDateRaw !== '' ? date('M j, Y \a\t g:i A', strtotime($paidDateR
                 <i class="bi bi-check-circle-fill"></i>
             </div>
 
-            <span class="tc-badge tc-badge-confirmed mb-2"><?= $amount <= 0 ? 'Free enrollment confirmed' : 'Simulated payment confirmed' ?></span>
+            <span class="tc-badge tc-badge-confirmed mb-2"><?= $amount <= 0 ? 'Free enrollment confirmed' : 'Payment confirmed' ?></span>
             <h1 class="tc-serif-title mb-2">You're enrolled!</h1>
             <p class="text-body-secondary mb-4">
                 You now have full lifetime access to

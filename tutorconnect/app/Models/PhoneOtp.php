@@ -1,6 +1,6 @@
 <?php
 /**
- * PhoneOtp model for simulated 6-digit phone verification codes (hashed only).
+ * PhoneOtp model for 6-digit phone verification codes (hashed only).
  * All queries use PDO prepared statements exclusively.
  */
 

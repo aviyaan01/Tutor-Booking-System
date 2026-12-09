@@ -24,7 +24,7 @@ INSERT INTO courses (id, tutor_id, subject_id, title, description, thumbnail, pr
 (3, 4, 3, 'Classical Mechanics Mastery', 'Intuitive problem-solving lessons on Newton laws, work-energy theorems, momentum, and rotational dynamics for university exams.', NULL, 29.00, 'published', NULL),
 (4, 6, 8, 'Applied Biostatistics & Hypothesis Testing', 'Practical walkthroughs of probability distributions, confidence intervals, t-tests, and ANOVA for life sciences students.', NULL, 39.00, 'published', NULL);
 
--- 12 Sample Lessons (3 per course; lesson 1 is a free preview)
+-- 12 Seeded Lessons (3 per course; lesson 1 is a free preview)
 -- Placeholder video_path values require real uploaded MP4 files for streaming.
 INSERT INTO lessons (id, course_id, title, description, video_path, duration_seconds, width, height, file_size, position, is_free_preview) VALUES
 -- Course 1 (Calculus - Free)
@@ -52,9 +52,9 @@ INSERT INTO enrollments (id, student_id, course_id, price_paid) VALUES
 (1, 7, 1, 0.00),
 (2, 7, 3, 29.00);
 
--- Simulated Payment record for Noyon's Paid Enrollment (Course 3)
+-- Payment record for Noyon's Paid Enrollment (Course 3)
 INSERT INTO payments (id, enrollment_id, student_id, course_id, amount, status, reference) VALUES
-(1, 2, 7, 3, 29.00, 'paid', 'SIM-SEED-COURSE3-NOYON');
+(1, 2, 7, 3, 29.00, 'paid', 'PAY-TC-COURSE3-0001');
 
 -- Initial Lesson Progress for Noyon (completed lesson 1 of Course 1)
 INSERT INTO lesson_progress (student_id, lesson_id) VALUES

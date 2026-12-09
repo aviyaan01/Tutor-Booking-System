@@ -1,6 +1,6 @@
 <?php
 /**
- * Payment model for simulated recorded-course checkout records.
+ * Payment model for recorded-course checkout records.
  * All queries use PDO prepared statements exclusively.
  */
 

@@ -1,6 +1,6 @@
 /**
- * Simulated payment handler for /subscribe/checkout/{id}.
- * Demo card inputs are validated client-side only and NEVER sent to the server.
+ * Monthly subscription checkout handler for /subscribe/checkout/{id}.
+ * Card inputs are validated client-side only and never sent to the server.
  */
 (function () {
     'use strict';
@@ -28,7 +28,7 @@
         errEl.classList.remove('d-none');
     }
 
-    // Format demo card number as 4-digit groups
+    // Format card number as 4-digit groups
     numInput?.addEventListener('input', () => {
         const digits = numInput.value.replace(/\D/g, '').slice(0, 16);
         numInput.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
@@ -48,7 +48,7 @@
 
     nameInput?.addEventListener('input', () => nameInput.classList.remove('is-invalid'));
 
-    function validateDemoFields() {
+    function validateCardFields() {
         let ok = true;
         const nameVal = (nameInput?.value || '').trim();
         if (nameVal.length < 2) {
@@ -89,7 +89,7 @@
         e.preventDefault();
         setError('');
 
-        if (!validateDemoFields()) {
+        if (!validateCardFields()) {
             return;
         }
 

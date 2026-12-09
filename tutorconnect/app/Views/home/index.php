@@ -108,7 +108,7 @@ $makeInitials = static function (string $name): string {
 
         <!-- Decorative "Next session" showcase card -->
         <div class="col-12 col-lg-5">
-            <aside class="card tc-showcase-card" aria-label="Sample session preview">
+            <aside class="card tc-showcase-card" aria-label="Upcoming session preview">
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                         <span class="tc-eyebrow">Next session</span>
@@ -132,7 +132,7 @@ $makeInitials = static function (string $name): string {
                         <i class="bi bi-camera-video-fill"></i>
                         <span>Join meeting</span>
                     </div>
-                    <p class="tc-showcase-caption mb-0 mt-2 text-center">Sample student dashboard preview</p>
+                    <p class="tc-showcase-caption mb-0 mt-2 text-center">Student dashboard preview</p>
                 </div>
             </aside>
         </div>
@@ -536,7 +536,7 @@ $makeInitials = static function (string $name): string {
                     <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
                         <i class="bi bi-credit-card-2-front"></i>
                     </span>
-                    <h3 class="tc-benefit-title mb-1">Secure payments simulation</h3>
+                    <h3 class="tc-benefit-title mb-1">Protected checkout &amp; receipts</h3>
                     <p class="small text-muted mb-0">Server-priced checkout with idempotent enrollment records and instant downloadable receipts.</p>
                 </div>
             </div>
@@ -579,7 +579,7 @@ $makeInitials = static function (string $name): string {
             </h3>
             <div id="faqBody1" class="accordion-collapse collapse show" aria-labelledby="faqHead1" data-bs-parent="#homeFaqAccordion">
                 <div class="accordion-body tc-faq-body">
-                    Verified tutors offer 12-class and 15-class monthly plans. Pick your plan, choose 2–5 weekly days and open times, review all generated dates (within 42 days), and confirm via simulated checkout.
+                    Verified tutors offer 12-class and 15-class monthly plans. Pick your plan, choose 2–5 weekly days and open times, review all generated dates (within 42 days), and confirm at checkout.
                 </div>
             </div>
         </div>

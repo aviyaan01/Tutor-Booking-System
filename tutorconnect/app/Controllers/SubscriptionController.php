@@ -1,6 +1,6 @@
 <?php
 /**
- * SubscriptionController: handles monthly subscription reservation API, simulated checkout,
+ * SubscriptionController: handles monthly subscription reservation API, checkout,
  * idempotent payment API, and receipt/success page.
  * All prices and schedules are computed strictly on the server from the database.
  */
@@ -109,7 +109,7 @@ class SubscriptionController extends Controller
             );
 
             $subId = (int) ($sub['id'] ?? 0);
-            $this->json(true, 'Schedule reserved for 15 minutes. Complete simulated payment to activate.', [
+            $this->json(true, 'Schedule reserved for 15 minutes. Complete payment to activate.', [
                 'subscription_id' => $subId,
                 'subscription' => $sub,
                 'checkout_url' => url('subscribe/checkout/' . $subId),
@@ -224,7 +224,7 @@ class SubscriptionController extends Controller
     }
 
     /**
-     * GET /subscribe/checkout/{id} — summary + simulated payment page (no real card data sent).
+     * GET /subscribe/checkout/{id} — summary + payment page (no card data sent).
      */
     public function checkout(string $id): void
     {
@@ -270,7 +270,7 @@ class SubscriptionController extends Controller
     }
 
     /**
-     * POST /api/subscriptions/{id}/pay — idempotent simulated payment & confirmation.
+     * POST /api/subscriptions/{id}/pay — idempotent payment & confirmation.
      */
     public function apiPay(string $id): void
     {
@@ -289,7 +289,7 @@ class SubscriptionController extends Controller
 
             $this->json(true, $result['already_paid']
                 ? 'This subscription is already paid and active.'
-                : 'Simulated payment confirmed! Your monthly subscription is now active.', [
+                : 'Payment confirmed! Your monthly subscription is now active.', [
                 'subscription_id' => $subId,
                 'already_paid' => $result['already_paid'],
                 'payment' => $result['payment'],

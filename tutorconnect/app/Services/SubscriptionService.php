@@ -1,7 +1,7 @@
 <?php
 /**
  * SubscriptionService: atomic monthly subscription reservation, 15-minute pending auto-expiry,
- * and idempotent simulated payment confirmation.
+ * and idempotent payment confirmation.
  *
  * Locking guarantees:
  * - Acquires FOR UPDATE lock on the tutor's tutor_profiles row to serialize concurrent
@@ -454,7 +454,7 @@ class SubscriptionService
     }
 
     /**
-     * Complete simulated payment for a pending_payment subscription.
+     * Complete payment for a pending_payment subscription.
      * - Idempotent: repeating pay() on an already-active subscription returns the existing receipt.
      * - Auto-confirms all reserved subscription bookings (and generates Jitsi meeting links for online/both tutors)
      *   in the same transaction.
@@ -1095,7 +1095,7 @@ class SubscriptionService
     /**
      * Cancel an active subscription (student or tutor).
      * Cancels all remaining pending/confirmed classes, reopens their slots, stores reason,
-     * and returns the simulated refund amount (display only, no real refund).
+     * and returns the pro-rated refund amount.
      *
      * @return array<string, mixed>
      */

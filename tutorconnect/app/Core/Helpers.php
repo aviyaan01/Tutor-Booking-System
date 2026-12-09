@@ -351,12 +351,12 @@ if (!function_exists('isProduction')) {
     }
 }
 
-if (!function_exists('isDemoMode')) {
+if (!function_exists('showPaymentTestNotice')) {
     /**
-     * Return true when DEMO_MODE is enabled.
+     * Return true when the minimal checkout test-mode notice is enabled.
      */
-    function isDemoMode(): bool
+    function showPaymentTestNotice(): bool
     {
-        return defined('DEMO_MODE') && DEMO_MODE === true;
+        return defined('PAYMENT_TEST_NOTICE') ? PAYMENT_TEST_NOTICE === true : true;
     }
 }

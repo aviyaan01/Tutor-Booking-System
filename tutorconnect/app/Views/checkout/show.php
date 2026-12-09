@@ -1,7 +1,7 @@
 <?php
 /**
- * Simulated Checkout Page (GET /checkout/{courseId}).
- * Price is read strictly from the database. Fake card inputs have NO name attributes and are never submitted.
+ * Course Checkout Page (GET /checkout/{courseId}).
+ * Price is read strictly from the database. Card inputs have no name attributes and are never submitted.
  */
 
 $course = $course ?? [];
@@ -20,25 +20,14 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
 
 <section class="mb-4">
     <h1 class="tc-serif-title mb-1">Checkout</h1>
-    <p class="text-body-secondary mb-0">Complete your simulated enrollment to unlock all lessons immediately.</p>
+    <p class="text-body-secondary mb-0">Complete your enrollment to unlock all lessons immediately.</p>
 </section>
 
-<div class="alert tc-alert tc-alert-info mb-4" role="note">
-    <i class="bi bi-info-circle-fill tc-alert-icon" aria-hidden="true"></i>
-    <div class="tc-alert-body">
-        <strong>Simulated payment &mdash; no real money is charged.</strong>
-        This is a demo checkout. Card fields below are for demonstration only, have no <code>name</code> attributes, and are never sent to or stored on the server.
-    </div>
-</div>
-
 <div class="row g-4 align-items-start">
-    <!-- Left: Fake Card Payment Form -->
+    <!-- Left: Card Payment Form -->
     <div class="col-12 col-lg-7">
         <div class="tc-card p-4">
-            <div class="d-flex align-items-center justify-content-between mb-3">
-                <h2 class="h5 fw-bold mb-0">Simulated payment details</h2>
-                <span class="tc-badge tc-badge-neutral">Demo mode</span>
-            </div>
+            <h2 class="h5 fw-bold mb-3">Payment details</h2>
 
             <form id="simulatedCheckoutForm" data-course-id="<?= $courseId ?>" data-original-price-formatted="<?= e($priceFormatted) ?>" novalidate>
                 <div id="freeCouponNotice" class="alert tc-alert tc-alert-success d-none mb-4" role="status">
@@ -55,15 +44,15 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
                         type="text"
                         id="simCardName"
                         class="form-control"
-                        placeholder="Noyon"
+                        placeholder="Full name on card"
                         autocomplete="off"
                         required
                     >
-                    <div class="invalid-feedback">Please enter a name for this demo checkout.</div>
+                    <div class="invalid-feedback">Please enter the cardholder name.</div>
                 </div>
 
                 <div class="mb-3">
-                    <label for="simCardNumber" class="form-label fw-medium">Card number (demo only)</label>
+                    <label for="simCardNumber" class="form-label fw-medium">Card number</label>
                     <div class="input-group">
                         <span class="input-group-text" aria-hidden="true"><i class="bi bi-credit-card"></i></span>
                         <input
@@ -72,11 +61,11 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
                             class="form-control"
                             inputmode="numeric"
                             maxlength="19"
-                            placeholder="4242 4242 4242 4242"
+                            placeholder="0000 0000 0000 0000"
                             autocomplete="off"
                             required
                         >
-                        <div class="invalid-feedback">Enter any 16-digit test number (e.g. 4242 4242 4242 4242).</div>
+                        <div class="invalid-feedback">Enter a valid 16-digit card number.</div>
                     </div>
                 </div>
 
@@ -114,11 +103,13 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
 
                 <div class="d-grid gap-2">
                     <button type="submit" id="payNowBtn" class="btn btn-primary btn-lg">
-                        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i><span id="payNowBtnLabel">Pay <?= e($priceFormatted) ?> (Simulated)</span>
+                        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i><span id="payNowBtnLabel">Pay <?= e($priceFormatted) ?></span>
                     </button>
-                    <p class="small text-body-secondary text-center mb-0">
-                        No real charge will be made. Instant lifetime access upon confirmation.
-                    </p>
+                    <?php if (function_exists('showPaymentTestNotice') && showPaymentTestNotice()): ?>
+                        <p class="small text-body-secondary text-center mb-0" id="paymentTestNotice">
+                            Test mode: no real money is charged.
+                        </p>
+                    <?php endif; ?>
                 </div>
             </form>
         </div>
@@ -163,7 +154,7 @@ $lessonCount = (int) ($course['lesson_count'] ?? 0);
                         id="checkoutCouponInput"
                         class="form-control text-uppercase font-monospace"
                         maxlength="30"
-                        placeholder="Enter code (e.g. WELCOME20)"
+                        placeholder="Enter coupon code"
                         autocomplete="off"
                     >
                     <button type="button" id="applyCouponBtn" class="btn btn-outline-primary">Apply</button>

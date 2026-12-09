@@ -60,11 +60,11 @@
                             <strong id="cancelRemainingClasses">0</strong>
                         </div>
                         <div class="d-flex justify-content-between align-items-baseline">
-                            <span class="text-body-secondary">Simulated refund (display only)</span>
+                            <span class="text-body-secondary">Estimated pro-rated refund</span>
                             <strong class="fs-5 tc-currency" id="cancelSimulatedRefund">৳0</strong>
                         </div>
                         <div class="text-muted mt-1" style="font-size: 0.75rem;">
-                            Formula: (plan price / total classes) &times; remaining classes. No real refund is processed.
+                            Calculated as (plan price / total classes) &times; remaining classes.
                         </div>
                     </div>
 

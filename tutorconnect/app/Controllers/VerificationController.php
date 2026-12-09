@@ -218,13 +218,17 @@ class VerificationController extends Controller
                 ? 'Verification link sent to ' . maskEmail($email) . '. Your institution has no registered email domain, so an admin will review this after confirmation.'
                 : 'Verification link sent to ' . maskEmail($email) . '.';
 
-            $this->json(true, $msg, [
+            $resPayload = [
                 'masked_email' => maskEmail($email),
                 'purpose' => $purpose,
                 'requires_admin_review' => $requiresAdminReview,
                 'cooldown_seconds' => self::EMAIL_COOLDOWN_SECONDS,
-                'dev_verify_url' => isDev() ? $relativeLink : null,
-            ], 200);
+            ];
+            if (isDev() && !isProduction()) {
+                $resPayload['dev_verify_url'] = $relativeLink;
+            }
+
+            $this->json(true, $msg, $resPayload, 200);
         } catch (\Throwable $e) {
             log_error('VerificationController::apiSendEmail failed', $e);
             $this->json(false, 'Could not send verification email. Please try again.', null, 500);
@@ -344,7 +348,7 @@ class VerificationController extends Controller
     }
 
     /**
-     * POST /api/verify/phone/send — tutor-only simulated 6-digit OTP delivery (Phone verification (OTP)).
+     * POST /api/verify/phone/send — tutor-only 6-digit OTP delivery (Phone verification (OTP)).
      */
     public function apiSendPhoneOtp(): void
     {
@@ -415,7 +419,7 @@ class VerificationController extends Controller
             $limiter->hit($cdKey);
             $limiter->hit($hrKey);
 
-            // Simulated delivery: append to storage/logs/otp.log
+            // Append OTP delivery record to storage/logs/otp.log
             $otpLogPath = dirname(__DIR__, 2) . '/storage/logs/otp.log';
             $logDir = dirname($otpLogPath);
             if (!is_dir($logDir)) {
@@ -437,7 +441,7 @@ class VerificationController extends Controller
                 'cooldown_seconds' => self::PHONE_COOLDOWN_SECONDS,
                 'expires_in' => $ttl,
             ];
-            if (isDev()) {
+            if (isDev() && !isProduction()) {
                 $payload['dev_code'] = $code;
             }
 

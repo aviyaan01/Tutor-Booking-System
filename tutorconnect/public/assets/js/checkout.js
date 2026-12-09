@@ -1,8 +1,8 @@
 /**
- * Simulated Checkout client script (/checkout/{courseId}):
+ * Course Checkout client script (/checkout/{courseId}):
  * - Validates coupon codes via POST /api/checkout/{courseId}/coupon (server-side calculation)
- * - Validates fake card inputs locally when final price > 0 (inputs have no name attributes and are never sent)
- * - Bypasses fake card inputs when a 100%-off coupon makes the course free
+ * - Validates card inputs locally when final price > 0 (inputs have no name attributes and are never sent)
+ * - Bypasses card inputs when a 100%-off coupon makes the course free
  * - Calls POST /api/checkout/{courseId}/pay with optional coupon_code (server ALWAYS recomputes price from DB)
  */
 
@@ -57,7 +57,7 @@
         if (cardFieldsWrap) cardFieldsWrap.classList.remove('d-none');
         if (freeCouponNotice) freeCouponNotice.classList.add('d-none');
         if (payBtnLabel && originalFormatted) {
-            payBtnLabel.textContent = `Pay ${originalFormatted} (Simulated)`;
+            payBtnLabel.textContent = `Pay ${originalFormatted}`;
         }
         if (couponInput) {
             couponInput.value = '';
@@ -110,7 +110,7 @@
                 cardFieldsWrap?.classList.remove('d-none');
                 freeCouponNotice?.classList.add('d-none');
                 if (payBtnLabel && data.formatted?.final) {
-                    payBtnLabel.textContent = `Pay ${data.formatted.final} (Simulated)`;
+                    payBtnLabel.textContent = `Pay ${data.formatted.final}`;
                 }
             }
 
@@ -137,7 +137,7 @@
         couponInput?.focus();
     });
 
-    // Gentle client-side formatting for demo inputs
+    // Client-side card input formatting
     numberInput?.addEventListener('input', () => {
         const digits = numberInput.value.replace(/\D/g, '').slice(0, 16);
         numberInput.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');

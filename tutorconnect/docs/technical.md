@@ -280,7 +280,7 @@ Per-student lesson completion records.
    C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\generate_salt.php
    ```
    Verify `DB_HOST` (`127.0.0.1`), `DB_PORT` (`3306`), `DB_NAME` (`tutorconnect`), `DB_USER` (`root`), `DB_PASS` (`''` by default on XAMPP), `ID_HASH_SALT`, and `BASE_URL` in `tutorconnect/.env`.
-4. **Create schema and seed demo data:**
+4. **Create schema and seed initial data:**
    ```powershell
    cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\schema.sql"
    cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\seed.sql"
@@ -311,7 +311,7 @@ Per-student lesson completion records.
 ### Locking & Concurrency (`SubscriptionService`)
 - `createPendingSubscription()` acquires a `SELECT ... FOR UPDATE` lock on `tutor_profiles(user_id)` to serialize concurrent reservations for the same tutor without InnoDB gap-lock deadlocks, then locks overlapping `availability_slots` `FOR UPDATE` and inserts all `classes_total` bookings inside **one transaction** using the existing `UNIQUE active_slot_id` constraint. Any conflicting date rolls back the entire transaction and returns HTTP `409` with the exact conflicting dates.
 - Unpaid `pending_payment` holds auto-expire after **15 minutes** (reopening their slots) both lazily at read time and via `cli/expire_pending_subscriptions.php`.
-- `pay()` runs inside a transaction, reads `subscriptions.price` strictly from the DB, creates a unique `SUB-*` receipt idempotently, activates the subscription, auto-confirms all its bookings with Jitsi links (for online/both tutors), and notifies both tutor and student.
+- `pay()` runs inside a transaction, reads `subscriptions.price` strictly from the DB, creates a unique `SUB-*` receipt idempotently (payments remain simulated with zero card data transmitted; `PAYMENT_TEST_NOTICE=true` controls the single muted `"Test mode: no real money is charged."` line under the Pay button), activates the subscription, auto-confirms all its bookings with Jitsi links (for online/both tutors), and notifies both tutor and student.
 - `rescheduleSession()` (max 2 per subscription, ≥12h before start, strictly inside `[start_date, end_date]`) reuses the exact same `FOR UPDATE` + `UNIQUE active_slot_id` locking.
 - `cancelSubscription()` requires a reason, cancels remaining classes, reopens their slots, and displays a simulated pro-rated refund `price / classes_total * remaining_classes`.
 - `cli/expire_subscriptions.php` marks overdue subscriptions (`end_date < today GMT+6`) expired and sends idempotent 3-day renewal reminders (in-app + `Mailer` email with `?plan=` pre-fill link).

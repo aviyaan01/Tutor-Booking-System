@@ -30,9 +30,10 @@ if (!defined('APP_DEBUG')) {
     $debugBool = (APP_ENV !== 'production') && ($rawDebug === true || $rawDebug === '1' || $rawDebug === 1);
     define('APP_DEBUG', $debugBool);
 }
-if (!defined('DEMO_MODE')) {
-    $rawDemo = env('DEMO_MODE', false);
-    define('DEMO_MODE', $rawDemo === true || $rawDemo === '1' || $rawDemo === 1 || strtolower((string) $rawDemo) === 'true');
+if (!defined('PAYMENT_TEST_NOTICE')) {
+    $rawPayNotice = env('PAYMENT_TEST_NOTICE', true);
+    $payNoticeBool = !($rawPayNotice === false || $rawPayNotice === 'false' || $rawPayNotice === '0' || $rawPayNotice === 0);
+    define('PAYMENT_TEST_NOTICE', $payNoticeBool);
 }
 
 // Always direct PHP error logs to storage/logs/app.log and hide display_errors in production
@@ -156,7 +157,7 @@ return [
     'APP_NAME' => APP_NAME,
     'APP_ENV' => APP_ENV,
     'APP_DEBUG' => APP_DEBUG,
-    'DEMO_MODE' => DEMO_MODE,
+    'PAYMENT_TEST_NOTICE' => PAYMENT_TEST_NOTICE,
     'BASE_URL' => BASE_URL,
     'MAIL_DRIVER' => MAIL_DRIVER,
     'CURRENCY_SYMBOL' => CURRENCY_SYMBOL,

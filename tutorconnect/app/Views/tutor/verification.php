@@ -296,7 +296,7 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                                     class="form-control"
                                     maxlength="150"
                                     value="<?= e($defaultEmail) ?>"
-                                    placeholder="<?= $instDomain !== '' ? 'your.name@' . e($instDomain) : 'you@example.com' ?>"
+                                    placeholder="<?= $instDomain !== '' ? 'your.name@' . e($instDomain) : 'name@gmail.com' ?>"
                                     required
                                 >
                                 <div class="invalid-feedback" id="verifyEmailError">Please enter a valid email address.</div>
@@ -311,15 +311,15 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
 
                     <div id="emailSentFeedback" class="alert tc-alert tc-alert-success py-2 px-3 small mt-3 mb-0 d-none" aria-live="polite"></div>
 
-                    <?php if (isDev()): ?>
+                    <?php if (isDev() && !isProduction()): ?>
                         <div class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0" role="note">
                             <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
                             <div class="tc-alert-body">
-                                <strong>Development mode:</strong> Outgoing emails are simulated and appended to
-                                <code>storage/logs/mail.log</code>.
+                                <strong>Local environment:</strong> Outgoing emails are logged to
+                                <code>storage/logs/mail.log</code> when SMTP is not configured.
                                 <div id="devEmailLinkWrap" class="mt-2 d-none">
                                     <a href="#" id="devEmailLinkAnchor" class="tc-dev-notice-link" target="_blank" rel="noopener">
-                                        Open simulated verification link &rarr;
+                                        Open verification link &rarr;
                                     </a>
                                 </div>
                             </div>
@@ -378,11 +378,13 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                         </div>
                     </form>
 
-                    <!-- Dev-only OTP display -->
-                    <div id="devOtpBox" class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0 d-none" role="note" aria-live="polite">
-                        <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
-                        <div class="tc-alert-body" id="devOtpText"></div>
-                    </div>
+                    <?php if (isDev() && !isProduction()): ?>
+                        <!-- Local-only OTP display (never rendered when APP_ENV=production) -->
+                        <div id="devOtpBox" class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0 d-none" role="note" aria-live="polite">
+                            <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
+                            <div class="tc-alert-body" id="devOtpText"></div>
+                        </div>
+                    <?php endif; ?>
 
                     <!-- 6-Box OTP Code Input -->
                     <form id="confirmPhoneOtpForm" class="mt-3 pt-3 border-top d-none" novalidate>
@@ -409,10 +411,10 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
                         </button>
                     </form>
 
-                    <?php if (isDev()): ?>
+                    <?php if (isDev() && !isProduction()): ?>
                         <div class="small text-body-secondary mt-3">
                             <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                            Development mode: OTP codes are simulated and logged to <code>storage/logs/otp.log</code>.
+                            Local environment: OTP codes are logged to <code>storage/logs/otp.log</code>.
                         </div>
                     <?php endif; ?>
                 </div>
@@ -530,13 +532,13 @@ $isAlreadySubmittedOrVerified = $verificationStatus === 'verified'
 
                             <div id="pathASentFeedback" class="alert tc-alert tc-alert-success py-2 px-3 small mt-3 mb-0 d-none" aria-live="polite"></div>
 
-                            <?php if (isDev()): ?>
+                            <?php if (isDev() && !isProduction()): ?>
                                 <div id="devPathALinkWrap" class="alert tc-alert tc-alert-info py-2 px-3 small mt-3 mb-0 d-none" role="note">
                                     <i class="bi bi-terminal tc-alert-icon" aria-hidden="true"></i>
                                     <div class="tc-alert-body">
-                                        <strong>Development mode:</strong>
+                                        <strong>Local environment:</strong>
                                         <a href="#" id="devPathALinkAnchor" class="tc-dev-notice-link ms-1" target="_blank" rel="noopener">
-                                            Open simulated verification link &rarr;
+                                            Open verification link &rarr;
                                         </a>
                                     </div>
                                 </div>

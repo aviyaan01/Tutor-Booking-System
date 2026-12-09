@@ -82,7 +82,7 @@ $paragraphs = preg_split('/\R{2,}/', trim($bodyText)) ?: [];
           <tr>
             <td style="padding:18px 28px;background-color:#F5EFE4;border-top:1px solid #E7DFD1;font-size:12px;line-height:1.5;color:#5F7173;">
               &copy; <?= $esc($year) ?> <?= $esc($appName) ?> &middot; Verified University Tutors &amp; Monthly Plans.<br>
-              This is an automated message from TutorConnect (demo project).
+              This is an automated message from TutorConnect.
             </td>
           </tr>
         </table>

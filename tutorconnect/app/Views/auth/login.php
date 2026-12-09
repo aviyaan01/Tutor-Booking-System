@@ -52,43 +52,8 @@ $next = (string) ($next ?? '');
                     </div>
 
                     <div class="mb-4">
-                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-                            <div>
-                                <h1 id="loginHeading" class="tc-auth-title mb-1">Log in to your account</h1>
-                                <p class="text-muted small mb-0">Access your student, tutor, or admin workspace.</p>
-                            </div>
-                            <?php if (function_exists('isDemoMode') && isDemoMode()): ?>
-                                <div class="dropdown" id="demoLoginDropdown">
-                                    <button
-                                        type="button"
-                                        class="btn btn-outline-primary btn-sm dropdown-toggle tc-touch-btn"
-                                        data-bs-toggle="dropdown"
-                                        aria-expanded="false"
-                                        id="demoLoginDropdownBtn"
-                                    >
-                                        <i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Demo logins
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="demoLoginDropdownBtn">
-                                        <li><h6 class="dropdown-header">One-click fill (Password123)</h6></li>
-                                        <li>
-                                            <button type="button" class="dropdown-item js-demo-login-fill" data-demo-email="admin@tutorconnect.local" data-demo-password="Password123">
-                                                <i class="bi bi-shield-lock me-2 text-primary" aria-hidden="true"></i>Admin &mdash; admin@tutorconnect.local
-                                            </button>
-                                        </li>
-                                        <li>
-                                            <button type="button" class="dropdown-item js-demo-login-fill" data-demo-email="maya@tutorconnect.local" data-demo-password="Password123">
-                                                <i class="bi bi-mortarboard me-2 text-primary" aria-hidden="true"></i>Tutor &mdash; maya@tutorconnect.local
-                                            </button>
-                                        </li>
-                                        <li>
-                                            <button type="button" class="dropdown-item js-demo-login-fill" data-demo-email="noyon@tutorconnect.local" data-demo-password="Password123">
-                                                <i class="bi bi-person me-2 text-primary" aria-hidden="true"></i>Student &mdash; noyon@tutorconnect.local
-                                            </button>
-                                        </li>
-                                    </ul>
-                                </div>
-                            <?php endif; ?>
-                        </div>
+                        <h1 id="loginHeading" class="tc-auth-title mb-1">Log in to your account</h1>
+                        <p class="text-muted small mb-0">Access your student, tutor, or admin workspace.</p>
                     </div>
 
                     <?php if (!empty($errors)): ?>
@@ -126,7 +91,7 @@ $next = (string) ($next ?? '');
                                     required
                                     maxlength="150"
                                     autocomplete="email"
-                                    placeholder="you@example.com"
+                                    placeholder="name@gmail.com"
                                     aria-describedby="loginEmailError"
                                 >
                             </div>
@@ -179,17 +144,10 @@ $next = (string) ($next ?? '');
 
                     <hr class="tc-divider my-4">
 
-                    <p class="small text-muted text-center mb-4">
+                    <p class="small text-muted text-center mb-0">
                         New to <?= e(APP_NAME) ?>?
                         <a href="<?= e(url('signup')) ?>" class="fw-semibold text-decoration-none">Create an account</a>
                     </p>
-
-                    <div class="tc-demo-box small">
-                        <div class="fw-semibold mb-1">Seeded demo accounts (Password: <code>Password123</code>)</div>
-                        <div class="text-muted">Student: <code>noyon@tutorconnect.local</code></div>
-                        <div class="text-muted">Tutor: <code>maya@tutorconnect.local</code></div>
-                        <div class="text-muted">Admin: <code>admin@tutorconnect.local</code></div>
-                    </div>
                 </div>
             </div>
         </div>

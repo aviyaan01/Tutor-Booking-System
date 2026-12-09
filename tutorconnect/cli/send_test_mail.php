@@ -4,7 +4,7 @@
  * Refuses to execute over HTTP (CLI only).
  *
  * Usage:
- *   php tutorconnect/cli/send_test_mail.php [recipient@example.com]
+ *   php tutorconnect/cli/send_test_mail.php [recipient@tutorconnect.bd]
  */
 
 declare(strict_types=1);

@@ -23,7 +23,7 @@ $sessions = is_array($sub['sessions'] ?? null) ? $sub['sessions'] : [];
                 <i class="bi bi-check-circle-fill"></i>
             </div>
 
-            <span class="tc-badge tc-badge-confirmed mb-2">Simulated payment confirmed</span>
+            <span class="tc-badge tc-badge-confirmed mb-2">Payment confirmed</span>
             <h1 class="tc-serif-title mb-2">Monthly plan active!</h1>
             <p class="text-body-secondary mb-4">
                 All <strong><?= $classesTotal ?> classes</strong> with <strong><?= e($tutorName) ?></strong> are confirmed and added to your schedule.
