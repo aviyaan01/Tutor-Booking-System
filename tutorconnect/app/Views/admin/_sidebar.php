@@ -2,10 +2,16 @@
 /** @var string $activeAdminNav */
 $activeAdminNav = $activeAdminNav ?? 'dashboard';
 $pendingSubjectsCount = 0;
+$unreadContactCount = 0;
 try {
     $pendingSubjectsCount = (new \App\Models\Subject())->countPending();
 } catch (\Throwable $se) {
     $pendingSubjectsCount = 0;
+}
+try {
+    $unreadContactCount = (new \App\Models\ContactMessage())->countUnread();
+} catch (\Throwable $ce) {
+    $unreadContactCount = 0;
 }
 $navItems = [
     ['key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'href' => url('admin')],
@@ -15,6 +21,7 @@ $navItems = [
     ['key' => 'subjects', 'label' => 'Subjects', 'icon' => 'bi-book', 'href' => url('admin/subjects'), 'badgeId' => 'sidebarPendingSubjectsBadge', 'initialCount' => $pendingSubjectsCount],
     ['key' => 'institutions', 'label' => 'Institutions', 'icon' => 'bi-building', 'href' => url('admin/institutions')],
     ['key' => 'locations', 'label' => 'Locations', 'icon' => 'bi-geo-alt', 'href' => url('admin/locations')],
+    ['key' => 'messages', 'label' => 'Contact messages', 'icon' => 'bi-envelope', 'href' => url('admin/messages'), 'badgeId' => 'sidebarUnreadContactBadge', 'initialCount' => $unreadContactCount],
     ['key' => 'audit_log', 'label' => 'Audit log', 'icon' => 'bi-journal-text', 'href' => url('admin/audit-log')],
 ];
 ?>

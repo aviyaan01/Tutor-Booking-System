@@ -76,48 +76,63 @@ $flashItems = array_filter([
     <?= $content ?>
 </main>
 
-<footer class="tc-footer mt-auto">
+<footer class="tc-footer mt-auto" aria-label="Site footer">
     <div class="container tc-container py-4 py-md-5">
         <div class="row g-4">
-            <div class="col-12 col-md-5">
+            <!-- Column 1: Brand -->
+            <div class="col-12 col-sm-6 col-lg-4">
                 <a class="tc-brand mb-2" href="<?= e(url()) ?>">
                     <span class="tc-brand-mark" aria-hidden="true">T</span>
                     <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
                 </a>
-                <p class="tc-footer-tagline mb-0">
-                    Conflict-free 1-on-1 tutoring with verified university tutors, online or in person.
+                <p class="tc-footer-tagline mb-2">
+                    Conflict-free monthly tutoring plans and recorded courses with verified university tutors, online or in person.
                 </p>
+                <span class="tc-chip small">Demo project</span>
             </div>
 
-            <div class="col-6 col-md-3">
-                <h2 class="tc-footer-heading">Quick links</h2>
+            <!-- Column 2: Explore -->
+            <div class="col-6 col-lg-2">
+                <h2 class="tc-footer-heading">Explore</h2>
                 <ul class="list-unstyled tc-footer-links mb-0">
                     <li><a href="<?= e(url('tutors')) ?>">Find tutors</a></li>
-                    <li><a href="<?= e(url()) ?>#how-it-works">How it works</a></li>
+                    <li><a href="<?= e(url('courses')) ?>">Courses</a></li>
+                    <li><a href="<?= e(url('faq')) ?>">FAQ</a></li>
                     <?php if ($currentUser): ?>
                         <li><a href="<?= e(url($footerDashboardPath)) ?>">Dashboard</a></li>
-                        <li><a href="<?= e(url('profile')) ?>">Account profile</a></li>
                     <?php else: ?>
-                        <li><a href="<?= e(url('login')) ?>">Log in</a></li>
-                        <li><a href="<?= e(url('signup')) ?>">Sign up</a></li>
+                        <li><a href="<?= e(url('signup')) ?>">Become a tutor</a></li>
                     <?php endif; ?>
                 </ul>
             </div>
 
-            <div class="col-6 col-md-4">
-                <h2 class="tc-footer-heading">Support</h2>
-                <p class="tc-footer-text mb-0">
-                    Need help with a booking, time slot, or tutor verification? Check your dashboard notifications or reach out at
-                    <span class="fw-medium">support@tutorconnect.local</span>.
-                </p>
+            <!-- Column 3: Company -->
+            <div class="col-6 col-lg-3">
+                <h2 class="tc-footer-heading">Company</h2>
+                <ul class="list-unstyled tc-footer-links mb-0">
+                    <li><a href="<?= e(url('about')) ?>">About us</a></li>
+                    <li><a href="<?= e(url('terms')) ?>">Terms of service</a></li>
+                    <li><a href="<?= e(url('privacy')) ?>">Privacy policy</a></li>
+                    <li><a href="<?= e(url('contact')) ?>">Contact us</a></li>
+                </ul>
+            </div>
+
+            <!-- Column 4: Contact -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <h2 class="tc-footer-heading">Contact</h2>
+                <ul class="list-unstyled tc-footer-links mb-2">
+                    <li><a href="<?= e(url('contact')) ?>">Send a message</a></li>
+                    <li><span class="tc-footer-text">support@tutorconnect.local</span></li>
+                    <li><span class="tc-footer-text">Sat–Thu, 10:00–19:00 GMT+6</span></li>
+                </ul>
             </div>
         </div>
 
         <hr class="tc-divider my-4">
 
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 tc-footer-meta">
-            <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?></span>
-            <span>Built for clear, conflict-free 1-on-1 learning</span>
+            <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?>. All rights reserved.</span>
+            <span>Demo tutoring marketplace &mdash; simulated payments only</span>
         </div>
     </div>
 </footer>

@@ -11,6 +11,14 @@ use App\Core\Router;
 // Temporary home route rendering a simple view
 $router->get('/', 'HomeController@index');
 
+// Public static pages & contact form
+$router->get('/about', 'PageController@about');
+$router->get('/contact', 'PageController@showContact');
+$router->post('/contact', 'PageController@submitContact');
+$router->get('/terms', 'PageController@terms');
+$router->get('/privacy', 'PageController@privacy');
+$router->get('/faq', 'PageController@faq');
+
 // Public tutor & course pages
 $router->get('/tutors', 'TutorController@index');
 $router->get('/tutors/{id}', 'TutorController@show');
@@ -82,6 +90,8 @@ $router->get('/admin/subjects', 'AdminController@subjects');
 $router->get('/admin/institutions', 'AdminDirectoryController@institutions');
 $router->get('/admin/locations', 'AdminDirectoryController@locations');
 $router->get('/admin/coupons', 'CouponController@adminIndex');
+$router->get('/admin/messages', 'PageController@adminMessages');
+$router->post('/admin/messages/{id}/toggle-read', 'PageController@adminToggleRead');
 
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {

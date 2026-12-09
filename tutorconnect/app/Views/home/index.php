@@ -556,24 +556,30 @@ $makeInitials = static function (string $name): string {
     </div>
 </section>
 
-<!-- 4b. Frequently Asked Questions (6-item Bootstrap 5 accordion) -->
+<!-- 4b. Short Frequently Asked Questions (full list on /faq) -->
 <section class="tc-home-section tc-reveal" aria-labelledby="homeFaqHeading">
-    <div class="mb-4">
-        <span class="tc-eyebrow mb-1">Questions &amp; answers</span>
-        <h2 id="homeFaqHeading" class="tc-home-section-title mb-1">Frequently asked questions</h2>
-        <p class="text-muted mb-0">Quick answers about verification, bookings, and recorded courses.</p>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+        <div>
+            <span class="tc-eyebrow mb-1">Questions &amp; answers</span>
+            <h2 id="homeFaqHeading" class="tc-home-section-title mb-1">Frequently asked questions</h2>
+            <p class="text-muted mb-0">Quick answers about monthly plans, verification, and recorded courses.</p>
+        </div>
+        <a href="<?= e(url('faq')) ?>" class="btn btn-outline-primary btn-sm tc-touch-btn d-inline-flex align-items-center">
+            <span>View all FAQs</span>
+            <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+        </a>
     </div>
 
     <div class="accordion tc-faq-accordion" id="homeFaqAccordion">
         <div class="accordion-item tc-faq-item">
             <h3 class="accordion-header" id="faqHead1">
                 <button class="accordion-button tc-faq-btn" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody1" aria-expanded="true" aria-controls="faqBody1">
-                    How are tutors verified on TutorConnect?
+                    How do monthly tutoring plans work?
                 </button>
             </h3>
             <div id="faqBody1" class="accordion-collapse collapse show" aria-labelledby="faqHead1" data-bs-parent="#homeFaqAccordion">
                 <div class="accordion-body tc-faq-body">
-                    Every tutor verifies their email address, confirms their phone number via a 6-digit OTP, and proves their institution affiliation either through a matching institutional email domain or an admin-reviewed ID document.
+                    Verified tutors offer 12-class and 15-class monthly plans. Pick your plan, choose 2–5 weekly days and open times, review all generated dates (within 42 days), and confirm via simulated checkout.
                 </div>
             </div>
         </div>
@@ -581,12 +587,12 @@ $makeInitials = static function (string $name): string {
         <div class="accordion-item tc-faq-item">
             <h3 class="accordion-header" id="faqHead2">
                 <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody2" aria-expanded="false" aria-controls="faqBody2">
-                    How does TutorConnect prevent double booking?
+                    How are tutors verified on TutorConnect?
                 </button>
             </h3>
             <div id="faqBody2" class="accordion-collapse collapse" aria-labelledby="faqHead2" data-bs-parent="#homeFaqAccordion">
                 <div class="accordion-body tc-faq-body">
-                    When you request an open time slot, the server locks the slot inside a database transaction with a unique active-slot constraint, so two students can never book the same slot at the same time.
+                    Every tutor verifies their email address, confirms their phone number via a 6-digit OTP, and proves their institution affiliation via an institutional email domain or admin-reviewed ID document.
                 </div>
             </div>
         </div>
@@ -594,51 +600,12 @@ $makeInitials = static function (string $name): string {
         <div class="accordion-item tc-faq-item">
             <h3 class="accordion-header" id="faqHead3">
                 <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody3" aria-expanded="false" aria-controls="faqBody3">
-                    Can I book both online and in-person sessions?
+                    How does TutorConnect prevent double booking?
                 </button>
             </h3>
             <div id="faqBody3" class="accordion-collapse collapse" aria-labelledby="faqHead3" data-bs-parent="#homeFaqAccordion">
                 <div class="accordion-body tc-faq-body">
-                    Yes. Online sessions automatically generate a private Jitsi meeting link once confirmed, while in-person tutors list the areas and safe venue types (campus or public places) they serve.
-                </div>
-            </div>
-        </div>
-
-        <div class="accordion-item tc-faq-item">
-            <h3 class="accordion-header" id="faqHead4">
-                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody4" aria-expanded="false" aria-controls="faqBody4">
-                    How do recorded courses and free preview lessons work?
-                </button>
-            </h3>
-            <div id="faqBody4" class="accordion-collapse collapse" aria-labelledby="faqHead4" data-bs-parent="#homeFaqAccordion">
-                <div class="accordion-body tc-faq-body">
-                    Verified tutors publish self-paced video courses reviewed by admins. Any lesson marked as a free preview can be watched directly on the course detail page before enrolling, and your progress is saved automatically once enrolled.
-                </div>
-            </div>
-        </div>
-
-        <div class="accordion-item tc-faq-item">
-            <h3 class="accordion-header" id="faqHead5">
-                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody5" aria-expanded="false" aria-controls="faqBody5">
-                    How does checkout work for paid courses?
-                </button>
-            </h3>
-            <div id="faqBody5" class="accordion-collapse collapse" aria-labelledby="faqHead5" data-bs-parent="#homeFaqAccordion">
-                <div class="accordion-body tc-faq-body">
-                    Paid courses use TutorConnect's built-in simulated checkout flow. The server always reads the official course price from the database, prevents duplicate charges on repeat clicks, and issues an immediate enrollment receipt.
-                </div>
-            </div>
-        </div>
-
-        <div class="accordion-item tc-faq-item">
-            <h3 class="accordion-header" id="faqHead6">
-                <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody6" aria-expanded="false" aria-controls="faqBody6">
-                    Can I cancel a booked session if my plans change?
-                </button>
-            </h3>
-            <div id="faqBody6" class="accordion-collapse collapse" aria-labelledby="faqHead6" data-bs-parent="#homeFaqAccordion">
-                <div class="accordion-body tc-faq-body">
-                    Students can cancel upcoming bookings from their dashboard up to 12 hours before the session start time, which automatically reopens the slot on the tutor's schedule and sends a notification.
+                    All sessions in a monthly plan are locked inside a single database transaction with a unique active-slot constraint, so two students can never book the same time slot.
                 </div>
             </div>
         </div>
