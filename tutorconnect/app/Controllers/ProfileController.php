@@ -27,9 +27,15 @@ class ProfileController extends Controller
         $avatarErrors = Session::get('_avatar_errors', []);
         Session::remove('_avatar_errors');
 
+        $next = trim((string) ($_GET['next'] ?? ''));
+        if ($next !== '' && (!str_starts_with($next, '/') || str_starts_with($next, '//'))) {
+            $next = '';
+        }
+
         $this->render('profile/index', [
             'pageTitle' => 'My Profile',
             'user' => $user,
+            'next' => $next,
             'errors' => is_array($errors) ? $errors : [],
             'passwordErrors' => is_array($passwordErrors) ? $passwordErrors : [],
             'avatarErrors' => is_array($avatarErrors) ? $avatarErrors : [],
@@ -75,6 +81,11 @@ class ProfileController extends Controller
             }
 
             flash('success', 'Profile updated successfully.');
+            $next = trim((string) ($_POST['next'] ?? ''));
+            if ($next !== '' && str_starts_with($next, '/') && !str_starts_with($next, '//')) {
+                header('Location: ' . $next);
+                exit;
+            }
             $this->redirect('profile');
         } catch (\Throwable $e) {
             log_error('ProfileController::update failed', $e);

@@ -127,6 +127,9 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
                         <form method="POST" action="<?= e(url('profile')) ?>" id="profileForm" novalidate>
                             <?= csrf_field() ?>
+                            <?php if (!empty($next)): ?>
+                                <input type="hidden" name="next" value="<?= e((string) $next) ?>">
+                            <?php endif; ?>
 
                             <div class="mb-3">
                                 <label for="profileName" class="form-label small fw-semibold">Full name</label>

@@ -419,9 +419,43 @@ foreach ($slotsByDate as $dayGroup) {
             ];
         }
         $isOwnTutorProfile = !$isGuest && (int) ($currentUser['id'] ?? 0) === $tutorId;
+        $firstSubjectId = !empty($subjects[0]['id']) ? (int) $subjects[0]['id'] : 0;
+        $findOtherTutorsUrl = url('tutors' . ($firstSubjectId > 0 ? ('?subject=' . $firstSubjectId) : ''));
+        $viewerRole = (string) ($currentUser['role'] ?? 'guest');
+        $viewerDashboardUrl = $viewerRole === 'admin' ? url('admin') : url('tutor/dashboard');
+        $hasWeeklySchedule = false;
+        foreach ($weeklyTimesByPlan as $dayMap) {
+            if (is_array($dayMap)) {
+                foreach ($dayMap as $timesArr) {
+                    if (!empty($timesArr)) {
+                        $hasWeeklySchedule = true;
+                        break 2;
+                    }
+                }
+            }
+        }
+        $isBookableTutor = $hasActivePlan && $hasWeeklySchedule;
         ?>
         <div class="col-12 col-lg-4">
             <div class="tc-booking-sticky">
+                <?php if ($isOwnTutorProfile): ?>
+                    <aside class="card tc-booking-card w-100" id="ownProfilePlanNotice" aria-labelledby="ownProfileHeading">
+                        <div class="card-body p-4">
+                            <h2 id="ownProfileHeading" class="tc-section-serif h4 mb-3">Your tutor profile</h2>
+                            <?php
+                            $aeIcon = 'bi-person-badge';
+                            $aeTone = 'info';
+                            $aeTitle = 'This is your profile';
+                            $aeMessage = 'Students use this area to subscribe to your monthly plans. Manage your pricing and weekly hours from your tutor workspace.';
+                            $aeActionLabel = 'Edit plans';
+                            $aeActionHref = url('tutor/plans');
+                            $aeSecondaryLabel = 'Edit weekly hours';
+                            $aeSecondaryHref = url('tutor/availability');
+                            require dirname(__DIR__) . '/partials/action_error.php';
+                            ?>
+                        </div>
+                    </aside>
+                <?php else: ?>
                 <aside
                     class="card tc-booking-card w-100"
                     id="monthlyPlanCard"
@@ -429,9 +463,12 @@ foreach ($slotsByDate as $dayGroup) {
                     data-preview-url="<?= e(url('api/tutors/' . $tutorId . '/subscription-preview')) ?>"
                     data-create-url="<?= e(url('api/subscriptions')) ?>"
                     data-login-url="<?= e($loginReturnUrl) ?>"
+                    data-contact-url="<?= e(url('contact')) ?>"
+                    data-tutors-url="<?= e($findOtherTutorsUrl) ?>"
+                    data-dashboard-url="<?= e($viewerDashboardUrl) ?>"
                     data-is-guest="<?= $isGuest ? '1' : '0' ?>"
                     data-is-student="<?= $isStudent ? '1' : '0' ?>"
-                    data-is-self="<?= $isOwnTutorProfile ? '1' : '0' ?>"
+                    data-is-self="0"
                     data-min-start="<?= e($minStartDate) ?>"
                     data-max-start="<?= e($maxStartDate) ?>"
                     data-plans="<?= e((string) json_encode($plansPayload, JSON_UNESCAPED_UNICODE)) ?>"
@@ -442,26 +479,35 @@ foreach ($slotsByDate as $dayGroup) {
                     <div class="card-body p-4">
                         <div class="d-flex align-items-baseline justify-content-between gap-2 mb-3">
                             <h2 id="monthlyPlanCardHeading" class="tc-section-serif h4 mb-0">Choose your monthly plan</h2>
-                            <?php if ($hasActivePlan): ?>
+                            <?php if ($isBookableTutor): ?>
                                 <span class="tc-chip-teal small">GMT+6</span>
                             <?php endif; ?>
                         </div>
 
-                        <?php if (!$hasActivePlan): ?>
-                            <div class="alert tc-alert tc-alert-warning mb-3 small" role="status">
-                                <i class="bi bi-info-circle-fill tc-alert-icon" aria-hidden="true"></i>
-                                <div class="tc-alert-body">No plan yet — monthly booking is unavailable until <?= e($tutorName) ?> publishes a plan.</div>
-                            </div>
-                            <button type="button" class="btn btn-outline-secondary w-100" disabled aria-disabled="true">No plan yet</button>
+                        <?php if (!$isBookableTutor): ?>
+                            <?php
+                            $aeIcon = 'bi-calendar-x';
+                            $aeTone = 'warning';
+                            $aeTitle = 'This tutor is not accepting new students';
+                            $aeMessage = !$hasActivePlan
+                                ? ($tutorName . ' has not published an active monthly plan yet.')
+                                : ($tutorName . ' has not added weekly recurring hours yet.');
+                            $aeActionLabel = 'Find other tutors';
+                            $aeActionHref = $findOtherTutorsUrl;
+                            require dirname(__DIR__) . '/partials/action_error.php';
+                            ?>
                         <?php else: ?>
                             <?php if (!$isGuest && !$isStudent): ?>
-                                <div class="alert tc-alert tc-alert-info mb-3 small" role="status">
-                                    <i class="bi bi-info-circle-fill tc-alert-icon" aria-hidden="true"></i>
-                                    <div class="tc-alert-body">
-                                        <?= $isOwnTutorProfile
-                                            ? 'You are viewing your own tutor profile. Students use this card to subscribe.'
-                                            : 'Only student accounts can subscribe to a monthly plan.' ?>
-                                    </div>
+                                <div class="mb-3">
+                                    <?php
+                                    $aeIcon = 'bi-person-lock';
+                                    $aeTone = 'info';
+                                    $aeTitle = 'Only students can subscribe';
+                                    $aeMessage = 'Switch to a student account to subscribe to a monthly plan.';
+                                    $aeActionLabel = 'Go to my dashboard';
+                                    $aeActionHref = $viewerDashboardUrl;
+                                    require dirname(__DIR__) . '/partials/action_error.php';
+                                    ?>
                                 </div>
                             <?php endif; ?>
 
@@ -493,7 +539,7 @@ foreach ($slotsByDate as $dayGroup) {
                                 </li>
                             </ol>
 
-                            <div id="planStepperError" class="alert alert-danger py-2 px-3 small mb-3 d-none" role="alert" aria-live="polite"></div>
+                            <div id="planStepperError" class="mb-3 d-none" role="status" aria-live="polite"></div>
 
                             <!-- STEP 1: Select Plan -->
                             <div class="tc-plan-pane" data-step-pane="1">
@@ -672,8 +718,9 @@ foreach ($slotsByDate as $dayGroup) {
                         <?php endif; ?>
                     </div>
                 </aside>
+                <?php endif; ?>
 
-                <?php if ($trialEnabled): ?>
+                <?php if ($trialEnabled && !$isOwnTutorProfile): ?>
                     <div class="text-center mt-2">
                         <button
                             type="button"

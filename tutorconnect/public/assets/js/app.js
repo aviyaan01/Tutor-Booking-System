@@ -127,16 +127,29 @@
         headers.set('Accept', 'application/json');
         headers.set('X-Requested-With', 'XMLHttpRequest');
 
+        const fetchOpts = { ...options, method, headers };
         if (method !== 'GET' && method !== 'HEAD') {
             headers.set('X-CSRF-Token', csrfToken);
-            if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
-                headers.set('Content-Type', 'application/json');
+            if (
+                fetchOpts.body !== undefined
+                && fetchOpts.body !== null
+                && !(fetchOpts.body instanceof FormData)
+                && !(fetchOpts.body instanceof Blob)
+                && !(fetchOpts.body instanceof URLSearchParams)
+                && !(fetchOpts.body instanceof ArrayBuffer)
+            ) {
+                if (typeof fetchOpts.body === 'object') {
+                    fetchOpts.body = JSON.stringify(fetchOpts.body);
+                }
+                if (!headers.has('Content-Type')) {
+                    headers.set('Content-Type', 'application/json');
+                }
             }
         }
 
         setLoading(true);
         try {
-            const response = await fetch(apiUrl(url), { ...options, method, headers });
+            const response = await fetch(apiUrl(url), fetchOpts);
             let payload = null;
             try {
                 payload = await response.json();
@@ -150,12 +163,13 @@
                 const apiErr = new Error(payload?.message || 'Something went wrong, please try again.');
                 apiErr.status = response.status;
                 apiErr.payload = payload;
+                apiErr.data = payload?.data ?? null;
                 throw apiErr;
             }
             return payload;
         } catch (err) {
             const msg = err?.message || 'Something went wrong, please try again.';
-            if (!options.suppressErrorToast) {
+            if (!options.suppressErrorToast && !options.silentError) {
                 showToast(msg, 'danger');
             }
             throw err;

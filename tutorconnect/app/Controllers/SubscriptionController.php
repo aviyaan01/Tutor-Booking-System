@@ -8,6 +8,9 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Database;
+use App\Core\Session;
+use App\Exceptions\SubscriptionActionException;
 use App\Exceptions\SubscriptionConflictException;
 use App\Services\SubscriptionService;
 use InvalidArgumentException;
@@ -17,10 +20,10 @@ class SubscriptionController extends Controller
 {
     /**
      * POST /api/subscriptions — atomically create a pending_payment subscription and reserve all sessions.
+     * Always returns structured actionable error payloads {error_code, action_url, action_label} on failure.
      */
     public function apiCreate(): void
     {
-        $student = $this->requireRole(['student'], true);
         $body = $this->jsonBody();
         $this->requireCsrf(true, $body);
 
@@ -28,6 +31,50 @@ class SubscriptionController extends Controller
         $tutorId = (int) ($input['tutor_id'] ?? 0);
         $planId = (int) ($input['plan_id'] ?? 0);
         $startDate = trim((string) ($input['start_date'] ?? ''));
+
+        $tutorReturnPath = $tutorId > 0 ? url('tutors/' . $tutorId) : url('tutors');
+
+        // 1. Auth check -> structured not_logged_in (401)
+        $sessionUser = Session::user();
+        if (!$sessionUser || empty($sessionUser['id'])) {
+            $this->json(false, 'Please log in as a student to continue.', [
+                'error_code' => 'not_logged_in',
+                'action_url' => url('login?next=' . rawurlencode($tutorReturnPath)),
+                'action_label' => 'Log in to continue',
+            ], 401);
+        }
+
+        $student = $this->requireLogin(true);
+        $role = (string) ($student['role'] ?? '');
+
+        // 2. Own profile or wrong role -> structured 403
+        if ($role === 'tutor' && $tutorId > 0 && (int) $student['id'] === $tutorId) {
+            $this->json(false, 'This is your own tutor profile. Edit your monthly plans instead.', [
+                'error_code' => 'own_profile',
+                'action_url' => url('tutor/plans'),
+                'action_label' => 'Edit plans',
+            ], 403);
+        }
+        if ($role !== 'student') {
+            $dashUrl = $role === 'admin' ? url('admin') : url('tutor/dashboard');
+            $this->json(false, 'Only student accounts can subscribe to a monthly plan.', [
+                'error_code' => 'wrong_role',
+                'action_url' => $dashUrl,
+                'action_label' => 'Go to my dashboard',
+            ], 403);
+        }
+
+        // 3. Profile completeness check (name & email required before booking)
+        $studentName = trim((string) ($student['name'] ?? ''));
+        $studentEmail = trim((string) ($student['email'] ?? ''));
+        if (mb_strlen($studentName) < 2 || $studentEmail === '') {
+            $anchor = mb_strlen($studentName) < 2 ? '#profileName' : '#profileEmail';
+            $this->json(false, 'Complete your profile first so your tutor knows who is subscribing.', [
+                'error_code' => 'profile_incomplete',
+                'action_url' => url('profile?next=' . rawurlencode($tutorReturnPath)) . $anchor,
+                'action_label' => 'Complete profile',
+            ], 422);
+        }
 
         $rawDays = $input['days'] ?? [];
         if (is_string($rawDays)) {
@@ -39,7 +86,12 @@ class SubscriptionController extends Controller
         }
 
         if (!is_array($rawDays) || !is_array($rawTimes)) {
-            $this->json(false, 'days and times must be lists.', null, 422);
+            $this->json(false, 'Please select your weekly days and start times.', [
+                'error_code' => 'validation_error',
+                'focus_field' => 'days',
+                'action_url' => null,
+                'action_label' => 'Fix this',
+            ], 422);
         }
 
         $days = array_map('intval', $rawDays);
@@ -64,18 +116,111 @@ class SubscriptionController extends Controller
             ], 201);
         } catch (SubscriptionConflictException $ce) {
             $this->json(false, $ce->getMessage(), [
+                'error_code' => 'slot_conflict',
                 'conflicts' => $ce->getConflicts(),
+                'action_url' => null,
+                'action_label' => 'Change days/times',
             ], 409);
+        } catch (SubscriptionActionException $ae) {
+            $status = (int) $ae->getCode();
+            if ($status < 400 || $status >= 600) {
+                $status = 422;
+            }
+            $data = $this->buildActionErrorPayload($ae->getErrorCode(), $ae->getMeta(), $tutorId, $tutorReturnPath);
+            $this->json(false, $ae->getMessage(), $data, $status);
         } catch (InvalidArgumentException $ie) {
             $code = (int) $ie->getCode();
-            $this->json(false, $ie->getMessage(), null, ($code >= 400 && $code < 500) ? $code : 422);
+            $this->json(false, $ie->getMessage(), [
+                'error_code' => 'validation_error',
+                'action_url' => null,
+                'action_label' => 'Fix this',
+            ], ($code >= 400 && $code < 500) ? $code : 422);
         } catch (RuntimeException $re) {
             $code = (int) $re->getCode();
-            $this->json(false, $re->getMessage(), null, ($code >= 400 && $code < 500) ? $code : 422);
+            $this->json(false, $re->getMessage(), [
+                'error_code' => 'server_error',
+                'action_url' => url('contact'),
+                'action_label' => 'Try again',
+            ], ($code >= 400 && $code < 500) ? $code : 422);
         } catch (\Throwable $e) {
             log_error('SubscriptionController::apiCreate failed', $e);
-            $this->json(false, 'Could not reserve your monthly plan right now. Please try again.', null, 500);
+            $this->json(false, 'Something went wrong while reserving your plan. Please try again.', [
+                'error_code' => 'server_error',
+                'action_url' => url('contact'),
+                'action_label' => 'Try again',
+            ], 500);
         }
+    }
+
+    /**
+     * Map machine error_code -> canonical {error_code, action_url, action_label, ...}.
+     *
+     * @param array<string, mixed> $meta
+     * @return array<string, mixed>
+     */
+    private function buildActionErrorPayload(string $errorCode, array $meta, int $tutorId, string $tutorReturnPath): array
+    {
+        $payload = array_merge($meta, [
+            'error_code' => $errorCode,
+            'action_url' => null,
+            'action_label' => 'Try again',
+        ]);
+
+        switch ($errorCode) {
+            case 'not_logged_in':
+                $payload['action_url'] = url('login?next=' . rawurlencode($tutorReturnPath));
+                $payload['action_label'] = 'Log in to continue';
+                break;
+            case 'own_profile':
+                $payload['action_url'] = url('tutor/plans');
+                $payload['action_label'] = 'Edit plans';
+                break;
+            case 'plan_not_found':
+            case 'plan_disabled':
+                $payload['action_url'] = null;
+                $payload['action_label'] = 'Choose another plan';
+                break;
+            case 'tutor_not_bookable':
+                $subjectQuery = '';
+                if ($tutorId > 0) {
+                    try {
+                        $stmt = Database::getConnection()->prepare(
+                            'SELECT subject_id FROM tutor_subjects WHERE tutor_id = ? ORDER BY subject_id ASC LIMIT 1'
+                        );
+                        $stmt->execute([$tutorId]);
+                        $subId = (int) $stmt->fetchColumn();
+                        if ($subId > 0) {
+                            $subjectQuery = '?subject=' . $subId;
+                        }
+                    } catch (\Throwable $e) {
+                        $subjectQuery = '';
+                    }
+                }
+                $payload['action_url'] = url('tutors' . $subjectQuery);
+                $payload['action_label'] = 'Find other tutors';
+                break;
+            case 'already_subscribed':
+                $payload['action_url'] = url('student/subscriptions');
+                $payload['action_label'] = 'Open my subscription';
+                break;
+            case 'pending_payment_exists':
+                $existingId = (int) ($meta['subscription_id'] ?? 0);
+                $payload['action_url'] = $existingId > 0
+                    ? url('subscribe/checkout/' . $existingId)
+                    : url('student/subscriptions');
+                $payload['action_label'] = 'Continue to payment';
+                break;
+            case 'validation_error':
+                $payload['action_url'] = null;
+                $payload['action_label'] = 'Fix this';
+                break;
+            default:
+                $payload['action_url'] = url('contact');
+                $payload['action_label'] = 'Try again';
+                break;
+        }
+
+        return $payload;
     }
 
     /**

@@ -6457,3 +6457,57 @@ h4,
     height: 0.75rem;
     padding: 0.35rem;
 }
+
+
+/* ==========================================================================
+   Reusable Actionable Error / Notice Card Component
+   ========================================================================== */
+
+.tc-action-error {
+    padding: 0.9rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--tc-border);
+    background-color: var(--tc-surface-muted);
+    color: var(--tc-text);
+}
+
+.tc-action-error-danger {
+    border-color: rgba(199, 91, 60, 0.45);
+    background-color: rgba(199, 91, 60, 0.08);
+}
+
+.tc-action-error-warning {
+    border-color: rgba(201, 138, 27, 0.45);
+    background-color: rgba(201, 138, 27, 0.09);
+}
+
+.tc-action-error-info {
+    border-color: rgba(31, 122, 122, 0.38);
+    background-color: var(--tc-primary-tint);
+}
+
+.tc-action-error-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    background-color: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    color: var(--tc-primary);
+}
+
+.tc-action-error-danger .tc-action-error-icon {
+    color: var(--tc-accent);
+}
+
+.tc-action-error-warning .tc-action-error-icon {
+    color: var(--tc-star, #C98A1B);
+}
+
+.tc-action-error-title {
+    font-size: 0.9375rem;
+    line-height: 1.25;
+}

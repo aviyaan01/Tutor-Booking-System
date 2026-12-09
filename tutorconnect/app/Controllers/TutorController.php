@@ -282,7 +282,11 @@ class TutorController extends Controller
     public function apiSubscriptionPreview(string $id): void
     {
         if (!ctype_digit($id) || (int) $id <= 0) {
-            $this->json(false, 'Invalid tutor ID.', null, 422);
+            $this->json(false, 'This tutor is not accepting new students right now.', [
+                'error_code' => 'tutor_not_bookable',
+                'action_url' => url('tutors'),
+                'action_label' => 'Find other tutors',
+            ], 404);
         }
 
         $tutorId = (int) $id;
@@ -292,18 +296,34 @@ class TutorController extends Controller
         $startParam = trim((string) ($_GET['start'] ?? ''));
 
         if ($planParam === '' || !ctype_digit($planParam)) {
-            $this->json(false, 'Please select a valid monthly plan.', null, 422);
+            $this->json(false, 'Please select a valid monthly plan.', [
+                'error_code' => 'plan_not_found',
+                'focus_field' => 'plan',
+                'action_url' => null,
+                'action_label' => 'Choose another plan',
+            ], 422);
         }
 
         try {
             $tutor = (new TutorProfile())->findByUserId($tutorId);
             if (!$tutor || ($tutor['status'] ?? '') !== 'active' || (int) ($tutor['verified'] ?? 0) !== 1) {
-                $this->json(false, 'Tutor not found.', null, 404);
+                $this->json(false, 'This tutor is not accepting new students right now.', [
+                    'error_code' => 'tutor_not_bookable',
+                    'action_url' => url('tutors'),
+                    'action_label' => 'Find other tutors',
+                ], 404);
             }
 
             $planModel = new TutorPlan();
             $planInt = (int) $planParam;
             $plan = $planModel->findById($planInt);
+            if ($plan && (int) $plan['tutor_id'] === $tutorId && empty($plan['active'])) {
+                $this->json(false, 'This plan is no longer available. Please choose another plan.', [
+                    'error_code' => 'plan_disabled',
+                    'action_url' => null,
+                    'action_label' => 'Choose another plan',
+                ], 409);
+            }
             if (!$plan || (int) $plan['tutor_id'] !== $tutorId || empty($plan['active'])) {
                 // Allow matching by classes_per_month (12 or 15) as fallback
                 $plan = null;
@@ -317,7 +337,11 @@ class TutorController extends Controller
                 }
             }
             if (!$plan) {
-                $this->json(false, 'Selected monthly plan is not available for this tutor.', null, 422);
+                $this->json(false, 'This plan is no longer available. Please choose another plan.', [
+                    'error_code' => 'plan_not_found',
+                    'action_url' => null,
+                    'action_label' => 'Choose another plan',
+                ], 404);
             }
 
             // Parse days (2..5 unique ISO weekdays 1..7) and matching times (HH:MM)
@@ -325,10 +349,20 @@ class TutorController extends Controller
             $rawTimes = array_values(array_filter(array_map('trim', explode(',', $timesParam)), static fn (string $v): bool => $v !== ''));
 
             if (count($rawDays) < 2 || count($rawDays) > 5) {
-                $this->json(false, 'Please select between 2 and 5 weekly days.', null, 422);
+                $this->json(false, 'Please select between 2 and 5 weekly days.', [
+                    'error_code' => 'validation_error',
+                    'focus_field' => 'days',
+                    'action_url' => null,
+                    'action_label' => 'Fix this',
+                ], 422);
             }
             if (count($rawTimes) !== count($rawDays)) {
-                $this->json(false, 'Please choose a start time for every selected weekday.', null, 422);
+                $this->json(false, 'Please choose a start time for every selected weekday.', [
+                    'error_code' => 'validation_error',
+                    'focus_field' => 'days',
+                    'action_url' => null,
+                    'action_label' => 'Fix this',
+                ], 422);
             }
 
             $dayTimeMap = [];

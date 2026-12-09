@@ -13,6 +13,7 @@
 namespace App\Services;
 
 use App\Core\Database;
+use App\Exceptions\SubscriptionActionException;
 use App\Exceptions\SubscriptionConflictException;
 use App\Models\Availability;
 use App\Models\TutorPlan;
@@ -61,33 +62,39 @@ class SubscriptionService
         array $times,
         string $startDate
     ): array {
-        if ($studentId <= 0 || $tutorId <= 0 || $planId <= 0) {
-            throw new InvalidArgumentException('Invalid student, tutor, or plan ID.', 422);
+        if ($studentId <= 0) {
+            throw new SubscriptionActionException('not_logged_in', 'Please log in as a student to continue.', 401);
+        }
+        if ($tutorId <= 0) {
+            throw new SubscriptionActionException('tutor_not_bookable', 'This tutor is not accepting new students right now.', 404);
+        }
+        if ($planId <= 0) {
+            throw new SubscriptionActionException('plan_not_found', 'Please choose an active monthly plan to continue.', 422, ['focus_field' => 'plan']);
         }
         if ($studentId === $tutorId) {
-            throw new InvalidArgumentException('You cannot subscribe to yourself.', 422);
+            throw new SubscriptionActionException('own_profile', 'You cannot subscribe to your own tutor profile.', 403);
         }
 
         // Validate 2..5 unique weekdays + HH:MM start times
         if (count($days) < 2 || count($days) > 5) {
-            throw new InvalidArgumentException('Please select between 2 and 5 weekly days.', 422);
+            throw new SubscriptionActionException('validation_error', 'Please select between 2 and 5 weekly days.', 422, ['focus_field' => 'days']);
         }
         if (count($times) !== count($days)) {
-            throw new InvalidArgumentException('Please select a start time for every chosen day.', 422);
+            throw new SubscriptionActionException('validation_error', 'Please choose a start time for every selected weekday.', 422, ['focus_field' => 'days']);
         }
 
         $dayTimeMap = [];
         foreach (array_values($days) as $idx => $dVal) {
             $dow = (int) $dVal;
             if ($dow < 1 || $dow > 7) {
-                throw new InvalidArgumentException('Weekdays must be between 1 (Mon) and 7 (Sun).', 422);
+                throw new SubscriptionActionException('validation_error', 'Please pick valid weekdays from Saturday to Friday.', 422, ['focus_field' => 'days']);
             }
             if (isset($dayTimeMap[$dow])) {
-                throw new InvalidArgumentException('Duplicate weekday selected.', 422);
+                throw new SubscriptionActionException('validation_error', 'Each weekday can only be selected once.', 422, ['focus_field' => 'days']);
             }
             $tStr = trim((string) (array_values($times)[$idx] ?? ''));
             if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $tStr)) {
-                throw new InvalidArgumentException('Each start time must be in HH:MM format.', 422);
+                throw new SubscriptionActionException('validation_error', 'Please pick a valid start time for each day.', 422, ['focus_field' => 'days']);
             }
             $dayTimeMap[$dow] = $tStr;
         }
@@ -101,12 +108,14 @@ class SubscriptionService
 
         $startObj = DateTimeImmutable::createFromFormat('!Y-m-d', trim($startDate), $tzLocal);
         if (!$startObj || $startObj->format('Y-m-d') !== trim($startDate)) {
-            throw new InvalidArgumentException('Please choose a valid start date (YYYY-MM-DD).', 422);
+            throw new SubscriptionActionException('validation_error', 'Please choose a valid start date.', 422, ['focus_field' => 'start_date']);
         }
         if ($startObj < $minStart || $startObj > $maxStart) {
-            throw new InvalidArgumentException(
+            throw new SubscriptionActionException(
+                'validation_error',
                 'Start date must be between ' . $minStart->format('Y-m-d') . ' and ' . $maxStart->format('Y-m-d') . '.',
-                422
+                422,
+                ['focus_field' => 'start_date']
             );
         }
 
@@ -133,7 +142,11 @@ class SubscriptionService
                 || ($tutorRow['tutor_status'] ?? '') !== 'active'
                 || ($tutorRow['tutor_role'] ?? '') !== 'tutor'
             ) {
-                throw new RuntimeException('This tutor is not currently available for monthly subscriptions.', 404);
+                throw new SubscriptionActionException(
+                    'tutor_not_bookable',
+                    'This tutor is not accepting new students right now.',
+                    404
+                );
             }
 
             // 2. Release any stale (>15 min) pending_payment subscriptions for this tutor inside the lock
@@ -149,23 +162,44 @@ class SubscriptionService
             $dupStmt->execute([$studentId, $tutorId]);
             $dupRow = $dupStmt->fetch();
             if ($dupRow) {
-                $msg = ($dupRow['status'] ?? '') === 'pending_payment'
-                    ? 'You already have an unpaid checkout in progress with this tutor. Complete or wait for it to expire.'
-                    : 'You already have an active monthly subscription with this tutor.';
-                throw new SubscriptionConflictException($msg, [], 409);
+                if (($dupRow['status'] ?? '') === 'pending_payment') {
+                    throw new SubscriptionActionException(
+                        'pending_payment_exists',
+                        'You already have an unpaid checkout hold with this tutor.',
+                        409,
+                        ['subscription_id' => (int) $dupRow['id']]
+                    );
+                }
+                throw new SubscriptionActionException(
+                    'already_subscribed',
+                    'You already have an active monthly subscription with this tutor.',
+                    409,
+                    ['subscription_id' => (int) $dupRow['id']]
+                );
             }
 
             // 4. Load plan strictly from DB (never trust client price)
             $planStmt = $this->db->prepare(
                 "SELECT id, tutor_id, classes_per_month, session_minutes, price, active
                  FROM tutor_plans
-                 WHERE id = ? AND tutor_id = ? AND active = 1
+                 WHERE id = ? AND tutor_id = ?
                  LIMIT 1"
             );
             $planStmt->execute([$planId, $tutorId]);
             $plan = $planStmt->fetch();
             if (!$plan) {
-                throw new InvalidArgumentException('Selected monthly plan is no longer available.', 422);
+                throw new SubscriptionActionException(
+                    'plan_not_found',
+                    'This plan is no longer available. Please choose another plan.',
+                    404
+                );
+            }
+            if (empty($plan['active'])) {
+                throw new SubscriptionActionException(
+                    'plan_disabled',
+                    'This plan is no longer available. Please choose another plan.',
+                    409
+                );
             }
 
             $classesTotal = (int) $plan['classes_per_month'];
@@ -181,6 +215,13 @@ class SubscriptionService
                     'start' => substr((string) $w['start_time'], 0, 5),
                     'end' => substr((string) $w['end_time'], 0, 5),
                 ];
+            }
+            if (empty($windowsByDay)) {
+                throw new SubscriptionActionException(
+                    'tutor_not_bookable',
+                    'This tutor has not set a weekly schedule yet and is not accepting new monthly plans.',
+                    409
+                );
             }
 
             // 6. Generate exact chronological session dates (max span 42 days)
@@ -216,9 +257,11 @@ class SubscriptionService
             }
 
             if (count($plannedSessions) < $classesTotal) {
-                throw new InvalidArgumentException(
-                    "Only " . count($plannedSessions) . " of {$classesTotal} classes fit within " . self::MAX_SPAN_DAYS . " days. Please select more weekly days.",
-                    422
+                throw new SubscriptionActionException(
+                    'validation_error',
+                    'Only ' . count($plannedSessions) . " of {$classesTotal} classes fit within " . self::MAX_SPAN_DAYS . ' days. Please select more weekly days.',
+                    422,
+                    ['focus_field' => 'days']
                 );
             }
 

@@ -293,6 +293,77 @@ try {
         }
     }
     check('Chat rate limit (20/min) returns 429 on burst', $hit429);
+
+    // 12. Regression & Actionable Error Code Contract Tests
+    $appJsSrc = (string) file_get_contents(__DIR__ . '/../public/assets/js/app.js');
+    check('Regression: app.js apiFetch auto-serializes plain object body via JSON.stringify',
+        str_contains($appJsSrc, "typeof fetchOpts.body === 'object'")
+        && str_contains($appJsSrc, 'JSON.stringify(fetchOpts.body)')
+    );
+
+    // Malformed "[object Object]" body (exact original failing payload) -> structured error_code, never raw ID message
+    $rBadBody = httpReq('POST', $baseUrl . '/api/subscriptions', $cookieLiam, '[object Object]', ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrfLiam]);
+    $jBadBody = json_decode($rBadBody['body'], true);
+    check('Regression: "[object Object]" body returns structured error_code (never raw "Invalid student, tutor, or plan ID.")',
+        $rBadBody['status'] === 404
+        && ($jBadBody['data']['error_code'] ?? '') === 'tutor_not_bookable'
+        && !str_contains((string) ($jBadBody['message'] ?? ''), 'Invalid student, tutor, or plan ID')
+    );
+
+    // Structured error_code checks
+    $rAnonErr = httpReq('POST', $baseUrl . '/api/subscriptions', $cookieAnon, $createPayload, ['Content-Type: application/json', 'X-CSRF-Token: ' . $anonCsrf]);
+    $jAnonErr = json_decode($rAnonErr['body'], true);
+    check('Error code not_logged_in (401) returns login action_url & action_label',
+        $rAnonErr['status'] === 401
+        && ($jAnonErr['data']['error_code'] ?? '') === 'not_logged_in'
+        && str_contains((string) ($jAnonErr['data']['action_url'] ?? ''), '/login?next=')
+    );
+
+    $rOwnErr = httpReq('POST', $baseUrl . '/api/subscriptions', $cookieMaya, $createPayload, ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrfMaya]);
+    $jOwnErr = json_decode($rOwnErr['body'], true);
+    check('Error code own_profile (403) returns Edit plans action_url',
+        $rOwnErr['status'] === 403
+        && ($jOwnErr['data']['error_code'] ?? '') === 'own_profile'
+        && str_contains((string) ($jOwnErr['data']['action_url'] ?? ''), '/tutor/plans')
+    );
+
+    $rOwnPage = httpReq('GET', $baseUrl . '/tutors/2', $cookieMaya);
+    check('Own profile /tutors/2 hides subscription stepper and shows "This is your profile" + "Edit plans"',
+        $rOwnPage['status'] === 200
+        && str_contains($rOwnPage['body'], 'id="ownProfilePlanNotice"')
+        && str_contains($rOwnPage['body'], 'This is your profile')
+        && str_contains($rOwnPage['body'], 'Edit plans')
+        && !str_contains($rOwnPage['body'], 'id="monthlyPlanCard"')
+    );
+
+    $rPlanMissing = httpReq('POST', $baseUrl . '/api/subscriptions', $cookieLiam, json_encode([
+        'tutor_id' => 2,
+        'plan_id' => 999999,
+        'days' => [6, 1, 3],
+        'times' => ['19:00', '19:00', '19:00'],
+        'start_date' => $startDate,
+    ]), ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrfLiam]);
+    $jPlanMissing = json_decode($rPlanMissing['body'], true);
+    check('Error code plan_not_found (404) returns Choose another plan action_label',
+        $rPlanMissing['status'] === 404
+        && ($jPlanMissing['data']['error_code'] ?? '') === 'plan_not_found'
+        && ($jPlanMissing['data']['action_label'] ?? '') === 'Choose another plan'
+    );
+
+    $rValDays = httpReq('POST', $baseUrl . '/api/subscriptions', $cookieLiam, json_encode([
+        'tutor_id' => 2,
+        'plan_id' => (int) $plan12['id'],
+        'days' => [6],
+        'times' => ['19:00'],
+        'start_date' => $startDate,
+    ]), ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrfLiam]);
+    $jValDays = json_decode($rValDays['body'], true);
+    check('Error code validation_error (422) returns focus_field=days & Fix this action_label',
+        $rValDays['status'] === 422
+        && ($jValDays['data']['error_code'] ?? '') === 'validation_error'
+        && ($jValDays['data']['focus_field'] ?? '') === 'days'
+        && ($jValDays['data']['action_label'] ?? '') === 'Fix this'
+    );
 } finally {
     // Clean up all temporary test rows
     (new \App\Services\RateLimiter($pdo))->clear('chat:msg:8');
