@@ -18,6 +18,7 @@ $router->post('/contact', 'PageController@submitContact');
 $router->get('/terms', 'PageController@terms');
 $router->get('/privacy', 'PageController@privacy');
 $router->get('/faq', 'PageController@faq');
+$router->get('/sitemap.xml', 'PageController@sitemap');
 
 // Public tutor & course pages
 $router->get('/tutors', 'TutorController@index');

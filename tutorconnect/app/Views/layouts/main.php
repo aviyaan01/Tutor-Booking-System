@@ -1,5 +1,32 @@
 <?php
 $title = ($pageTitle ?? APP_NAME) . ' | ' . APP_NAME;
+$defaultMetaDesc = 'Find verified university tutors on TutorConnect. Choose 12 or 15 class monthly plans, schedule conflict-free live sessions, and learn from recorded courses.';
+$metaDescription = trim((string) ($metaDescription ?? ''));
+if ($metaDescription === '') {
+    $metaDescription = $defaultMetaDesc;
+}
+
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost:8000');
+$reqPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$origin = $scheme . '://' . $host;
+$canonicalUrl = trim((string) ($canonicalUrl ?? ''));
+if ($canonicalUrl === '') {
+    $canonicalUrl = $origin . $reqPath;
+} elseif (!str_starts_with($canonicalUrl, 'http://') && !str_starts_with($canonicalUrl, 'https://')) {
+    $canonicalUrl = $origin . '/' . ltrim($canonicalUrl, '/');
+}
+
+$ogType = trim((string) ($ogType ?? 'website')) ?: 'website';
+$ogImageRaw = trim((string) ($ogImage ?? ''));
+if ($ogImageRaw === '') {
+    $ogImageUrl = $origin . asset('img/og-default.png');
+} elseif (str_starts_with($ogImageRaw, 'http://') || str_starts_with($ogImageRaw, 'https://')) {
+    $ogImageUrl = $ogImageRaw;
+} else {
+    $ogImageUrl = $origin . '/' . ltrim($ogImageRaw, '/');
+}
+
 $currentUser = $currentUser ?? auth();
 $flashSuccess = $flashSuccess ?? flash('success');
 $flashError = $flashError ?? flash('error');
@@ -28,7 +55,21 @@ $flashItems = array_filter([
     <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0C1D20" media="(prefers-color-scheme: dark)">
     <meta name="theme-color" id="tcThemeColorMeta" content="<?= $initialTheme === 'dark' ? '#0C1D20' : '#FAF6EF' ?>">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F7A7A'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='central' text-anchor='middle' fill='%23FFFFFF' font-family='Inter,system-ui,sans-serif' font-weight='700' font-size='38'%3ET%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="<?= e(asset('img/favicon.svg')) ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= e(asset('img/favicon-32.png')) ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= e(asset('img/favicon-180.png')) ?>">
+    <link rel="canonical" href="<?= e($canonicalUrl) ?>">
+    <meta name="description" content="<?= e($metaDescription) ?>">
+    <meta property="og:type" content="<?= e($ogType) ?>">
+    <meta property="og:site_name" content="<?= e(APP_NAME) ?>">
+    <meta property="og:title" content="<?= e($title) ?>">
+    <meta property="og:description" content="<?= e($metaDescription) ?>">
+    <meta property="og:image" content="<?= e($ogImageUrl) ?>">
+    <meta property="og:url" content="<?= e($canonicalUrl) ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= e($title) ?>">
+    <meta name="twitter:description" content="<?= e($metaDescription) ?>">
+    <meta name="twitter:image" content="<?= e($ogImageUrl) ?>">
     <?= csrf_meta() ?>
     <meta name="base-url" content="<?= e(rtrim(url(), '/')) ?>">
     <meta name="currency-symbol" content="<?= e(defined('CURRENCY_SYMBOL') ? CURRENCY_SYMBOL : '৳') ?>">
@@ -82,7 +123,7 @@ $flashItems = array_filter([
             <!-- Column 1: Brand -->
             <div class="col-12 col-sm-6 col-lg-4">
                 <a class="tc-brand mb-2" href="<?= e(url()) ?>">
-                    <span class="tc-brand-mark" aria-hidden="true">T</span>
+                    <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="32" height="32" class="rounded-2 flex-shrink-0" aria-hidden="true">
                     <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
                 </a>
                 <p class="tc-footer-tagline mb-2">

@@ -69,7 +69,10 @@ class HomeController extends Controller
         }
 
         $this->render('home/index', [
-            'pageTitle' => 'Find Your Ideal Tutor',
+            'pageTitle' => 'Verified University Tutors & Monthly Plans',
+            'metaDescription' => 'Book verified university tutors on 12 or 15 class monthly plans with conflict-free scheduling, direct tutor messaging, and self-paced recorded courses.',
+            'ogType' => 'website',
+            'ogImage' => asset('img/og-default.png'),
             'subjects' => $subjects,
             'topTutors' => $topTutors,
             'popularCourses' => $popularCourses,

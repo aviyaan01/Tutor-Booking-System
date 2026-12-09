@@ -116,8 +116,19 @@ class CourseController extends Controller
 
             $canReview = $isStudent && $isEnrolled && count($completedLessonIds) >= 1;
 
+            $courseDescRaw = trim(strip_tags((string) ($course['description'] ?? '')));
+            $courseMetaDesc = $courseDescRaw !== ''
+                ? mb_substr($courseDescRaw, 0, 155)
+                : ('Learn ' . (string) $course['title'] . ' on TutorConnect with ' . (string) ($course['tutor_name'] ?? 'a verified tutor') . '.');
+            $courseOgImg = !empty($course['thumbnail'])
+                ? course_thumb_url((string) $course['thumbnail'])
+                : asset('img/og-default.png');
+
             $this->render('courses/show', [
-                'pageTitle' => (string) $course['title'],
+                'pageTitle' => (string) $course['title'] . ' — Course',
+                'metaDescription' => $courseMetaDesc,
+                'ogType' => 'article',
+                'ogImage' => $courseOgImg,
                 'course' => $course,
                 'lessons' => $lessons,
                 'isPublished' => $isPublished,

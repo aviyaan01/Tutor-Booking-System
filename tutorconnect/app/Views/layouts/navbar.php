@@ -98,7 +98,7 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
             </button>
 
             <a class="tc-brand" href="<?= e(url()) ?>" aria-label="<?= e(APP_NAME) ?> home">
-                <span class="tc-brand-mark" aria-hidden="true">T</span>
+                <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="32" height="32" class="rounded-2 flex-shrink-0" aria-hidden="true">
                 <span class="tc-brand-wordmark"><?= e(APP_NAME) ?></span>
             </a>
         </div>

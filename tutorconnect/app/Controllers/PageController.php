@@ -21,6 +21,7 @@ class PageController extends Controller
     {
         $this->render('pages/about', [
             'pageTitle' => 'About TutorConnect',
+            'metaDescription' => 'Learn how TutorConnect connects students with verified university tutors for conflict-free monthly plans and recorded courses.',
         ]);
     }
 
@@ -28,6 +29,7 @@ class PageController extends Controller
     {
         $this->render('pages/terms', [
             'pageTitle' => 'Terms of Service',
+            'metaDescription' => 'Plain-language Terms of Service for TutorConnect (demo project), covering monthly plans, simulated checkout, and tutor verification.',
         ]);
     }
 
@@ -35,6 +37,7 @@ class PageController extends Controller
     {
         $this->render('pages/privacy', [
             'pageTitle' => 'Privacy Policy',
+            'metaDescription' => 'How TutorConnect (demo project) handles account data, simulated payments, messaging, and tutor ID verification documents.',
         ]);
     }
 
@@ -42,7 +45,93 @@ class PageController extends Controller
     {
         $this->render('pages/faq', [
             'pageTitle' => 'Frequently Asked Questions',
+            'metaDescription' => 'Answers to common questions about 12 and 15 class monthly plans, tutor verification, rescheduling, messaging, and recorded courses.',
         ]);
+    }
+
+    /**
+     * GET /sitemap.xml — dynamically lists public pages, verified active tutors, and published courses.
+     */
+    public function sitemap(): void
+    {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost:8000');
+        $origin = $scheme . '://' . $host;
+
+        $urls = [
+            ['loc' => $origin . url(''), 'changefreq' => 'daily', 'priority' => '1.0'],
+            ['loc' => $origin . url('tutors'), 'changefreq' => 'daily', 'priority' => '0.9'],
+            ['loc' => $origin . url('courses'), 'changefreq' => 'daily', 'priority' => '0.9'],
+            ['loc' => $origin . url('about'), 'changefreq' => 'monthly', 'priority' => '0.5'],
+            ['loc' => $origin . url('faq'), 'changefreq' => 'monthly', 'priority' => '0.6'],
+            ['loc' => $origin . url('contact'), 'changefreq' => 'monthly', 'priority' => '0.5'],
+            ['loc' => $origin . url('terms'), 'changefreq' => 'yearly', 'priority' => '0.3'],
+            ['loc' => $origin . url('privacy'), 'changefreq' => 'yearly', 'priority' => '0.3'],
+        ];
+
+        try {
+            $pdo = \App\Core\Database::getConnection();
+
+            $tutorStmt = $pdo->prepare(
+                "SELECT u.id, u.created_at
+                 FROM users u
+                 INNER JOIN tutor_profiles tp ON tp.user_id = u.id
+                 WHERE u.role = ? AND u.status = ? AND tp.verified = 1
+                 ORDER BY u.id ASC"
+            );
+            $tutorStmt->execute(['tutor', 'active']);
+            foreach ($tutorStmt->fetchAll() as $t) {
+                $urls[] = [
+                    'loc' => $origin . url('tutors/' . (int) $t['id']),
+                    'lastmod' => !empty($t['created_at']) ? date('Y-m-d', strtotime((string) $t['created_at'])) : null,
+                    'changefreq' => 'weekly',
+                    'priority' => '0.8',
+                ];
+            }
+
+            $courseStmt = $pdo->prepare(
+                "SELECT id, updated_at, created_at
+                 FROM courses
+                 WHERE status = ?
+                 ORDER BY id ASC"
+            );
+            $courseStmt->execute(['published']);
+            foreach ($courseStmt->fetchAll() as $c) {
+                $dtRaw = (string) ($c['updated_at'] ?? ($c['created_at'] ?? ''));
+                $urls[] = [
+                    'loc' => $origin . url('courses/' . (int) $c['id']),
+                    'lastmod' => $dtRaw !== '' ? date('Y-m-d', strtotime($dtRaw)) : null,
+                    'changefreq' => 'weekly',
+                    'priority' => '0.8',
+                ];
+            }
+        } catch (\Throwable $e) {
+            log_error('PageController::sitemap DB query skipped', $e);
+        }
+
+        header('Content-Type: application/xml; charset=UTF-8');
+        header('X-Content-Type-Options: nosniff');
+
+        echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+        echo "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        foreach ($urls as $entry) {
+            $loc = htmlspecialchars((string) $entry['loc'], ENT_XML1 | ENT_QUOTES, 'UTF-8');
+            echo "  <url>\n";
+            echo "    <loc>{$loc}</loc>\n";
+            if (!empty($entry['lastmod'])) {
+                $lm = htmlspecialchars((string) $entry['lastmod'], ENT_XML1 | ENT_QUOTES, 'UTF-8');
+                echo "    <lastmod>{$lm}</lastmod>\n";
+            }
+            if (!empty($entry['changefreq'])) {
+                echo "    <changefreq>{$entry['changefreq']}</changefreq>\n";
+            }
+            if (!empty($entry['priority'])) {
+                echo "    <priority>{$entry['priority']}</priority>\n";
+            }
+            echo "  </url>\n";
+        }
+        echo "</urlset>\n";
+        exit;
     }
 
     public function showContact(): void

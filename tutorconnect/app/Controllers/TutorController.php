@@ -153,8 +153,24 @@ class TutorController extends Controller
                 ? (int) $_GET['plan']
                 : 0;
 
+            $subNames = [];
+            foreach ((array) ($tutor['subjects'] ?? []) as $sItem) {
+                if (!empty($sItem['name'])) {
+                    $subNames[] = (string) $sItem['name'];
+                }
+            }
+            $subSnippet = !empty($subNames) ? implode(', ', array_slice($subNames, 0, 3)) : 'university subjects';
+            $priceSnippet = $cheapestPlan !== null
+                ? ('Monthly plans from ' . money((float) $cheapestPlan['price']) . '/month.')
+                : 'Verified tutor on TutorConnect.';
+            $tutorMetaDesc = trim((string) $tutor['name']) . ' teaches ' . $subSnippet . '. ' . $priceSnippet . ' View weekly availability and reviews.';
+            $tutorOgImg = !empty($tutor['avatar']) ? upload_url((string) $tutor['avatar']) : asset('img/og-default.png');
+
             $this->render('tutors/show', [
-                'pageTitle' => $tutor['name'] . ' — Tutor Profile',
+                'pageTitle' => $tutor['name'] . ' — Verified Tutor',
+                'metaDescription' => mb_substr($tutorMetaDesc, 0, 160),
+                'ogType' => 'profile',
+                'ogImage' => $tutorOgImg,
                 'tutor' => $tutor,
                 'badges' => $badges,
                 'tutorAreas' => $tutorAreas,
