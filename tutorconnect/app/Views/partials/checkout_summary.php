@@ -27,6 +27,8 @@ $csTotal = (float) ($csTotal ?? 0);
 $csCoupon = !empty($csCoupon);
 $csInitial = mb_strtoupper(mb_substr(trim((string) (isset($csInitialText) && $csInitialText !== '' ? $csInitialText : ($csTitle !== '' ? $csTitle : $csTutorName))), 0, 1)) ?: 'T';
 $csRound = !empty($csRound);
+$csMethods = \App\Services\PaymentMethods::list();
+$csDefaultMethodLabel = \App\Services\PaymentMethods::label($csMethods[0] ?? 'card');
 ?>
 <aside class="tc-card tc-order-summary" aria-label="Order summary">
     <button
@@ -107,6 +109,11 @@ $csRound = !empty($csRound);
                     <span><?= money_html($csFee) ?></span>
                 </div>
             <?php endif; ?>
+
+            <div class="d-flex justify-content-between align-items-center mb-2 small text-body-secondary">
+                <span>Payment method</span>
+                <span class="fw-medium text-body" id="summaryPaymentMethod"><?= e($csDefaultMethodLabel) ?></span>
+            </div>
 
             <?php if ($csCoupon): ?>
                 <div class="pt-2 pb-1 border-top mt-3">

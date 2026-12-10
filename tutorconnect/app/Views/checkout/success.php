@@ -19,6 +19,16 @@ $paymentSummary = $amount <= 0
     ? 'Free enrollment'
     : \App\Services\PaymentMethods::formatSummary($payMethod !== '' ? $payMethod : 'card', $payHint);
 
+$methodHtml = e($paymentSummary);
+if ($amount > 0) {
+    ob_start();
+    $pmKey = $payMethod !== '' ? $payMethod : 'card';
+    $pmSize = 'sm';
+    require dirname(__DIR__) . '/partials/payment_method_badge.php';
+    $badgeHtml = (string) ob_get_clean();
+    $methodHtml = '<span class="d-inline-flex align-items-center justify-content-end gap-2">' . $badgeHtml . '<span>' . e($paymentSummary) . '</span></span>';
+}
+
 $rcBadge = $amount <= 0 ? 'Free enrollment confirmed' : 'Payment confirmed';
 $rcTitle = "You're enrolled!";
 $rcMessageHtml = 'You now have full lifetime access to <strong>' . e($courseTitle) . '</strong>.';
@@ -26,7 +36,7 @@ $rcRows = [
     ['label' => 'Reference', 'html' => e($reference), 'mono' => true],
     ['label' => 'Item', 'html' => e($courseTitle)],
     ['label' => 'Instructor', 'html' => e((string) ($course['tutor_name'] ?? 'Verified tutor'))],
-    ['label' => 'Payment method', 'html' => e($paymentSummary)],
+    ['label' => 'Payment method', 'html' => $methodHtml],
     ['label' => 'Date', 'html' => e($paidDate)],
     ['label' => 'Amount paid', 'html' => '<strong>' . money_html($amount) . '</strong>'],
 ];

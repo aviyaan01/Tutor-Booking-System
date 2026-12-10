@@ -189,9 +189,20 @@ try {
             && str_contains($html, 'inputmode="numeric"')
             && !preg_match('/<input[^>]+id="cc(?:Name|Number|Exp|Cvc)"[^>]+(?:name|value)=/i', $html)
         );
-        check("{$name}: no Demo mode badge or (Simulated) text; has lock icon, trust row, .tc-money, and PAYMENT_TEST_NOTICE",
+        check("{$name}: no Demo mode badge or (Simulated) text; has radio group, badges, fieldsets, summary method, wallet overlay & PAYMENT_TEST_NOTICE",
             stripos($html, 'Demo mode') === false
             && stripos($html, '(Simulated)') === false
+            && str_contains($html, 'role="radiogroup"')
+            && str_contains($html, 'aria-label="Payment method"')
+            && str_contains($html, 'tc-method-radio')
+            && str_contains($html, 'tc-pm-badge-bkash')
+            && str_contains($html, 'tc-pm-badge-rocket')
+            && str_contains($html, 'tc-pm-badge-upay')
+            && str_contains($html, 'id="summaryPaymentMethod"')
+            && str_contains($html, 'id="walletWaitOverlay"')
+            && str_contains($html, 'id="walletWaitCancelBtn"')
+            && str_contains($html, 'We confirm the payment and unlock access.')
+            && !preg_match('/\b(pin|otp)\b.{0,20}<input/i', $html)
             && str_contains($html, 'bi-lock-fill')
             && str_contains($html, 'tc-trust-row')
             && str_contains($html, 'tc-money')
@@ -222,9 +233,9 @@ try {
         && $cExpired['status'] === 422 && empty($cExpired['json']['success'])
     );
 
-    // 3b. Payment method validation & wallet checkout tests
-    $badMethodCourse = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'crypto', 'wallet_number' => '01711223344']));
-    check('Course pay rejects unknown payment method (422)',
+    // 3b. Payment method validation & wallet checkout tests (including DevTools tampering to "paypal")
+    $badMethodCourse = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'paypal', 'wallet_number' => '01711223344']));
+    check('Course pay rejects tampered method "paypal" (422)',
         $badMethodCourse['status'] === 422 && empty($badMethodCourse['json']['success'])
     );
 
@@ -340,6 +351,50 @@ try {
         && str_contains($alreadyActive['body'], 'This plan is already active')
         && str_contains($alreadyActive['body'], 'Open my subscription')
     );
+
+    // 7. Verify Card & Upay also pay cleanly for both course and subscription, and full wallet numbers appear NOWHERE in DB or logs
+    $upayWallet = '01977665544';
+    $pdo->prepare("DELETE FROM payments WHERE student_id = ? AND course_id = 4")->execute([$noahId]);
+    $pdo->prepare("DELETE FROM enrollments WHERE student_id = ? AND course_id = 4")->execute([$noahId]);
+    $pUpay = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'upay', 'wallet_number' => $upayWallet]));
+    $pdo->prepare("DELETE FROM payments WHERE student_id = ? AND course_id = 4")->execute([$noahId]);
+    $pdo->prepare("DELETE FROM enrollments WHERE student_id = ? AND course_id = 4")->execute([$noahId]);
+    $pCard = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'card']));
+    check('Course pay succeeds for Upay (***544) and Card',
+        $pUpay['status'] === 200 && ($pUpay['json']['data']['method'] ?? '') === 'upay' && ($pUpay['json']['data']['account_hint'] ?? '') === '***544'
+        && $pCard['status'] === 200 && ($pCard['json']['data']['method'] ?? '') === 'card' && ($pCard['json']['data']['account_hint'] ?? null) === null
+    );
+
+    $pdo->prepare("DELETE FROM subscription_payments WHERE subscription_id = ?")->execute([$tempSubId]);
+    $pdo->prepare("UPDATE subscriptions SET status = 'pending_payment' WHERE id = ?")->execute([$tempSubId]);
+    $sUpay = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'upay', 'wallet_number' => $upayWallet]));
+    $pdo->prepare("DELETE FROM subscription_payments WHERE subscription_id = ?")->execute([$tempSubId]);
+    $pdo->prepare("UPDATE subscriptions SET status = 'pending_payment' WHERE id = ?")->execute([$tempSubId]);
+    $sCard = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'card']));
+    check('Subscription pay succeeds for Upay (***544) and Card',
+        $sUpay['status'] === 200 && ($sUpay['json']['data']['payment']['method'] ?? '') === 'upay'
+        && $sCard['status'] === 200 && ($sCard['json']['data']['payment']['method'] ?? '') === 'card'
+    );
+
+    // Grep DB & storage/logs for any full wallet numbers used in this test
+    $secretNums = ['01799888789', '018554433221', '01977665544', '01212345678'];
+    $leaked = false;
+    $notifDump = implode("\n", $pdo->query("SELECT message FROM notifications ORDER BY id DESC LIMIT 40")->fetchAll(PDO::FETCH_COLUMN));
+    $payDump = implode("\n", $pdo->query("SELECT CONCAT_WS('|', method, account_hint, reference) FROM payments ORDER BY id DESC LIMIT 20")->fetchAll(PDO::FETCH_COLUMN));
+    $subPayDump = implode("\n", $pdo->query("SELECT CONCAT_WS('|', method, account_hint, reference) FROM subscription_payments ORDER BY id DESC LIMIT 20")->fetchAll(PDO::FETCH_COLUMN));
+    $logDump = '';
+    foreach (['mail.log', 'app.log', 'otp.log'] as $lf) {
+        $lp = __DIR__ . '/../storage/logs/' . $lf;
+        if (is_file($lp)) {
+            $logDump .= "\n" . (string) file_get_contents($lp);
+        }
+    }
+    foreach ($secretNums as $sec) {
+        if (str_contains($notifDump, $sec) || str_contains($payDump, $sec) || str_contains($subPayDump, $sec) || str_contains($logDump, $sec)) {
+            $leaked = true;
+        }
+    }
+    check('Zero full wallet numbers stored in DB (payments, subscription_payments, notifications) or storage/logs', !$leaked);
 
     @unlink($tutorElena['cookie']);
     @unlink($studentNoyon['cookie']);

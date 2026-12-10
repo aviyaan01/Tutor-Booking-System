@@ -5566,6 +5566,7 @@ h4,
     #flashArea,
     .tc-cert-toolbar,
     .tc-back-link,
+    .tc-wallet-overlay,
     .d-print-none {
         display: none !important;
     }
@@ -6643,36 +6644,144 @@ h4,
     }
 }
 
-.tc-method-btn {
-    min-height: 46px;
-    padding: 0.5rem 0.65rem;
+.tc-method-card {
+    display: block;
+    margin: 0;
+    cursor: pointer;
+}
+
+.tc-method-card-inner {
+    min-height: 48px;
+    padding: 0.55rem 0.7rem;
     border-radius: 12px;
     border: 1.5px solid var(--tc-border);
     background-color: var(--tc-surface);
     color: var(--tc-text);
     font-weight: 600;
     font-size: 0.9rem;
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     gap: 0.45rem;
-    cursor: pointer;
     transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.tc-method-btn:hover {
+.tc-method-card:hover .tc-method-card-inner {
     border-color: var(--tc-primary);
 }
 
-.tc-method-btn:focus-visible {
+.tc-method-radio:focus-visible + .tc-method-card-inner {
     outline: 2px solid var(--tc-primary);
     outline-offset: 2px;
 }
 
-.tc-method-btn.is-active {
+.tc-method-card.is-selected .tc-method-card-inner,
+.tc-method-radio:checked + .tc-method-card-inner {
     border-color: var(--tc-primary);
     background-color: var(--tc-primary-tint);
     color: var(--tc-primary-tint-text);
+}
+
+.tc-method-check {
+    font-size: 0.95rem;
+    color: var(--tc-primary);
+    opacity: 0;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease;
+}
+
+.tc-method-card.is-selected .tc-method-check,
+.tc-method-radio:checked + .tc-method-card-inner .tc-method-check {
+    opacity: 1;
+}
+
+.tc-pm-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+}
+
+.tc-pm-badge-sm {
+    width: 28px;
+    height: 28px;
+    font-size: 0.72rem;
+}
+
+.tc-pm-badge-md {
+    width: 34px;
+    height: 34px;
+    font-size: 0.82rem;
+}
+
+.tc-pm-badge-card {
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+}
+
+.tc-pm-badge-bkash {
+    background-color: #FCE4EE;
+    color: #9E194B;
+}
+
+.tc-pm-badge-rocket {
+    background-color: #EFE5FA;
+    color: #5C2493;
+}
+
+.tc-pm-badge-upay {
+    background-color: #E2F2FA;
+    color: #0E5A8A;
+}
+
+[data-bs-theme="dark"] .tc-pm-badge-bkash {
+    background-color: rgba(235, 72, 136, 0.22);
+    color: #FF8FB8;
+}
+
+[data-bs-theme="dark"] .tc-pm-badge-rocket {
+    background-color: rgba(155, 92, 224, 0.24);
+    color: #CFA8FF;
+}
+
+[data-bs-theme="dark"] .tc-pm-badge-upay {
+    background-color: rgba(45, 162, 224, 0.22);
+    color: #7CCEFF;
+}
+
+.tc-wallet-steps {
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background-color: var(--tc-surface-muted);
+    border: 1px solid var(--tc-border);
+    line-height: 1.55;
+}
+
+.tc-wallet-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    background-color: rgba(12, 29, 32, 0.55);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.tc-wallet-overlay-card {
+    width: 100%;
+    max-width: 380px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tc-method-card-inner,
+    .tc-method-check {
+        transition: none;
+    }
 }
 
 .tc-check-anim {

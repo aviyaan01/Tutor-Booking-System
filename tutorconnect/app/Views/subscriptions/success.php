@@ -19,6 +19,13 @@ $payMethod = (string) ($payment['method'] ?? 'card');
 $payHint = isset($payment['account_hint']) ? (string) $payment['account_hint'] : null;
 $paymentSummary = \App\Services\PaymentMethods::formatSummary($payMethod, $payHint);
 
+ob_start();
+$pmKey = $payMethod !== '' ? $payMethod : 'card';
+$pmSize = 'sm';
+require dirname(__DIR__) . '/partials/payment_method_badge.php';
+$badgeHtml = (string) ob_get_clean();
+$methodHtml = '<span class="d-inline-flex align-items-center justify-content-end gap-2">' . $badgeHtml . '<span>' . e($paymentSummary) . '</span></span>';
+
 $rcBadge = 'Payment confirmed';
 $rcTitle = 'Monthly plan active!';
 $rcMessageHtml = 'All <strong>' . $classesTotal . ' classes</strong> with <strong>' . e($tutorName) . '</strong> are confirmed and added to your schedule.';
@@ -26,7 +33,7 @@ $rcRows = [
     ['label' => 'Reference', 'html' => e($reference), 'mono' => true],
     ['label' => 'Item', 'html' => e($classesTotal . ' classes, ' . $sessionMinutes . ' min each')],
     ['label' => 'Tutor', 'html' => e($tutorName)],
-    ['label' => 'Payment method', 'html' => e($paymentSummary)],
+    ['label' => 'Payment method', 'html' => $methodHtml],
     ['label' => 'Schedule', 'html' => e((string) ($sub['start_date'] ?? '')) . ' &rarr; ' . e((string) ($sub['end_date'] ?? ''))],
     ['label' => 'Date', 'html' => e($paidDate)],
     ['label' => 'Amount paid', 'html' => '<strong>' . money_html($amount) . '</strong>'],

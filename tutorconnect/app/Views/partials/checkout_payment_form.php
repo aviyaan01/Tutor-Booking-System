@@ -55,30 +55,35 @@ $pfDefaultMethod = $pfMethods[0];
             </div>
         <?php endif; ?>
 
-        <div id="paymentMethodWrap" class="mb-3">
+        <div id="paymentMethodWrap" class="mb-4">
             <span class="form-label fw-medium d-block mb-2" id="paymentMethodGroupLabel">Payment method</span>
-            <div class="tc-method-grid" role="radiogroup" aria-labelledby="paymentMethodGroupLabel">
+            <div class="tc-method-grid" role="radiogroup" aria-label="Payment method">
                 <?php foreach ($pfMethods as $pmKey): ?>
                     <?php
                     $isSelected = ($pmKey === $pfDefaultMethod);
                     $pmLabel = \App\Services\PaymentMethods::label($pmKey);
-                    $pmIcon = $pmKey === 'card' ? 'bi-credit-card' : 'bi-phone';
                     ?>
-                    <button
-                        type="button"
-                        class="tc-method-btn<?= $isSelected ? ' is-active' : '' ?>"
-                        role="radio"
-                        aria-checked="<?= $isSelected ? 'true' : 'false' ?>"
-                        data-method="<?= e($pmKey) ?>"
-                    >
-                        <i class="bi <?= e($pmIcon) ?>" aria-hidden="true"></i>
-                        <span><?= e($pmLabel) ?></span>
-                    </button>
+                    <label class="tc-method-card<?= $isSelected ? ' is-selected' : '' ?>" data-method="<?= e($pmKey) ?>">
+                        <input
+                            type="radio"
+                            class="visually-hidden tc-method-radio"
+                            name="tc_payment_method_choice"
+                            value="<?= e($pmKey) ?>"
+                            <?= $isSelected ? 'checked' : '' ?>
+                        >
+                        <span class="tc-method-card-inner">
+                            <span class="d-inline-flex align-items-center gap-2 min-w-0">
+                                <?php $pmSize = 'sm'; require __DIR__ . '/payment_method_badge.php'; ?>
+                                <span class="tc-method-label text-truncate"><?= e($pmLabel) ?></span>
+                            </span>
+                            <i class="bi bi-check-circle-fill tc-method-check" aria-hidden="true"></i>
+                        </span>
+                    </label>
                 <?php endforeach; ?>
             </div>
         </div>
 
-        <div id="cardFieldsWrap" class="<?= $pfDefaultMethod !== 'card' ? 'd-none' : '' ?>">
+        <fieldset id="cardFieldsWrap" class="border-0 p-0 m-0<?= $pfDefaultMethod !== 'card' ? ' d-none' : '' ?>" <?= $pfDefaultMethod !== 'card' ? 'disabled' : '' ?>>
             <div class="mb-3">
                 <label for="ccName" class="form-label fw-medium">Name on card</label>
                 <input
@@ -150,12 +155,12 @@ $pfDefaultMethod = $pfMethods[0];
                     <div class="tc-co-error" id="ccCvcError"></div>
                 </div>
             </div>
-        </div>
+        </fieldset>
 
-        <div id="walletFieldsWrap" class="<?= $pfDefaultMethod === 'card' ? 'd-none' : '' ?>">
-            <div class="mb-2">
+        <fieldset id="walletFieldsWrap" class="border-0 p-0 m-0<?= $pfDefaultMethod === 'card' ? ' d-none' : '' ?>" <?= $pfDefaultMethod === 'card' ? 'disabled' : '' ?>>
+            <div class="mb-3">
                 <label for="walletNumber" class="form-label fw-medium" id="walletNumberLabel">
-                    <?= e(\App\Services\PaymentMethods::label($pfDefaultMethod)) ?> mobile number
+                    <?= e(\App\Services\PaymentMethods::label($pfDefaultMethod)) ?> account number
                 </label>
                 <div class="input-group tc-co-input-group">
                     <span class="input-group-text" aria-hidden="true"><i class="bi bi-phone"></i></span>
@@ -166,17 +171,20 @@ $pfDefaultMethod = $pfMethods[0];
                         inputmode="numeric"
                         autocomplete="tel-national"
                         spellcheck="false"
-                        maxlength="18"
+                        maxlength="<?= $pfDefaultMethod === 'rocket' ? '12' : '11' ?>"
                         placeholder="01XXXXXXXXX"
-                        aria-describedby="walletNumberHint walletNumberError"
+                        aria-describedby="walletNumberError walletNumberSteps"
                     >
-                </div>
-                <div class="form-text" id="walletNumberHint">
-                    Enter your 11-digit Bangladesh mobile number starting with 01. No PIN or OTP is required.
                 </div>
                 <div class="tc-co-error" id="walletNumberError"></div>
             </div>
-        </div>
+
+            <ol class="tc-wallet-steps list-unstyled mb-0 small text-body-secondary" id="walletNumberSteps">
+                <li>1. Enter your <span class="js-wallet-method-name"><?= e(\App\Services\PaymentMethods::label($pfDefaultMethod)) ?></span> number.</li>
+                <li>2. Press Pay.</li>
+                <li>3. We confirm the payment and unlock access.</li>
+            </ol>
+        </fieldset>
 
         <div class="d-grid mt-4">
             <button type="submit" id="payNowBtn" class="btn btn-primary btn-lg tc-touch-btn tc-pay-btn">
@@ -196,5 +204,17 @@ $pfDefaultMethod = $pfMethods[0];
         <?php endif; ?>
     </form>
 </section>
+
+<!-- Wallet Confirmation Blocking Overlay (1.5-2.5s) -->
+<div id="walletWaitOverlay" class="tc-wallet-overlay d-none" role="dialog" aria-modal="true" aria-labelledby="walletWaitTitle" aria-live="polite">
+    <div class="tc-wallet-overlay-card tc-card p-4 text-center">
+        <div class="spinner-border text-primary mb-3" role="status" aria-hidden="true"></div>
+        <h3 id="walletWaitTitle" class="h5 fw-bold mb-2">Waiting for confirmation</h3>
+        <p class="small text-body-secondary mb-3" id="walletWaitSubtitle">Confirming your payment...</p>
+        <button type="button" id="walletWaitCancelBtn" class="btn btn-outline-secondary btn-sm tc-touch-btn px-4">
+            Cancel
+        </button>
+    </div>
+</div>
 <?php
-unset($pfMode, $pfPayPath, $pfCouponPath, $pfTotal, $pfInstantText, $pfRestartUrl, $pfRestartLabel, $pfAllowFree);
+unset($pfMode, $pfPayPath, $pfCouponPath, $pfTotal, $pfInstantText, $pfRestartUrl, $pfRestartLabel, $pfAllowFree, $pfMethods, $pfDefaultMethod);

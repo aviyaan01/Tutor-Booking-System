@@ -157,11 +157,17 @@
     const paySpinner = document.getElementById('payNowSpinner');
     const payLabel = document.getElementById('payNowBtnLabel');
     const methodWrap = document.getElementById('paymentMethodWrap');
-    const methodBtns = Array.from(document.querySelectorAll('.tc-method-btn'));
+    const methodCards = Array.from(document.querySelectorAll('.tc-method-card'));
+    const methodRadios = Array.from(document.querySelectorAll('.tc-method-radio'));
+    const summaryMethodEl = document.getElementById('summaryPaymentMethod');
     const cardWrap = document.getElementById('cardFieldsWrap');
     const walletWrap = document.getElementById('walletFieldsWrap');
     const walletLabel = document.getElementById('walletNumberLabel');
-    const walletHint = document.getElementById('walletNumberHint');
+    const walletStepNames = Array.from(document.querySelectorAll('.js-wallet-method-name'));
+    const waitOverlay = document.getElementById('walletWaitOverlay');
+    const waitTitle = document.getElementById('walletWaitTitle');
+    const waitSubtitle = document.getElementById('walletWaitSubtitle');
+    const waitCancelBtn = document.getElementById('walletWaitCancelBtn');
     const freeNotice = document.getElementById('freeCouponNotice');
     const brandIcon = document.getElementById('ccBrandIcon');
 
@@ -179,7 +185,7 @@
 
     const walletField = {
         id: 'walletNumber',
-        label: 'Mobile number',
+        label: 'Account number',
         el: document.getElementById('walletNumber'),
         err: document.getElementById('walletNumberError'),
         touched: false,
@@ -192,60 +198,95 @@
     let isSubmitting = false;
     let isFree = false;
     let appliedCouponCode = '';
+    let activeAbortController = null;
+    let waitCancelRequested = false;
 
     const METHOD_LABELS = { card: 'Card', bkash: 'bKash', rocket: 'Rocket', upay: 'Upay' };
+    const STORAGE_KEY = 'tc_checkout_method';
 
     function syncMethodVisibility() {
         if (methodWrap) methodWrap.classList.toggle('d-none', isFree);
         if (isFree) {
             cardWrap?.classList.add('d-none');
             walletWrap?.classList.add('d-none');
+            if (cardWrap) cardWrap.disabled = true;
+            if (walletWrap) walletWrap.disabled = true;
             return;
         }
         const isCard = selectedMethod === 'card';
         cardWrap?.classList.toggle('d-none', !isCard);
         walletWrap?.classList.toggle('d-none', isCard);
+        if (cardWrap) cardWrap.disabled = !isCard;
+        if (walletWrap) walletWrap.disabled = isCard;
     }
 
-    function selectMethod(method) {
+    function selectMethod(method, persist) {
         const clean = String(method || 'card').toLowerCase();
+        const available = methodRadios.map((r) => r.value);
+        if (available.length && !available.includes(clean)) return;
+
         selectedMethod = clean;
         form.dataset.selectedMethod = clean;
-        methodBtns.forEach((btn) => {
-            const active = btn.dataset.method === clean;
-            btn.classList.toggle('is-active', active);
-            btn.setAttribute('aria-checked', active ? 'true' : 'false');
+
+        methodRadios.forEach((radio) => {
+            radio.checked = radio.value === clean;
         });
-        if (walletLabel) {
-            const labelText = METHOD_LABELS[clean] || 'Mobile';
-            walletLabel.textContent = clean === 'rocket' ? 'Rocket wallet number' : `${labelText} mobile number`;
+        methodCards.forEach((card) => {
+            card.classList.toggle('is-selected', card.dataset.method === clean);
+        });
+
+        const labelText = METHOD_LABELS[clean] || 'Card';
+        if (summaryMethodEl) {
+            summaryMethodEl.textContent = labelText;
         }
-        if (walletHint) {
-            walletHint.textContent = clean === 'rocket'
-                ? 'Enter your 11-digit (or 12-digit) Rocket number starting with 01. No PIN or OTP is required.'
-                : 'Enter your 11-digit Bangladesh mobile number starting with 01. No PIN or OTP is required.';
+        if (walletLabel) {
+            walletLabel.textContent = `${labelText} account number`;
+        }
+        walletStepNames.forEach((el) => {
+            el.textContent = labelText;
+        });
+        if (walletField.el) {
+            const maxLen = clean === 'rocket' ? 12 : 11;
+            walletField.el.setAttribute('maxlength', String(maxLen));
+            if (walletField.el.value.length > maxLen) {
+                walletField.el.value = digitsOnly(walletField.el.value).slice(0, maxLen);
+            }
+        }
+        if (persist) {
+            try {
+                window.localStorage.setItem(STORAGE_KEY, clean);
+            } catch (_) {}
         }
         clearAlert();
         fields.forEach((f) => showFieldError(f, ''));
         syncMethodVisibility();
     }
 
-    methodBtns.forEach((btn, idx) => {
-        btn.addEventListener('click', () => selectMethod(btn.dataset.method || 'card'));
-        btn.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-                e.preventDefault();
-                const next = methodBtns[(idx + 1) % methodBtns.length];
-                next?.focus();
-                selectMethod(next?.dataset.method || 'card');
-            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                const prev = methodBtns[(idx - 1 + methodBtns.length) % methodBtns.length];
-                prev?.focus();
-                selectMethod(prev?.dataset.method || 'card');
+    methodRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (radio.checked) {
+                selectMethod(radio.value, true);
             }
         });
     });
+
+    // Restore last remembered method (or default to card / first enabled)
+    (function restoreSavedMethod() {
+        let saved = '';
+        try {
+            saved = String(window.localStorage.getItem(STORAGE_KEY) || '').toLowerCase();
+        } catch (_) {}
+        const available = methodRadios.map((r) => r.value);
+        if (saved && available.includes(saved)) {
+            selectMethod(saved, false);
+        } else if (available.includes('card')) {
+            selectMethod('card', false);
+        } else if (available.length) {
+            selectMethod(available[0], false);
+        } else {
+            syncMethodVisibility();
+        }
+    })();
 
     function setPayLabel(prefix, amountText) {
         if (!payLabel) return;
@@ -327,6 +368,9 @@
                 f.el.value = formatExpiry(f.el.value, deleting);
             } else if (f.id === 'ccCvc') {
                 f.el.value = formatCvc(f.el.value);
+            } else if (f.id === 'walletNumber') {
+                const maxLen = selectedMethod === 'rocket' ? 12 : 11;
+                f.el.value = digitsOnly(f.el.value).slice(0, maxLen);
             }
             // Live re-validation only after the field was touched, so errors clear as soon as they are fixed.
             if (f.touched) checkField(f, true);
@@ -407,11 +451,42 @@
         paySpinner?.classList.toggle('d-none', !busy);
         payIcon?.classList.toggle('d-none', busy);
         if (busy) {
-            setPayLabel('Processing...', '');
+            const labelText = METHOD_LABELS[selectedMethod] || 'Card';
+            const busyLabel = !isFree && selectedMethod !== 'card'
+                ? `Confirming with ${labelText}...`
+                : 'Processing...';
+            setPayLabel(busyLabel, '');
         } else {
             restorePayLabel();
         }
     }
+
+    function showWalletOverlay(show) {
+        if (!waitOverlay) return;
+        const labelText = METHOD_LABELS[selectedMethod] || 'wallet';
+        if (show) {
+            if (waitTitle) waitTitle.textContent = `Waiting for ${labelText} confirmation`;
+            if (waitSubtitle) waitSubtitle.textContent = 'Please wait a moment while we confirm your payment.';
+            if (waitCancelBtn) waitCancelBtn.disabled = false;
+            waitOverlay.classList.remove('d-none');
+            waitCancelBtn?.focus();
+        } else {
+            waitOverlay.classList.add('d-none');
+        }
+    }
+
+    waitCancelBtn?.addEventListener('click', () => {
+        waitCancelRequested = true;
+        activeAbortController?.abort();
+        showWalletOverlay(false);
+        isSubmitting = false;
+        setBusy(false);
+        renderAlert({
+            title: 'Payment confirmation cancelled',
+            message: 'Your payment request was cancelled before completion. You can review your details and try again.',
+            tone: 'warning',
+        });
+    });
 
     let currentPayAmountText = originalFormatted;
     function restorePayLabel() {
@@ -456,22 +531,49 @@
 
     async function submitPayment() {
         isSubmitting = true;
+        waitCancelRequested = false;
         setBusy(true);
         clearAlert();
+
+        const isWalletFlow = !isFree && selectedMethod !== 'card';
+        activeAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+        if (isWalletFlow) {
+            showWalletOverlay(true);
+        }
+
         try {
             // Card inputs are NEVER transmitted. Only method, optional wallet_number, and optional coupon_code are sent.
             const payload = { method: selectedMethod };
-            if (!isFree && selectedMethod !== 'card' && walletField.el) {
+            if (isWalletFlow && walletField.el) {
                 payload.wallet_number = walletField.el.value.trim();
             }
             if (mode === 'course' && appliedCouponCode) {
                 payload.coupon_code = appliedCouponCode;
             }
-            const res = await window.apiFetch(payPath, {
+            const fetchPromise = window.apiFetch(payPath, {
                 method: 'POST',
                 body: JSON.stringify(payload),
+                signal: activeAbortController ? activeAbortController.signal : undefined,
                 suppressErrorToast: true,
+            }).then((res) => {
+                // Once the server has already confirmed the payment, disable Cancel so we don't abort post-commit.
+                if (waitCancelBtn) waitCancelBtn.disabled = true;
+                return res;
             });
+
+            let res;
+            if (isWalletFlow) {
+                const reducedMotion = typeof window.matchMedia === 'function'
+                    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const delayMs = reducedMotion ? 1500 : 1800;
+                const delayPromise = new Promise((resolve) => window.setTimeout(resolve, delayMs));
+                const [fetchResult] = await Promise.all([fetchPromise, delayPromise]);
+                res = fetchResult;
+                if (waitCancelRequested) return;
+            } else {
+                res = await fetchPromise;
+            }
+
             const target = res?.data?.redirect_url;
             // Stay busy/disabled while the browser navigates (prevents any double submit).
             if (target) {
@@ -480,9 +582,17 @@
                 window.location.reload();
             }
         } catch (err) {
+            showWalletOverlay(false);
+            if (waitCancelRequested || err?.name === 'AbortError') {
+                isSubmitting = false;
+                setBusy(false);
+                return;
+            }
             isSubmitting = false;
             setBusy(false);
             handleFailure(err);
+        } finally {
+            activeAbortController = null;
         }
     }
 
