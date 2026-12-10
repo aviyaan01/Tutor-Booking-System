@@ -73,5 +73,15 @@ check('formatCvc & validateCvc accept strictly 3 or 4 digits', () => {
     assert.strictEqual(cc.validateCvc('1234'), '');
 });
 
+check('validateWalletNumber handles +88, spaces/dashes, 11-digit BD mobile, and 12-digit Rocket only', () => {
+    assert.notStrictEqual(cc.validateWalletNumber('bkash', ''), '');
+    assert.notStrictEqual(cc.validateWalletNumber('bkash', '01212345678'), '');
+    assert.notStrictEqual(cc.validateWalletNumber('bkash', '017123456789'), '');
+    assert.strictEqual(cc.validateWalletNumber('bkash', '+88 01712-345789'), '');
+    assert.strictEqual(cc.validateWalletNumber('upay', '01911223344'), '');
+    assert.strictEqual(cc.validateWalletNumber('rocket', '018123456789'), '');
+    assert.notStrictEqual(cc.validateWalletNumber('rocket', '0181234567890'), '');
+});
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

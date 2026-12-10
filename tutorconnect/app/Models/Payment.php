@@ -7,6 +7,7 @@
 namespace App\Models;
 
 use App\Core\Model;
+use App\Services\PaymentMethods;
 use InvalidArgumentException;
 
 class Payment extends Model
@@ -23,17 +24,25 @@ class Payment extends Model
             throw new InvalidArgumentException("Invalid payment status '{$status}'.");
         }
 
+        $method = isset($data['method']) ? strtolower(trim((string) $data['method'])) : 'card';
+        if (!in_array($method, PaymentMethods::ALL_METHODS, true)) {
+            throw new InvalidArgumentException("Invalid payment method '{$method}'.");
+        }
+        $accountHint = isset($data['account_hint']) && trim((string) $data['account_hint']) !== ''
+            ? substr(trim((string) $data['account_hint']), 0, 8)
+            : null;
+
         $enrollmentId = isset($data['enrollment_id']) && $data['enrollment_id'] !== '' && $data['enrollment_id'] !== null
             ? (int) $data['enrollment_id']
             : null;
         $amount = number_format(max(0.0, (float) ($data['amount'] ?? 0)), 2, '.', '');
         $reference = isset($data['reference']) && trim((string) $data['reference']) !== ''
             ? trim((string) $data['reference'])
-            : 'PAY-' . strtoupper(bin2hex(random_bytes(8)));
+            : PaymentMethods::generateReference($method, 'PAY-');
 
         $stmt = $this->db()->prepare(
-            'INSERT INTO payments (enrollment_id, student_id, course_id, amount, status, reference)
-             VALUES (?, ?, ?, ?, ?, ?)'
+            'INSERT INTO payments (enrollment_id, student_id, course_id, amount, status, method, account_hint, reference)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $enrollmentId,
@@ -41,6 +50,8 @@ class Payment extends Model
             (int) $data['course_id'],
             $amount,
             $status,
+            $method,
+            $accountHint,
             $reference,
         ]);
 
@@ -83,7 +94,7 @@ class Payment extends Model
     {
         $stmt = $this->db()->prepare(
             'SELECT p.id, p.enrollment_id, p.student_id, p.course_id, p.amount,
-                    p.status, p.reference, p.created_at,
+                    p.status, p.method, p.account_hint, p.reference, p.created_at,
                     c.title AS course_title,
                     u.name AS student_name
              FROM payments p
@@ -113,7 +124,7 @@ class Payment extends Model
     {
         $stmt = $this->db()->prepare(
             'SELECT p.id, p.enrollment_id, p.student_id, p.course_id, p.amount,
-                    p.status, p.reference, p.created_at
+                    p.status, p.method, p.account_hint, p.reference, p.created_at
              FROM payments p
              WHERE p.student_id = ? AND p.course_id = ? AND p.status = ?
              ORDER BY p.id DESC

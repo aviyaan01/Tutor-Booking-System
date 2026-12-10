@@ -90,9 +90,38 @@
         return '';
     }
 
+    function normalizeWalletNumber(value) {
+        let clean = String(value == null ? '' : value).replace(/[\s-]+/g, '').trim();
+        if (clean.startsWith('+88')) {
+            clean = clean.slice(3);
+        }
+        return clean;
+    }
+
+    function validateWalletNumber(method, value) {
+        const cleanMethod = String(method || '').toLowerCase().trim();
+        const normalized = normalizeWalletNumber(value);
+        if (!normalized) {
+            return 'Enter your mobile wallet number.';
+        }
+        if (cleanMethod === 'rocket') {
+            // Rocket wallet numbers can have 12 digits (extra trailing check digit).
+            if (!/^01[3-9]\d{8,9}$/.test(normalized)) {
+                return 'Enter a valid 11-digit (or 12-digit) Rocket number starting with 01.';
+            }
+            return '';
+        }
+        if (!/^01[3-9]\d{8}$/.test(normalized)) {
+            const label = cleanMethod === 'bkash' ? 'bKash' : (cleanMethod === 'upay' ? 'Upay' : 'mobile');
+            return `Enter a valid 11-digit ${label} number starting with 01.`;
+        }
+        return '';
+    }
+
     const api = {
         digitsOnly, formatCardNumber, luhn, formatExpiry, formatCvc,
         validateName, validateNumber, validateExpiry, validateCvc,
+        normalizeWalletNumber, validateWalletNumber,
     };
     if (typeof module === 'object' && module && module.exports) {
         module.exports = api;
@@ -127,11 +156,16 @@
     const payIcon = document.getElementById('payNowIcon');
     const paySpinner = document.getElementById('payNowSpinner');
     const payLabel = document.getElementById('payNowBtnLabel');
+    const methodWrap = document.getElementById('paymentMethodWrap');
+    const methodBtns = Array.from(document.querySelectorAll('.tc-method-btn'));
     const cardWrap = document.getElementById('cardFieldsWrap');
+    const walletWrap = document.getElementById('walletFieldsWrap');
+    const walletLabel = document.getElementById('walletNumberLabel');
+    const walletHint = document.getElementById('walletNumberHint');
     const freeNotice = document.getElementById('freeCouponNotice');
     const brandIcon = document.getElementById('ccBrandIcon');
 
-    const fields = [
+    const cardFields = [
         { id: 'ccName', label: 'Name on card', validate: validateName },
         { id: 'ccNumber', label: 'Card number', validate: validateNumber },
         { id: 'ccExp', label: 'Expiry date', validate: (v) => validateExpiry(v) },
@@ -143,9 +177,75 @@
         touched: false,
     })).filter((f) => f.el);
 
+    const walletField = {
+        id: 'walletNumber',
+        label: 'Mobile number',
+        el: document.getElementById('walletNumber'),
+        err: document.getElementById('walletNumberError'),
+        touched: false,
+        validate: (v) => validateWalletNumber(selectedMethod, v),
+    };
+
+    const fields = walletField.el ? [...cardFields, walletField] : cardFields;
+
+    let selectedMethod = (form.dataset.selectedMethod || 'card').toLowerCase();
     let isSubmitting = false;
     let isFree = false;
     let appliedCouponCode = '';
+
+    const METHOD_LABELS = { card: 'Card', bkash: 'bKash', rocket: 'Rocket', upay: 'Upay' };
+
+    function syncMethodVisibility() {
+        if (methodWrap) methodWrap.classList.toggle('d-none', isFree);
+        if (isFree) {
+            cardWrap?.classList.add('d-none');
+            walletWrap?.classList.add('d-none');
+            return;
+        }
+        const isCard = selectedMethod === 'card';
+        cardWrap?.classList.toggle('d-none', !isCard);
+        walletWrap?.classList.toggle('d-none', isCard);
+    }
+
+    function selectMethod(method) {
+        const clean = String(method || 'card').toLowerCase();
+        selectedMethod = clean;
+        form.dataset.selectedMethod = clean;
+        methodBtns.forEach((btn) => {
+            const active = btn.dataset.method === clean;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+        if (walletLabel) {
+            const labelText = METHOD_LABELS[clean] || 'Mobile';
+            walletLabel.textContent = clean === 'rocket' ? 'Rocket wallet number' : `${labelText} mobile number`;
+        }
+        if (walletHint) {
+            walletHint.textContent = clean === 'rocket'
+                ? 'Enter your 11-digit (or 12-digit) Rocket number starting with 01. No PIN or OTP is required.'
+                : 'Enter your 11-digit Bangladesh mobile number starting with 01. No PIN or OTP is required.';
+        }
+        clearAlert();
+        fields.forEach((f) => showFieldError(f, ''));
+        syncMethodVisibility();
+    }
+
+    methodBtns.forEach((btn, idx) => {
+        btn.addEventListener('click', () => selectMethod(btn.dataset.method || 'card'));
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const next = methodBtns[(idx + 1) % methodBtns.length];
+                next?.focus();
+                selectMethod(next?.dataset.method || 'card');
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prev = methodBtns[(idx - 1 + methodBtns.length) % methodBtns.length];
+                prev?.focus();
+                selectMethod(prev?.dataset.method || 'card');
+            }
+        });
+    });
 
     function setPayLabel(prefix, amountText) {
         if (!payLabel) return;
@@ -359,8 +459,14 @@
         setBusy(true);
         clearAlert();
         try {
-            // Card inputs are NEVER transmitted. Only the optional coupon code is sent; the server recomputes the price.
-            const payload = mode === 'course' && appliedCouponCode ? { coupon_code: appliedCouponCode } : {};
+            // Card inputs are NEVER transmitted. Only method, optional wallet_number, and optional coupon_code are sent.
+            const payload = { method: selectedMethod };
+            if (!isFree && selectedMethod !== 'card' && walletField.el) {
+                payload.wallet_number = walletField.el.value.trim();
+            }
+            if (mode === 'course' && appliedCouponCode) {
+                payload.coupon_code = appliedCouponCode;
+            }
             const res = await window.apiFetch(payPath, {
                 method: 'POST',
                 body: JSON.stringify(payload),
@@ -385,9 +491,12 @@
         if (isSubmitting) return;
 
         if (!isFree) {
+            const activeFields = selectedMethod === 'card'
+                ? cardFields
+                : (walletField.el ? [walletField] : []);
             const problems = [];
             let firstInvalid = null;
-            fields.forEach((f) => {
+            activeFields.forEach((f) => {
                 f.touched = true;
                 const message = checkField(f, true);
                 if (message) {
@@ -449,7 +558,7 @@
         couponChip?.classList.add('d-none');
         discountRow?.classList.add('d-none');
         showTotals(originalFormatted, '');
-        cardWrap?.classList.remove('d-none');
+        syncMethodVisibility();
         freeNotice?.classList.add('d-none');
         if (couponInput) {
             couponInput.value = '';
@@ -490,7 +599,7 @@
             couponInput.value = appliedCouponCode;
             couponInput.disabled = true;
 
-            cardWrap?.classList.toggle('d-none', isFree);
+            syncMethodVisibility();
             freeNotice?.classList.toggle('d-none', !isFree);
             restorePayLabel();
             setCouponFeedback(res?.message || 'Coupon applied!', false);

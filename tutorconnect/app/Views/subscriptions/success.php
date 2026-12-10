@@ -15,6 +15,9 @@ $reference = (string) ($payment['reference'] ?? ('SUB-' . $subId));
 $paidDateRaw = (string) ($payment['created_at'] ?? ($sub['updated_at'] ?? ''));
 $paidDate = $paidDateRaw !== '' ? date('M j, Y \a\t g:i A', strtotime($paidDateRaw)) : date('M j, Y');
 $sessions = is_array($sub['sessions'] ?? null) ? $sub['sessions'] : [];
+$payMethod = (string) ($payment['method'] ?? 'card');
+$payHint = isset($payment['account_hint']) ? (string) $payment['account_hint'] : null;
+$paymentSummary = \App\Services\PaymentMethods::formatSummary($payMethod, $payHint);
 
 $rcBadge = 'Payment confirmed';
 $rcTitle = 'Monthly plan active!';
@@ -23,6 +26,7 @@ $rcRows = [
     ['label' => 'Reference', 'html' => e($reference), 'mono' => true],
     ['label' => 'Item', 'html' => e($classesTotal . ' classes, ' . $sessionMinutes . ' min each')],
     ['label' => 'Tutor', 'html' => e($tutorName)],
+    ['label' => 'Payment method', 'html' => e($paymentSummary)],
     ['label' => 'Schedule', 'html' => e((string) ($sub['start_date'] ?? '')) . ' &rarr; ' . e((string) ($sub['end_date'] ?? ''))],
     ['label' => 'Date', 'html' => e($paidDate)],
     ['label' => 'Amount paid', 'html' => '<strong>' . money_html($amount) . '</strong>'],

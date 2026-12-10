@@ -6631,6 +6631,50 @@ h4,
     color: var(--tc-primary);
 }
 
+.tc-method-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+@media (min-width: 576px) {
+    .tc-method-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.tc-method-btn {
+    min-height: 46px;
+    padding: 0.5rem 0.65rem;
+    border-radius: 12px;
+    border: 1.5px solid var(--tc-border);
+    background-color: var(--tc-surface);
+    color: var(--tc-text);
+    font-weight: 600;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.tc-method-btn:hover {
+    border-color: var(--tc-primary);
+}
+
+.tc-method-btn:focus-visible {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: 2px;
+}
+
+.tc-method-btn.is-active {
+    border-color: var(--tc-primary);
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary-tint-text);
+}
+
 .tc-check-anim {
     display: inline-block;
     margin-bottom: 0.75rem;

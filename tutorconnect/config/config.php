@@ -35,6 +35,9 @@ if (!defined('PAYMENT_TEST_NOTICE')) {
     $payNoticeBool = !($rawPayNotice === false || $rawPayNotice === 'false' || $rawPayNotice === '0' || $rawPayNotice === 0);
     define('PAYMENT_TEST_NOTICE', $payNoticeBool);
 }
+if (!defined('PAYMENT_METHODS')) {
+    define('PAYMENT_METHODS', trim((string) env('PAYMENT_METHODS', 'card,bkash,rocket,upay')));
+}
 
 // Always direct PHP error logs to storage/logs/app.log and hide display_errors in production
 $appLogFile = dirname(__DIR__) . '/storage/logs/app.log';
@@ -158,6 +161,7 @@ return [
     'APP_ENV' => APP_ENV,
     'APP_DEBUG' => APP_DEBUG,
     'PAYMENT_TEST_NOTICE' => PAYMENT_TEST_NOTICE,
+    'PAYMENT_METHODS' => PAYMENT_METHODS,
     'BASE_URL' => BASE_URL,
     'MAIL_DRIVER' => MAIL_DRIVER,
     'CURRENCY_SYMBOL' => CURRENCY_SYMBOL,

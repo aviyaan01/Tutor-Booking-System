@@ -162,14 +162,15 @@ class Notifier
     /**
      * Notify both the owning tutor and the enrolled student when a course enrollment completes.
      */
-    public function courseEnrolled(int $tutorId, int $studentId, string $courseTitle): void
+    public function courseEnrolled(int $tutorId, int $studentId, string $courseTitle, string $paymentSummary = ''): void
     {
         $title = trim($courseTitle) !== '' ? trim($courseTitle) : 'your course';
+        $suffix = trim($paymentSummary) !== '' ? ' (' . trim($paymentSummary) . ')' : '';
         if ($tutorId > 0) {
-            $this->notify($tutorId, "New student enrolled in {$title}");
+            $this->notify($tutorId, "New student enrolled in {$title}{$suffix}");
         }
         if ($studentId > 0) {
-            $this->notify($studentId, "You are enrolled in {$title}");
+            $this->notify($studentId, "You are enrolled in {$title}{$suffix}");
         }
     }
 

@@ -13,6 +13,11 @@ $amount = $receipt !== null ? (float) ($receipt['amount'] ?? 0) : (float) ($enro
 $paidDateRaw = (string) ($receipt['created_at'] ?? ($enrollment['created_at'] ?? ''));
 $paidDate = $paidDateRaw !== '' ? date('M j, Y \a\t g:i A', strtotime($paidDateRaw)) : date('M j, Y');
 $courseTitle = (string) ($course['title'] ?? 'this course');
+$payMethod = (string) ($receipt['method'] ?? '');
+$payHint = isset($receipt['account_hint']) ? (string) $receipt['account_hint'] : null;
+$paymentSummary = $amount <= 0
+    ? 'Free enrollment'
+    : \App\Services\PaymentMethods::formatSummary($payMethod !== '' ? $payMethod : 'card', $payHint);
 
 $rcBadge = $amount <= 0 ? 'Free enrollment confirmed' : 'Payment confirmed';
 $rcTitle = "You're enrolled!";
@@ -21,6 +26,7 @@ $rcRows = [
     ['label' => 'Reference', 'html' => e($reference), 'mono' => true],
     ['label' => 'Item', 'html' => e($courseTitle)],
     ['label' => 'Instructor', 'html' => e((string) ($course['tutor_name'] ?? 'Verified tutor'))],
+    ['label' => 'Payment method', 'html' => e($paymentSummary)],
     ['label' => 'Date', 'html' => e($paidDate)],
     ['label' => 'Amount paid', 'html' => '<strong>' . money_html($amount) . '</strong>'],
 ];

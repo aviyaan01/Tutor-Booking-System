@@ -22,6 +22,11 @@ $pfInstantText = (string) ($pfInstantText ?? 'Instant access');
 $pfRestartUrl = (string) ($pfRestartUrl ?? '');
 $pfRestartLabel = (string) ($pfRestartLabel ?? 'Start over');
 $pfAllowFree = !empty($pfAllowFree);
+$pfMethods = \App\Services\PaymentMethods::list();
+if (empty($pfMethods)) {
+    $pfMethods = ['card'];
+}
+$pfDefaultMethod = $pfMethods[0];
 ?>
 <section class="tc-card p-4" aria-labelledby="paymentHeading">
     <h2 id="paymentHeading" class="h5 fw-bold mb-1">Payment details</h2>
@@ -39,6 +44,7 @@ $pfAllowFree = !empty($pfAllowFree);
         data-restart-url="<?= e($pfRestartUrl) ?>"
         data-restart-label="<?= e($pfRestartLabel) ?>"
         data-original-formatted="<?= e(money($pfTotal)) ?>"
+        data-selected-method="<?= e($pfDefaultMethod) ?>"
     >
         <?php if ($pfAllowFree): ?>
             <div id="freeCouponNotice" class="alert tc-alert tc-alert-success d-none mb-3" role="status">
@@ -49,7 +55,30 @@ $pfAllowFree = !empty($pfAllowFree);
             </div>
         <?php endif; ?>
 
-        <div id="cardFieldsWrap">
+        <div id="paymentMethodWrap" class="mb-3">
+            <span class="form-label fw-medium d-block mb-2" id="paymentMethodGroupLabel">Payment method</span>
+            <div class="tc-method-grid" role="radiogroup" aria-labelledby="paymentMethodGroupLabel">
+                <?php foreach ($pfMethods as $pmKey): ?>
+                    <?php
+                    $isSelected = ($pmKey === $pfDefaultMethod);
+                    $pmLabel = \App\Services\PaymentMethods::label($pmKey);
+                    $pmIcon = $pmKey === 'card' ? 'bi-credit-card' : 'bi-phone';
+                    ?>
+                    <button
+                        type="button"
+                        class="tc-method-btn<?= $isSelected ? ' is-active' : '' ?>"
+                        role="radio"
+                        aria-checked="<?= $isSelected ? 'true' : 'false' ?>"
+                        data-method="<?= e($pmKey) ?>"
+                    >
+                        <i class="bi <?= e($pmIcon) ?>" aria-hidden="true"></i>
+                        <span><?= e($pmLabel) ?></span>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <div id="cardFieldsWrap" class="<?= $pfDefaultMethod !== 'card' ? 'd-none' : '' ?>">
             <div class="mb-3">
                 <label for="ccName" class="form-label fw-medium">Name on card</label>
                 <input
@@ -120,6 +149,32 @@ $pfAllowFree = !empty($pfAllowFree);
                     >
                     <div class="tc-co-error" id="ccCvcError"></div>
                 </div>
+            </div>
+        </div>
+
+        <div id="walletFieldsWrap" class="<?= $pfDefaultMethod === 'card' ? 'd-none' : '' ?>">
+            <div class="mb-2">
+                <label for="walletNumber" class="form-label fw-medium" id="walletNumberLabel">
+                    <?= e(\App\Services\PaymentMethods::label($pfDefaultMethod)) ?> mobile number
+                </label>
+                <div class="input-group tc-co-input-group">
+                    <span class="input-group-text" aria-hidden="true"><i class="bi bi-phone"></i></span>
+                    <input
+                        type="tel"
+                        id="walletNumber"
+                        class="form-control tc-touch-input"
+                        inputmode="numeric"
+                        autocomplete="tel-national"
+                        spellcheck="false"
+                        maxlength="18"
+                        placeholder="01XXXXXXXXX"
+                        aria-describedby="walletNumberHint walletNumberError"
+                    >
+                </div>
+                <div class="form-text" id="walletNumberHint">
+                    Enter your 11-digit Bangladesh mobile number starting with 01. No PIN or OTP is required.
+                </div>
+                <div class="tc-co-error" id="walletNumberError"></div>
             </div>
         </div>
 

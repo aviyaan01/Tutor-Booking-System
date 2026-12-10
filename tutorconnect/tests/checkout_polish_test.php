@@ -222,54 +222,115 @@ try {
         && $cExpired['status'] === 422 && empty($cExpired['json']['success'])
     );
 
-    // 4. Double-click pay & price tampering on Course checkout
-    $p1 = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['coupon_code' => $valCode, 'price' => 0.01]));
-    $p2 = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['coupon_code' => $valCode, 'price' => 0.01]));
+    // 3b. Payment method validation & wallet checkout tests
+    $badMethodCourse = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'crypto', 'wallet_number' => '01711223344']));
+    check('Course pay rejects unknown payment method (422)',
+        $badMethodCourse['status'] === 422 && empty($badMethodCourse['json']['success'])
+    );
+
+    $badWalletCourse = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'bkash', 'wallet_number' => '01212345678']));
+    check('Course pay rejects invalid bKash wallet number (422) without echoing full number',
+        $badWalletCourse['status'] === 422
+        && empty($badWalletCourse['json']['success'])
+        && !str_contains($badWalletCourse['body'], '01212345678')
+    );
+
+    $badMethodSub = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'nagad', 'wallet_number' => '01711223344']));
+    check('Subscription pay rejects unknown payment method (422)',
+        $badMethodSub['status'] === 422 && empty($badMethodSub['json']['success'])
+    );
+
+    $badWalletSub = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['method' => 'upay', 'wallet_number' => '017123456789']));
+    check('Subscription pay rejects 12-digit number for Upay (422)',
+        $badWalletSub['status'] === 422 && empty($badWalletSub['json']['success'])
+    );
+
+    // 4. Double-click pay (via bKash + repeat with different method) & price tampering on Course checkout
+    $secretCourseWallet = '+88 01799-888789';
+    $p1 = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode([
+        'coupon_code' => $valCode,
+        'price' => 0.01,
+        'method' => 'bkash',
+        'wallet_number' => $secretCourseWallet,
+    ]));
+    $p2 = httpReq($baseUrl . '/api/checkout/4/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode([
+        'coupon_code' => $valCode,
+        'price' => 0.01,
+        'method' => 'rocket',
+        'wallet_number' => '01811223344',
+    ]));
     $enrCountStmt = $pdo->prepare("SELECT COUNT(*) FROM enrollments WHERE student_id = ? AND course_id = 4");
     $enrCountStmt->execute([$noahId]);
     $enrCount = (int) $enrCountStmt->fetchColumn();
+    $payRowStmt = $pdo->prepare("SELECT method, account_hint, reference FROM payments WHERE student_id = ? AND course_id = 4 AND status = 'paid' ORDER BY id DESC LIMIT 1");
+    $payRowStmt->execute([$noahId]);
+    $coursePayRow = $payRowStmt->fetch();
     $course4Price = (float) $pdo->query("SELECT price FROM courses WHERE id = 4")->fetchColumn();
     $expectedCoursePaid = round($course4Price * 0.90, 2);
 
-    check('Course double-pay creates 1 enrollment and ignores tampered price=0.01',
+    check('Course wallet pay saves bKash ***789 + 10-char tx ref, ignores price=0.01, and repeat with different method does not duplicate',
         $p1['status'] === 200 && $p2['status'] === 200
         && $enrCount === 1
+        && ($coursePayRow['method'] ?? '') === 'bkash'
+        && ($coursePayRow['account_hint'] ?? '') === '***789'
+        && preg_match('/^[A-Z0-9]{10}$/', (string) ($coursePayRow['reference'] ?? '')) === 1
+        && ($p2['json']['data']['method'] ?? '') === 'bkash'
         && (int) ($p1['json']['data']['enrollment_id'] ?? 0) === (int) ($p2['json']['data']['enrollment_id'] ?? -1)
         && abs((float) ($p1['json']['data']['amount'] ?? -1) - $expectedCoursePaid) < 0.01
+        && !str_contains($p1['body'], '01799888789')
     );
 
-    // 5. Course success page + receipt + Download receipt button
+    // 5. Course success page + receipt + Download receipt button + "Paid with bKash ***789"
     $cSuccess = httpReq($baseUrl . '/checkout/4/success', 'GET', $studentNoah['cookie']);
-    check('Course success page renders check animation, receipt, Start learning & Download receipt',
+    check('Course success page renders check animation, Paid with bKash ***789, Start learning & Download receipt',
         $cSuccess['status'] === 200
         && str_contains($cSuccess['body'], 'tc-check-anim')
+        && str_contains($cSuccess['body'], 'Paid with bKash ***789')
         && str_contains($cSuccess['body'], 'Start learning')
         && str_contains($cSuccess['body'], 'data-print-receipt')
         && str_contains($cSuccess['body'], 'Download receipt')
         && str_contains($cSuccess['body'], 'tc-money')
+        && !str_contains($cSuccess['body'], '01799888789')
     );
 
-    // 6. Double-click pay & price tampering on Subscription checkout + already-active gate
-    $sp1 = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['price' => 0.01]));
-    $sp2 = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode(['price' => 0.01]));
+    // 6. Double-click pay (via 12-digit Rocket + repeat with card) & price tampering on Subscription checkout
+    $sp1 = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode([
+        'price' => 0.01,
+        'method' => 'rocket',
+        'wallet_number' => '018554433221',
+    ]));
+    $sp2 = httpReq($baseUrl . '/api/subscriptions/' . $tempSubId . '/pay', 'POST', $studentNoah['cookie'], $noahHeaders, json_encode([
+        'price' => 0.01,
+        'method' => 'card',
+    ]));
     $subPayCntStmt = $pdo->prepare("SELECT COUNT(*) FROM subscription_payments WHERE subscription_id = ?");
     $subPayCntStmt->execute([$tempSubId]);
     $subPayCnt = (int) $subPayCntStmt->fetchColumn();
+    $subPayRowStmt = $pdo->prepare("SELECT method, account_hint, reference FROM subscription_payments WHERE subscription_id = ? LIMIT 1");
+    $subPayRowStmt->execute([$tempSubId]);
+    $subPayRow = $subPayRowStmt->fetch();
 
-    check('Subscription double-pay creates 1 payment row and ignores tampered price=0.01',
+    check('Subscription 12-digit Rocket pay saves rocket ***221 + 10-char tx ref and repeat with card does not duplicate',
         $sp1['status'] === 200 && $sp2['status'] === 200
         && $subPayCnt === 1
+        && ($subPayRow['method'] ?? '') === 'rocket'
+        && ($subPayRow['account_hint'] ?? '') === '***221'
+        && preg_match('/^[A-Z0-9]{10}$/', (string) ($subPayRow['reference'] ?? '')) === 1
         && !empty($sp2['json']['data']['already_paid'])
+        && ($sp2['json']['data']['payment']['method'] ?? '') === 'rocket'
         && abs((float) ($sp1['json']['data']['payment']['amount'] ?? -1) - $subPrice) < 0.01
+        && !str_contains($sp1['body'], '018554433221')
     );
 
     $sSuccess = httpReq($baseUrl . '/subscribe/checkout/' . $tempSubId . '/success', 'GET', $studentNoah['cookie']);
-    check('Subscription success page renders check animation, receipt, View my subscription & Download receipt',
+    check('Subscription success page renders check animation, Paid with Rocket ***221, View my subscription & Download receipt',
         $sSuccess['status'] === 200
         && str_contains($sSuccess['body'], 'tc-check-anim')
+        && str_contains($sSuccess['body'], 'Paid with Rocket ***221')
         && str_contains($sSuccess['body'], 'View my subscription')
         && str_contains($sSuccess['body'], 'data-print-receipt')
         && str_contains($sSuccess['body'], 'Download receipt')
+        && !str_contains($sSuccess['body'], '018554433221')
     );
 
     $alreadyActive = httpReq($baseUrl . '/subscribe/checkout/' . $tempSubId, 'GET', $studentNoah['cookie']);

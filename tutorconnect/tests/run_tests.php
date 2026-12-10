@@ -889,7 +889,7 @@ try {
 assertTrue($unverifiedThrew && $suspendedThrew, 'BookingService::book() rejects unverified or suspended tutor');
 
 // cancel() transitions to cancelled, clears active_slot_id, and reopens slot
-$cancelled1 = $bs->cancel((int) $booked1['id'], 1);
+$cancelled1 = $bs->cancel((int) $booked1['id'], 1, $bsNow);
 $slot1Reopened = $bsPdo->query('SELECT status FROM availability_slots WHERE id = 1')->fetchColumn();
 assertTrue(
     $cancelled1['status'] === 'cancelled' && $cancelled1['active_slot_id'] === null && $slot1Reopened === 'open',
@@ -1580,6 +1580,39 @@ assertTrue(
     count($detectedConflicts) === 1 && $detectedConflicts[0]['date'] === $targetSession['date'],
     'SubscriptionService::detectScheduleConflicts() flags exact overlapping session and ignores back-to-back slot'
 );
+
+// -------------------------------------------------------------------------
+// PaymentMethods unit tests (valid/invalid numbers, +88, spaces, rocket 12d, disabled method)
+// -------------------------------------------------------------------------
+$pmCard = \App\Services\PaymentMethods::validateAccount('card', null);
+assertTrue($pmCard['ok'] === true && $pmCard['method'] === 'card' && $pmCard['account_hint'] === null, 'PaymentMethods::validateAccount() accepts card with null account_hint');
+
+$pmBkash = \App\Services\PaymentMethods::validateAccount('bkash', '+88 01712-345789');
+assertTrue($pmBkash['ok'] === true && $pmBkash['account_hint'] === '***789', 'PaymentMethods::validateAccount() strips +88, spaces/dashes and returns ***789 for bKash');
+
+$pmBkashBad = \App\Services\PaymentMethods::validateAccount('bkash', '01212345789');
+assertTrue($pmBkashBad['ok'] === false && !str_contains((string) $pmBkashBad['error'], '01212345789'), 'PaymentMethods::validateAccount() rejects 012 prefix and never echoes full number');
+
+$pmBkash12 = \App\Services\PaymentMethods::validateAccount('bkash', '017123456789');
+assertTrue($pmBkash12['ok'] === false, 'PaymentMethods::validateAccount() rejects 12-digit number for bKash');
+
+$pmRocket12 = \App\Services\PaymentMethods::validateAccount('rocket', '018123456789');
+assertTrue($pmRocket12['ok'] === true && $pmRocket12['account_hint'] === '***789', 'PaymentMethods::validateAccount() accepts 12-digit Rocket number with extra digit');
+
+$pmRocket13 = \App\Services\PaymentMethods::validateAccount('rocket', '0181234567890');
+assertTrue($pmRocket13['ok'] === false, 'PaymentMethods::validateAccount() rejects 13-digit Rocket number');
+
+$pmUpay = \App\Services\PaymentMethods::validateAccount('upay', '01911223344');
+assertTrue($pmUpay['ok'] === true && $pmUpay['account_hint'] === '***344', 'PaymentMethods::validateAccount() accepts valid 11-digit Upay number');
+
+$pmDisabled = \App\Services\PaymentMethods::validateAccount('rocket', '01812345678', 'card,bkash');
+assertTrue($pmDisabled['ok'] === false && str_contains(strtolower((string) $pmDisabled['error']), 'unavailable'), 'PaymentMethods::validateAccount() rejects disabled payment method');
+
+$pmUnknown = \App\Services\PaymentMethods::validateAccount('nagad', '01712345678');
+assertTrue($pmUnknown['ok'] === false, 'PaymentMethods::validateAccount() rejects unknown payment method');
+
+$refWallet = \App\Services\PaymentMethods::generateReference('bkash');
+assertTrue(preg_match('/^[A-Z0-9]{10}$/', $refWallet) === 1, 'PaymentMethods::generateReference() creates 10-char uppercase alphanumeric ID for wallets');
 
 echo "\n=== TutorConnect Database & Booking Conflict Tests ===\n";
 

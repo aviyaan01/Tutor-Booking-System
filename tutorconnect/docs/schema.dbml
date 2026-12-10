@@ -257,11 +257,14 @@ Table payments {
   course_id int [not null]
   amount decimal(8,2) [not null]
   status payment_status [not null, default: 'pending']
+  method payment_method [not null, default: 'card']
+  account_hint varchar(8) [null]
   reference varchar(64) [not null, unique]
   created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
 
   Indexes {
     (student_id, course_id) [name: 'idx_payments_student_course']
+    method [name: 'idx_payments_method']
   }
 }
 
@@ -654,6 +657,8 @@ Table subscription_payments {
   student_id int [not null]
   amount decimal(8,2) [not null]
   status subscription_payment_status [not null, default: 'pending']
+  method payment_method [not null, default: 'card']
+  account_hint varchar(8) [null]
   reference varchar(64) [not null, unique]
   created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
 
@@ -661,6 +666,7 @@ Table subscription_payments {
     reference [unique, name: 'uq_subscription_payments_reference']
     (subscription_id, status) [name: 'idx_sub_payments_subscription']
     student_id [name: 'idx_sub_payments_student']
+    method [name: 'idx_sub_payments_method']
   }
 }
 
@@ -668,6 +674,14 @@ Ref: tutor_plans.tutor_id > users.id [delete: cascade]
 Ref: subscriptions.student_id > users.id [delete: cascade]
 Ref: subscriptions.tutor_id > users.id [delete: cascade]
 Ref: subscriptions.plan_id > tutor_plans.id [delete: restrict]
+
+// Payment Methods Migration (database/payment_methods.sql)
+Enum payment_method {
+  card
+  bkash
+  rocket
+  upay
+}
 Ref: subscription_payments.subscription_id > subscriptions.id [delete: cascade]
 Ref: subscription_payments.student_id > users.id [delete: cascade]
 Ref: bookings.subscription_id > subscriptions.id [delete: set null]

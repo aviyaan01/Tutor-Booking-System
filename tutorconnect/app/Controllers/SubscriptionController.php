@@ -327,9 +327,14 @@ class SubscriptionController extends Controller
             $this->json(false, 'Invalid subscription ID.', null, 422);
         }
 
+        $rawMethod = (string) ($body['method'] ?? ($_POST['method'] ?? 'card'));
+        $rawWallet = isset($body['wallet_number'])
+            ? (string) $body['wallet_number']
+            : (isset($_POST['wallet_number']) ? (string) $_POST['wallet_number'] : null);
+
         try {
             $service = new SubscriptionService();
-            $result = $service->pay((int) $id, (int) $student['id']);
+            $result = $service->pay((int) $id, (int) $student['id'], $rawMethod, $rawWallet);
             $subId = (int) $id;
 
             $this->json(true, $result['already_paid']

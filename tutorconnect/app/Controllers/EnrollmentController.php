@@ -13,6 +13,7 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Services\Notifier;
+use App\Services\PaymentMethods;
 use PDOException;
 
 class EnrollmentController extends Controller
@@ -284,6 +285,17 @@ class EnrollmentController extends Controller
         $rawCoupon = (string) ($body['coupon_code'] ?? ($body['code'] ?? ($_POST['coupon_code'] ?? '')));
         $couponCode = Coupon::normalizeCode($rawCoupon);
 
+        $rawMethod = (string) ($body['method'] ?? ($_POST['method'] ?? 'card'));
+        $rawWallet = isset($body['wallet_number'])
+            ? (string) $body['wallet_number']
+            : (isset($_POST['wallet_number']) ? (string) $_POST['wallet_number'] : null);
+        $methodCheck = PaymentMethods::validateAccount($rawMethod, $rawWallet);
+        if (!$methodCheck['ok']) {
+            $this->json(false, (string) ($methodCheck['error'] ?? 'Invalid payment method.'), null, 422);
+        }
+        $paymentMethod = $methodCheck['method'];
+        $paymentHint = $methodCheck['account_hint'];
+
         $pdo = Database::getConnection();
         $enrollmentModel = new Enrollment($pdo);
         $paymentModel = new Payment($pdo);
@@ -306,6 +318,8 @@ class EnrollmentController extends Controller
                 $latestPay = $paymentModel->findLatestForStudentCourse($studentId, $cid);
                 $reference = (string) ($latestPay['reference'] ?? '');
                 $amountPaid = $latestPay ? (float) $latestPay['amount'] : (float) $existing['price_paid'];
+                $paymentMethod = (string) ($latestPay['method'] ?? 'card');
+                $paymentHint = $latestPay['account_hint'] ?? null;
                 $enrollmentId = (int) $existing['id'];
             } else {
                 // Re-read authoritative course price from DB inside transaction
@@ -357,7 +371,7 @@ class EnrollmentController extends Controller
                     $amountPaid = 0.00;
                     $enrolledFreeWithCoupon = true;
                 } else {
-                    $reference = 'PAY-' . strtoupper(bin2hex(random_bytes(8)));
+                    $reference = PaymentMethods::generateReference($paymentMethod, 'PAY-');
 
                     // 1. Create payment record (status = pending) with server-computed discounted amount
                     $paymentModel->create([
@@ -366,6 +380,8 @@ class EnrollmentController extends Controller
                         'course_id' => $cid,
                         'amount' => $finalPrice,
                         'status' => 'pending',
+                        'method' => $paymentMethod,
+                        'account_hint' => $paymentHint,
                         'reference' => $reference,
                     ]);
 
@@ -393,6 +409,8 @@ class EnrollmentController extends Controller
                     $enrollmentId = (int) $existing['id'];
                     $reference = (string) ($latestPay['reference'] ?? '');
                     $amountPaid = $latestPay ? (float) $latestPay['amount'] : (float) $existing['price_paid'];
+                    $paymentMethod = (string) ($latestPay['method'] ?? 'card');
+                    $paymentHint = $latestPay['account_hint'] ?? null;
                 } else {
                     log_error('EnrollmentController::apiPay duplicate key without existing enrollment', $e);
                     $this->json(false, 'Could not complete payment. Please try again.', null, 500);
@@ -409,12 +427,17 @@ class EnrollmentController extends Controller
             $this->json(false, 'Could not complete payment. Please try again.', null, 500);
         }
 
+        $paymentSummary = $enrolledFreeWithCoupon
+            ? 'Free enrollment'
+            : PaymentMethods::formatSummary($paymentMethod, $paymentHint);
+
         if ($createdNew) {
             try {
                 (new Notifier())->courseEnrolled(
                     (int) $course['tutor_id'],
                     $studentId,
-                    (string) $course['title']
+                    (string) $course['title'],
+                    $paymentSummary
                 );
             } catch (\Throwable $ne) {
                 log_error('EnrollmentController::apiPay notification failed', $ne);
@@ -427,7 +450,7 @@ class EnrollmentController extends Controller
                         (string) $user['email'],
                         'Enrollment confirmed: ' . (string) $course['title'],
                         'You are enrolled!',
-                        "Hi {$user['name']},\n\nYou now have full access to \"{$course['title']}\".\nAmount paid: " . money($amountPaid) . ($reference !== '' ? "\nReceipt reference: {$reference}" : ''),
+                        "Hi {$user['name']},\n\nYou now have full access to \"{$course['title']}\".\nAmount paid: " . money($amountPaid) . "\nPayment method: {$paymentSummary}" . ($reference !== '' ? "\nReceipt reference: {$reference}" : ''),
                         'Start learning',
                         $courseUrl
                     );
@@ -451,6 +474,9 @@ class EnrollmentController extends Controller
             'course_id' => $cid,
             'reference' => $reference,
             'amount' => $amountPaid,
+            'method' => $enrolledFreeWithCoupon ? null : $paymentMethod,
+            'account_hint' => $enrolledFreeWithCoupon ? null : $paymentHint,
+            'payment_summary' => $paymentSummary,
             'coupon_code' => $appliedCouponCode,
             'enrolled_free' => $enrolledFreeWithCoupon,
             'redirect_url' => $successUrl,

@@ -462,11 +462,18 @@ class SubscriptionService
      *
      * @return array{subscription: array<string,mixed>, payment: array<string,mixed>, already_paid: bool}
      */
-    public function pay(int $subscriptionId, int $studentId): array
+    public function pay(int $subscriptionId, int $studentId, string $method = 'card', ?string $walletNumber = null): array
     {
         if ($subscriptionId <= 0 || $studentId <= 0) {
             throw new InvalidArgumentException('Invalid subscription ID.', 422);
         }
+
+        $methodCheck = PaymentMethods::validateAccount($method, $walletNumber);
+        if (!$methodCheck['ok']) {
+            throw new InvalidArgumentException((string) ($methodCheck['error'] ?? 'Invalid payment method.'), 422);
+        }
+        $paymentMethod = $methodCheck['method'];
+        $paymentHint = $methodCheck['account_hint'];
 
         $driver = (string) $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
         $forUpdate = $driver === 'sqlite' ? '' : ' FOR UPDATE';
@@ -503,7 +510,7 @@ class SubscriptionService
             // Idempotent repeat check
             if ($status === 'active') {
                 $payStmt = $this->db->prepare(
-                    "SELECT id, subscription_id, student_id, amount, status, reference, created_at
+                    "SELECT id, subscription_id, student_id, amount, status, method, account_hint, reference, created_at
                      FROM subscription_payments
                      WHERE subscription_id = ? AND status = 'paid'
                      ORDER BY id DESC
@@ -519,6 +526,8 @@ class SubscriptionService
                         'reference' => 'SUB-' . $subscriptionId,
                         'amount' => (float) $sub['price'],
                         'status' => 'paid',
+                        'method' => 'card',
+                        'account_hint' => null,
                     ],
                     'already_paid' => true,
                 ];
@@ -550,13 +559,13 @@ class SubscriptionService
 
             // Price is read strictly from DB subscription record
             $amount = round((float) $sub['price'], 2);
-            $reference = 'SUB-' . strtoupper(bin2hex(random_bytes(6)));
+            $reference = PaymentMethods::generateReference($paymentMethod, 'SUB-');
 
             $insPayStmt = $this->db->prepare(
-                "INSERT INTO subscription_payments (subscription_id, student_id, amount, status, reference)
-                 VALUES (?, ?, ?, 'paid', ?)"
+                "INSERT INTO subscription_payments (subscription_id, student_id, amount, status, method, account_hint, reference)
+                 VALUES (?, ?, ?, 'paid', ?, ?, ?)"
             );
-            $insPayStmt->execute([$subscriptionId, $studentId, $amount, $reference]);
+            $insPayStmt->execute([$subscriptionId, $studentId, $amount, $paymentMethod, $paymentHint, $reference]);
             $paymentId = (int) $this->db->lastInsertId();
 
             $updSubStmt = $this->db->prepare(
@@ -593,7 +602,7 @@ class SubscriptionService
             }
 
             $payFetchStmt = $this->db->prepare(
-                "SELECT id, subscription_id, student_id, amount, status, reference, created_at
+                "SELECT id, subscription_id, student_id, amount, status, method, account_hint, reference, created_at
                  FROM subscription_payments
                  WHERE id = ?
                  LIMIT 1"
@@ -605,6 +614,8 @@ class SubscriptionService
                 'student_id' => $studentId,
                 'amount' => $amount,
                 'status' => 'paid',
+                'method' => $paymentMethod,
+                'account_hint' => $paymentHint,
                 'reference' => $reference,
             ];
 
@@ -625,14 +636,18 @@ class SubscriptionService
             $classesTotal = (int) ($details['classes_total'] ?? 0);
             $priceLabel = function_exists('money') ? money((float) ($details['price'] ?? 0)) : ('৳' . ($details['price'] ?? 0));
             $refStr = (string) ($paymentRow['reference'] ?? '');
+            $paySummary = PaymentMethods::formatSummary(
+                (string) ($paymentRow['method'] ?? $paymentMethod),
+                $paymentRow['account_hint'] ?? $paymentHint
+            );
 
             $this->safeNotify(fn () => $this->notifier->notify(
                 (int) $details['tutor_id'],
-                "New monthly subscription from {$studentName} ({$classesTotal} classes, {$priceLabel})."
+                "New monthly subscription from {$studentName} ({$classesTotal} classes, {$priceLabel}, {$paySummary})."
             ));
             $this->safeNotify(fn () => $this->notifier->notify(
                 (int) $details['student_id'],
-                "Your monthly subscription with {$tutorName} ({$classesTotal} classes) is now active! Receipt: {$refStr}."
+                "Your monthly subscription with {$tutorName} ({$classesTotal} classes) is now active! {$paySummary}. Receipt: {$refStr}."
             ));
 
             try {
@@ -645,7 +660,7 @@ class SubscriptionService
                         $studentEmail,
                         'Monthly plan active — ' . $tutorName,
                         'Your monthly plan is active!',
-                        "Hi {$studentName},\n\nAll {$classesTotal} classes with {$tutorName} ({$priceLabel}) are confirmed.\nReceipt reference: {$refStr}.",
+                        "Hi {$studentName},\n\nAll {$classesTotal} classes with {$tutorName} ({$priceLabel}) are confirmed.\nPayment method: {$paySummary}.\nReceipt reference: {$refStr}.",
                         'View my monthly plan',
                         "{$baseUrl}/student/subscriptions"
                     );
@@ -1833,7 +1848,7 @@ class SubscriptionService
         }
 
         $payStmt = $this->db->prepare(
-            "SELECT id, subscription_id, student_id, amount, status, reference, created_at
+            "SELECT id, subscription_id, student_id, amount, status, method, account_hint, reference, created_at
              FROM subscription_payments
              WHERE subscription_id = ? AND status = 'paid'
              ORDER BY id DESC
