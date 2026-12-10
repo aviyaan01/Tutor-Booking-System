@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+tutorconnect/mcp/.venv/
+tutorconnect/mcp/__pycache__/
+tutorconnect/mcp/**/__pycache__/
 
 # Uploaded files (preserve directory placeholders & security .htaccess)
 tutorconnect/public/uploads/*
