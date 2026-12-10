@@ -38,6 +38,7 @@ class VideoUploader
      * @param array{width?:int, height?:int, duration_seconds?:?int} $clientMeta Fallback metadata when ffprobe is unavailable
      * @return array{
      *   ok: bool,
+     *   error_code: ?string,
      *   message: string,
      *   video_path: ?string,
      *   width: int,
@@ -50,33 +51,36 @@ class VideoUploader
     {
         $errorCode = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($errorCode !== UPLOAD_ERR_OK) {
-            return $this->fail($this->friendlyUploadError($errorCode));
+            return $this->fail($this->friendlyUploadError($errorCode), $this->mapPhpUploadErrorCode($errorCode));
         }
 
         $tmpPath = (string) ($file['tmp_name'] ?? '');
         if ($tmpPath === '' || !is_file($tmpPath)) {
-            return $this->fail('Could not read the uploaded video file. Please try again.');
+            return $this->fail('Could not read the uploaded video file. Please try again.', 'no_file');
         }
 
         $fileSize = (int) ($file['size'] ?? filesize($tmpPath));
         if ($fileSize <= 0) {
-            return $this->fail('The uploaded video file is empty.');
+            return $this->fail('The uploaded video file is empty.', 'no_file');
         }
         if ($fileSize > $this->maxBytes) {
             $maxMb = (int) round($this->maxBytes / (1024 * 1024));
-            return $this->fail("Video file exceeds the maximum allowed size of {$maxMb} MB.");
+            return $this->fail("Video file exceeds the maximum allowed size of {$maxMb} MB.", 'too_big');
         }
 
         // Verify real MIME type from file bytes via finfo (never trust file extension or client MIME)
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $detectedMime = $finfo->file($tmpPath);
         if (!is_string($detectedMime) || !in_array($detectedMime, self::ALLOWED_MIMES, true)) {
-            return $this->fail('Only MP4 video files (video/mp4) are allowed.');
+            return $this->fail('Only MP4 video files (video/mp4) are allowed.', 'not_mp4');
         }
 
         $courseDir = rtrim($this->videoRoot, '/\\') . DIRECTORY_SEPARATOR . $courseId;
-        if (!is_dir($courseDir) && !@mkdir($courseDir, 0755, true)) {
-            return $this->fail('Could not prepare video storage directory.');
+        if (!is_dir($courseDir) && !@mkdir($courseDir, 0775, true)) {
+            return $this->fail('Could not create video storage directory (storage/videos/' . $courseId . '). Check folder permissions.', 'storage_not_writable');
+        }
+        if (!is_writable($courseDir)) {
+            return $this->fail('Video storage directory (storage/videos/' . $courseId . ') is not writable. Check folder permissions.', 'storage_not_writable');
         }
 
         $filename = bin2hex(random_bytes(16)) . '.mp4';
@@ -84,7 +88,7 @@ class VideoUploader
         $relativePath = $courseId . '/' . $filename;
 
         if (!is_uploaded_file($tmpPath) || !move_uploaded_file($tmpPath, $destination)) {
-            return $this->fail('Could not save the uploaded video file. Please try again.');
+            return $this->fail('Could not write the uploaded video file to storage. Please try again.', 'cant_write');
         }
 
         // Probe real video dimensions & duration with ffprobe when available on the server.
@@ -93,7 +97,7 @@ class VideoUploader
         if ($probed !== null) {
             if (!$probed['is_video'] || $probed['width'] <= 0 || $probed['height'] <= 0) {
                 @unlink($destination);
-                return $this->fail('The uploaded file is not a valid MP4 video stream.');
+                return $this->fail('The uploaded file is not a valid MP4 video stream.', 'ffprobe_failed');
             }
 
             $width = $probed['width'];
@@ -102,7 +106,7 @@ class VideoUploader
 
             if (!$this->withinMaxResolution($width, $height)) {
                 @unlink($destination);
-                return $this->fail($this->resolutionErrorMessage($width, $height));
+                return $this->fail($this->resolutionErrorMessage($width, $height), 'resolution_too_high');
             }
         } else {
             // Fallback: ffprobe is not available in this environment; use client-reported
@@ -115,7 +119,7 @@ class VideoUploader
 
             if ($width > 0 && $height > 0 && !$this->withinMaxResolution($width, $height)) {
                 @unlink($destination);
-                return $this->fail($this->resolutionErrorMessage($width, $height));
+                return $this->fail($this->resolutionErrorMessage($width, $height), 'resolution_too_high');
             }
         }
 
@@ -125,6 +129,7 @@ class VideoUploader
 
         return [
             'ok' => true,
+            'error_code' => null,
             'message' => 'Video uploaded successfully.',
             'video_path' => $relativePath,
             'width' => $width,
@@ -255,24 +260,40 @@ class VideoUploader
         return $available;
     }
 
+    private function mapPhpUploadErrorCode(int $code): string
+    {
+        return match ($code) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'ini_size',
+            UPLOAD_ERR_PARTIAL => 'partial',
+            UPLOAD_ERR_NO_FILE => 'no_file',
+            UPLOAD_ERR_NO_TMP_DIR => 'no_tmp_dir',
+            UPLOAD_ERR_CANT_WRITE => 'cant_write',
+            default => 'upload_error',
+        };
+    }
+
     /**
      * Map PHP upload error codes to friendly, user-facing messages.
      */
     private function friendlyUploadError(int $code): string
     {
+        $maxUpload = trim((string) ini_get('upload_max_filesize')) ?: 'server limit';
         return match ($code) {
-            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'File is bigger than the server limit.',
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => "This file is larger than the server limit ({$maxUpload}). Ask the site admin to raise upload_max_filesize and post_max_size.",
             UPLOAD_ERR_PARTIAL => 'The video upload was interrupted. Please try again.',
             UPLOAD_ERR_NO_FILE => 'Please choose an MP4 video file to upload.',
-            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE, UPLOAD_ERR_EXTENSION => 'Server storage error while receiving the video. Please try again.',
+            UPLOAD_ERR_NO_TMP_DIR => 'Server temporary upload folder is missing. Please contact the site admin.',
+            UPLOAD_ERR_CANT_WRITE => 'Could not write the uploaded video to disk. Please try again.',
+            UPLOAD_ERR_EXTENSION => 'A server extension blocked this upload. Please contact the site admin.',
             default => 'Could not upload the video file. Please try again.',
         };
     }
 
-    private function fail(string $message): array
+    private function fail(string $message, string $errorCode = 'upload_error'): array
     {
         return [
             'ok' => false,
+            'error_code' => $errorCode,
             'message' => $message,
             'video_path' => null,
             'width' => 0,

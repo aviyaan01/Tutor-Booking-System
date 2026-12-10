@@ -38,9 +38,12 @@ function parseIniBytes(string $val): int
 }
 
 $iniPath = php_ini_loaded_file() ?: '(none)';
+$sapi = PHP_SAPI;
 echo "=== TutorConnect PHP Limits & Course Storage Check ===\n";
 echo "Loaded php.ini : {$iniPath}\n";
-echo "PHP Version    : " . PHP_VERSION . "\n\n";
+echo "PHP SAPI       : {$sapi}\n";
+echo "PHP Version    : " . PHP_VERSION . "\n";
+echo "Note           : .user.ini is IGNORED under Apache mod_php (XAMPP) and CLI; edit {$iniPath} directly.\n\n";
 
 $checks = [
     [

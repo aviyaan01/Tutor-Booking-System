@@ -98,6 +98,21 @@ class Router
             $path = '/';
         }
 
+        // Detect post_max_size exceeded on multipart uploads BEFORE CSRF (since PHP empties $_POST & $_FILES).
+        if ($method === 'POST' && $this->isJsonExpected($path) && $this->exceededPostMaxSize()) {
+            http_response_code(413);
+            if (!headers_sent()) {
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            $postMax = trim((string) ini_get('post_max_size')) ?: '330M';
+            echo json_encode([
+                'success' => false,
+                'message' => "This file is larger than the server upload limit ({$postMax}). Ask the site admin to raise post_max_size and upload_max_filesize.",
+                'data' => ['error_code' => 'post_too_large'],
+            ], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
         // Automatic CSRF validation for every state-changing request (form field _csrf or header X-CSRF-Token).
         if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
             $submittedToken = Csrf::extractFromRequest();
@@ -171,6 +186,39 @@ class Router
             || str_contains($accept, 'application/json')
             || str_contains($contentType, 'application/json')
             || $isAjax;
+    }
+
+    private function exceededPostMaxSize(): bool
+    {
+        $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+        if ($contentType === '' || !str_contains($contentType, 'multipart/form-data')) {
+            return false;
+        }
+        $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($contentLength <= 0) {
+            return false;
+        }
+        if (empty($_POST) && empty($_FILES)) {
+            return true;
+        }
+        $postMaxBytes = $this->parseIniBytes((string) ini_get('post_max_size'));
+        return $postMaxBytes > 0 && $contentLength > $postMaxBytes;
+    }
+
+    private function parseIniBytes(string $val): int
+    {
+        $trimmed = trim($val);
+        if ($trimmed === '' || $trimmed === '-1') {
+            return -1;
+        }
+        $unit = strtolower(substr($trimmed, -1));
+        $num = (float) $trimmed;
+        return match ($unit) {
+            'g' => (int) round($num * 1024 * 1024 * 1024),
+            'm' => (int) round($num * 1024 * 1024),
+            'k' => (int) round($num * 1024),
+            default => (int) round($num),
+        };
     }
 
     private function handleCsrfFailure(string $path): void

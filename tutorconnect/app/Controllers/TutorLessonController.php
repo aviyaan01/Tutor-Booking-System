@@ -44,63 +44,127 @@ class TutorLessonController extends Controller
      */
     public function apiStore(string $id): void
     {
-        $user = $this->requireRole(['tutor'], true);
-        $this->requireCsrf(true);
+        $requestId = bin2hex(random_bytes(4));
+        $jsonResponseSent = false;
 
-        if ($this->exceededPostMaxSize()) {
-            $this->json(false, 'File is bigger than the server limit.', null, 413);
-        }
-
-        $course = $this->findOwnedCourseOrAbort($id, (int) $user['id'], true);
-        if (!$course) {
-            return;
-        }
-
-        $courseId = (int) $course['id'];
-        $title = trim((string) ($_POST['title'] ?? ''));
-        $description = trim((string) ($_POST['description'] ?? ''));
-        $isFreePreview = !empty($_POST['is_free_preview']) && $_POST['is_free_preview'] !== '0';
-
-        $titleLen = mb_strlen($title);
-        if ($title === '' || $titleLen < 3 || $titleLen > 150) {
-            $this->json(false, 'Lesson title must be between 3 and 150 characters.', null, 422);
-        }
-        if ($description !== '' && mb_strlen($description) > 2000) {
-            $this->json(false, 'Lesson description must not exceed 2,000 characters.', null, 422);
-        }
-
-        $clientMeta = $this->extractClientVideoMeta($_POST);
-        $uploader = new VideoUploader();
-        $upload = $uploader->upload($courseId, $_FILES['video'] ?? [], $clientMeta);
-        if (!$upload['ok']) {
-            $this->json(false, $upload['message'], null, 422);
-        }
+        // Shutdown handler ensures fatal errors on this endpoint return clean JSON, never HTML.
+        register_shutdown_function(static function () use (&$jsonResponseSent, $requestId): void {
+            if ($jsonResponseSent) {
+                return;
+            }
+            $err = error_get_last();
+            if ($err === null || !in_array($err['type'] ?? 0, [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+                return;
+            }
+            while (ob_get_level() > 0) {
+                @ob_end_clean();
+            }
+            if (function_exists('log_error')) {
+                log_error("TutorLessonController::apiStore fatal [{$requestId}]: " . ($err['message'] ?? 'Fatal error') . ' in ' . ($err['file'] ?? '') . ':' . ($err['line'] ?? 0));
+            }
+            if (!headers_sent()) {
+                http_response_code(500);
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            echo json_encode([
+                'success' => false,
+                'message' => "Something went wrong while uploading the lesson. Reference: {$requestId}",
+                'data' => [
+                    'error_code' => 'server_error',
+                    'reference_id' => $requestId,
+                ],
+            ], JSON_UNESCAPED_UNICODE);
+        });
 
         try {
-            $lessonModel = new Lesson();
-            $lessonId = $lessonModel->create([
-                'course_id' => $courseId,
-                'title' => $title,
-                'description' => $description !== '' ? $description : null,
-                'video_path' => $upload['video_path'],
-                'duration_seconds' => $upload['duration_seconds'],
-                'width' => $upload['width'],
-                'height' => $upload['height'],
-                'file_size' => $upload['file_size'],
-                'is_free_preview' => $isFreePreview ? 1 : 0,
-            ]);
+            // Detect post_max_size exceeded BEFORE CSRF or role checks.
+            if ($this->exceededPostMaxSize()) {
+                $postMax = trim((string) ini_get('post_max_size')) ?: '330M';
+                $jsonResponseSent = true;
+                $this->json(
+                    false,
+                    "This file is larger than the server upload limit ({$postMax}). Ask the site admin to raise post_max_size and upload_max_filesize.",
+                    ['error_code' => 'post_too_large'],
+                    413
+                );
+            }
 
-            $lesson = $lessonModel->findById($lessonId);
-            $lessonCount = count($lessonModel->forCourse($courseId));
+            $user = $this->requireRole(['tutor'], true);
+            $this->requireCsrf(true);
 
-            $this->json(true, 'Lesson uploaded successfully.', [
-                'lesson' => $lesson,
-                'lesson_count' => $lessonCount,
-            ], 201);
+            $course = $this->findOwnedCourseOrAbort($id, (int) $user['id'], true);
+            if (!$course) {
+                $jsonResponseSent = true;
+                return;
+            }
+
+            $courseId = (int) $course['id'];
+            $title = trim((string) ($_POST['title'] ?? ''));
+            $description = trim((string) ($_POST['description'] ?? ''));
+            $isFreePreview = !empty($_POST['is_free_preview']) && $_POST['is_free_preview'] !== '0';
+
+            $titleLen = mb_strlen($title);
+            if ($title === '' || $titleLen < 3 || $titleLen > 150) {
+                $jsonResponseSent = true;
+                $this->json(false, 'Lesson title must be between 3 and 150 characters.', ['error_code' => 'validation_error'], 422);
+            }
+            if ($description !== '' && mb_strlen($description) > 2000) {
+                $jsonResponseSent = true;
+                $this->json(false, 'Lesson description must not exceed 2,000 characters.', ['error_code' => 'validation_error'], 422);
+            }
+
+            $clientMeta = $this->extractClientVideoMeta($_POST);
+            $uploader = new VideoUploader();
+            $upload = $uploader->upload($courseId, $_FILES['video'] ?? [], $clientMeta);
+            if (!$upload['ok']) {
+                $errCode = (string) ($upload['error_code'] ?? 'upload_error');
+                $status = in_array($errCode, ['ini_size', 'too_big'], true) ? 413 : 422;
+                $jsonResponseSent = true;
+                $this->json(false, $upload['message'], ['error_code' => $errCode], $status);
+            }
+
+            try {
+                $lessonModel = new Lesson();
+                $lessonId = $lessonModel->create([
+                    'course_id' => $courseId,
+                    'title' => $title,
+                    'description' => $description !== '' ? $description : null,
+                    'video_path' => $upload['video_path'],
+                    'duration_seconds' => $upload['duration_seconds'],
+                    'width' => $upload['width'],
+                    'height' => $upload['height'],
+                    'file_size' => $upload['file_size'],
+                    'is_free_preview' => $isFreePreview ? 1 : 0,
+                ]);
+
+                $lesson = $lessonModel->findById($lessonId);
+                $lessonCount = count($lessonModel->forCourse($courseId));
+
+                $jsonResponseSent = true;
+                $this->json(true, 'Lesson uploaded successfully.', [
+                    'lesson' => $lesson,
+                    'lesson_count' => $lessonCount,
+                ], 201);
+            } catch (\Throwable $dbErr) {
+                $uploader->deleteFile($upload['video_path']);
+                log_error("TutorLessonController::apiStore db_error [{$requestId}]", $dbErr);
+                $jsonResponseSent = true;
+                $this->json(
+                    false,
+                    "Could not save the lesson to the database. Reference: {$requestId}",
+                    ['error_code' => 'db_error', 'reference_id' => $requestId],
+                    500
+                );
+            }
         } catch (\Throwable $e) {
-            $uploader->deleteFile($upload['video_path']);
-            log_error('TutorLessonController::apiStore failed', $e);
-            $this->json(false, 'Something went wrong while saving the lesson. Please try again.', null, 500);
+            log_error("TutorLessonController::apiStore [{$requestId}] failed", $e);
+            $jsonResponseSent = true;
+            $this->json(
+                false,
+                "Something went wrong while uploading the lesson. Reference: {$requestId}",
+                ['error_code' => 'server_error', 'reference_id' => $requestId],
+                500
+            );
         }
     }
 
@@ -109,12 +173,18 @@ class TutorLessonController extends Controller
      */
     public function apiUpdate(string $id, string $lessonId): void
     {
+        if ($this->exceededPostMaxSize()) {
+            $postMax = trim((string) ini_get('post_max_size')) ?: '330M';
+            $this->json(
+                false,
+                "This file is larger than the server upload limit ({$postMax}). Ask the site admin to raise post_max_size and upload_max_filesize.",
+                ['error_code' => 'post_too_large'],
+                413
+            );
+        }
+
         $user = $this->requireRole(['tutor'], true);
         $this->requireCsrf(true);
-
-        if ($this->exceededPostMaxSize()) {
-            $this->json(false, 'File is bigger than the server limit.', null, 413);
-        }
 
         $course = $this->findOwnedCourseOrAbort($id, (int) $user['id'], true);
         if (!$course) {
@@ -340,7 +410,25 @@ class TutorLessonController extends Controller
             return false;
         }
         $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
-        return $contentLength > 0 && empty($_POST) && empty($_FILES);
+        if ($contentLength <= 0) {
+            return false;
+        }
+        if (empty($_POST) && empty($_FILES)) {
+            return true;
+        }
+        $rawPostMax = trim((string) ini_get('post_max_size'));
+        if ($rawPostMax === '' || $rawPostMax === '-1') {
+            return false;
+        }
+        $unit = strtolower(substr($rawPostMax, -1));
+        $num = (float) $rawPostMax;
+        $postMaxBytes = match ($unit) {
+            'g' => (int) round($num * 1024 * 1024 * 1024),
+            'm' => (int) round($num * 1024 * 1024),
+            'k' => (int) round($num * 1024),
+            default => (int) round($num),
+        };
+        return $postMaxBytes > 0 && $contentLength > $postMaxBytes;
     }
 
     /**

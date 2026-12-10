@@ -325,6 +325,9 @@ $statusMeta = match ($courseStatus) {
                     </button>
                 </div>
 
+                <!-- Server upload error / retry / refresh feedback -->
+                <div id="uploadServerError" class="mb-3 d-none" role="status" aria-live="polite"></div>
+
                 <div class="d-grid">
                     <button type="submit" id="addLessonSubmitBtn" class="btn btn-primary">
                         <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Upload lesson

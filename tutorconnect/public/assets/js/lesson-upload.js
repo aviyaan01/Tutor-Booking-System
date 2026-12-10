@@ -186,6 +186,7 @@
             }
 
             xhr.open('POST', buildUrl(url), true);
+            xhr.timeout = 15 * 60 * 1000;
             xhr.setRequestHeader('X-CSRF-Token', csrfToken);
             xhr.setRequestHeader('Accept', 'application/json');
             xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
@@ -198,21 +199,64 @@
             };
 
             xhr.onload = () => {
+                const rawText = String(xhr.responseText || '').trim();
                 let payload = null;
-                try {
-                    payload = JSON.parse(xhr.responseText);
-                } catch (_) {
-                    reject(new Error('Something went wrong, please try again.'));
-                    return;
+                if (rawText !== '') {
+                    try {
+                        payload = JSON.parse(rawText);
+                    } catch (_) {
+                        // If php.ini display_errors=On prepended a startup warning (e.g. POST Content-Length exceeds limit),
+                        // extract the trailing JSON envelope if present.
+                        const jsonIdx = rawText.lastIndexOf('{"success":');
+                        if (jsonIdx !== -1) {
+                            try {
+                                payload = JSON.parse(rawText.slice(jsonIdx));
+                            } catch (_) {
+                                payload = null;
+                            }
+                        }
+                    }
                 }
+
                 if (xhr.status >= 200 && xhr.status < 300 && payload && payload.success) {
                     resolve(payload);
-                } else {
-                    reject(new Error(payload?.message || 'Upload failed. Please try again.'));
+                    return;
                 }
+
+                let msg = payload && typeof payload.message === 'string' && payload.message.trim() !== ''
+                    ? payload.message.trim()
+                    : '';
+
+                if (!msg) {
+                    if (xhr.status === 419) {
+                        msg = 'Your session expired, refresh the page';
+                    } else if (xhr.status === 413 || /POST Content-Length|exceeds the limit/i.test(rawText)) {
+                        msg = 'This file is larger than the server upload limit. Ask the site admin to raise post_max_size and upload_max_filesize.';
+                    } else if (rawText === '') {
+                        msg = `Empty response from server (HTTP ${xhr.status || 'unknown'}). Please try again.`;
+                    } else {
+                        msg = `Server returned an unexpected response (HTTP ${xhr.status || 'unknown'}). Please try again.`;
+                    }
+                }
+
+                const err = new Error(msg);
+                err.status = xhr.status;
+                err.errorCode = payload?.data?.error_code || '';
+                reject(err);
             };
 
-            xhr.onerror = () => reject(new Error('Network error during upload. Please try again.'));
+            xhr.onerror = () => {
+                const err = new Error('Upload interrupted');
+                err.networkOrTimeout = true;
+                err.status = 0;
+                reject(err);
+            };
+            xhr.ontimeout = () => {
+                const err = new Error('Upload interrupted');
+                err.networkOrTimeout = true;
+                err.status = 0;
+                reject(err);
+            };
             xhr.onabort = () => {
                 const err = new Error('Upload cancelled.');
                 err.aborted = true;
@@ -342,10 +386,59 @@
     const progressBar = document.getElementById('uploadProgressBar');
     const progressPct = document.getElementById('uploadProgressPct');
     const cancelUploadBtn = document.getElementById('cancelUploadBtn');
+    const serverErrorBox = document.getElementById('uploadServerError');
     const addSubmitBtn = document.getElementById('addLessonSubmitBtn');
 
     let addVideoValid = false;
     let activeAddXhr = null;
+
+    function clearUploadServerError() {
+        if (!serverErrorBox) return;
+        serverErrorBox.classList.add('d-none');
+        serverErrorBox.replaceChildren();
+    }
+
+    function showUploadServerError(message, actionType) {
+        if (!serverErrorBox) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'tc-action-error tc-action-error-danger';
+        const row = document.createElement('div');
+        row.className = 'd-flex align-items-start gap-2';
+
+        const icon = document.createElement('i');
+        icon.className = 'bi bi-exclamation-circle-fill text-danger mt-1 flex-shrink-0';
+        icon.setAttribute('aria-hidden', 'true');
+
+        const body = document.createElement('div');
+        body.className = 'min-w-0 flex-grow-1 small';
+
+        const msgEl = document.createElement('div');
+        msgEl.className = 'fw-semibold';
+        msgEl.textContent = message;
+        body.appendChild(msgEl);
+
+        if (actionType === 'refresh' || actionType === 'retry') {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-sm btn-outline-primary tc-touch-btn mt-2';
+            if (actionType === 'refresh') {
+                btn.textContent = 'Refresh';
+                btn.addEventListener('click', () => window.location.reload());
+            } else {
+                btn.textContent = 'Retry';
+                btn.addEventListener('click', () => {
+                    clearUploadServerError();
+                    addForm?.requestSubmit();
+                });
+            }
+            body.appendChild(btn);
+        }
+
+        row.append(icon, body);
+        wrap.appendChild(row);
+        serverErrorBox.replaceChildren(wrap);
+        serverErrorBox.classList.remove('d-none');
+    }
 
     function resetAddVideoState() {
         addVideoValid = false;
@@ -354,6 +447,7 @@
         if (durationInput) durationInput.value = '';
         if (metaPreview) metaPreview.classList.add('d-none');
         if (clientError) clientError.classList.add('d-none');
+        clearUploadServerError();
     }
 
     videoInput?.addEventListener('change', async () => {
@@ -415,6 +509,7 @@
         }
 
         setBtnSpinner(addSubmitBtn, true, 'Uploading...');
+        clearUploadServerError();
         if (progressWrap) progressWrap.classList.remove('d-none');
         if (progressBar) {
             progressBar.style.width = '0%';
@@ -448,8 +543,16 @@
         } catch (err) {
             if (err?.aborted) {
                 window.showToast('Upload cancelled.', 'info');
+            } else if (err?.status === 419) {
+                showUploadServerError('Your session expired, refresh the page', 'refresh');
+                window.showToast('Your session expired, refresh the page', 'danger');
+            } else if (err?.networkOrTimeout) {
+                showUploadServerError('Upload interrupted', 'retry');
+                window.showToast('Upload interrupted', 'danger');
             } else {
-                window.showToast(err?.message || 'Could not upload lesson.', 'danger');
+                const msg = err?.message || 'Could not upload lesson.';
+                showUploadServerError(msg, null);
+                window.showToast(msg, 'danger');
             }
         } finally {
             activeAddXhr = null;
