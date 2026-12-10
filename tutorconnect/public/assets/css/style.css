@@ -307,6 +307,7 @@ h4,
     background-color: var(--tc-bg);
     border-bottom: 1px solid var(--tc-border);
     height: 72px;
+    z-index: 1030;
     display: flex;
     align-items: center;
     white-space: nowrap;
@@ -356,7 +357,7 @@ h4,
     margin-left: auto;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 992px) {
     .tc-navbar-right {
         margin-left: 0;
     }
@@ -507,20 +508,26 @@ h4,
     background-color: var(--tc-primary);
 }
 
-/* Desktop inline search box (>=1200px) — flexible, never overlaps links */
+/* Desktop inline search box (>=992px) — flexible, grows with freed space, never overlaps links */
 .tc-nav-search {
     display: flex;
     align-items: center;
     height: 44px;
-    flex: 1 1 180px;
-    min-width: 140px;
-    max-width: 320px;
+    flex: 1 1 220px;
+    min-width: 160px;
+    max-width: 360px;
     margin-left: auto;
     background-color: var(--tc-surface);
     border: 1px solid var(--tc-border);
     border-radius: 12px;
     overflow: hidden;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+@media (min-width: 1200px) {
+    .tc-nav-search {
+        min-width: 200px;
+    }
 }
 
 .tc-nav-search:focus-within,
@@ -900,8 +907,34 @@ h4,
 }
 
 .tc-user-menu {
-    min-width: 240px;
+    min-width: 260px;
+    max-width: calc(100vw - 1.5rem);
     margin-top: 0.5rem;
+    z-index: 1045;
+    background-color: var(--tc-surface);
+    border-color: var(--tc-border);
+    box-shadow: var(--tc-shadow-md);
+}
+
+.tc-avatar-active-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background-color: var(--tc-primary);
+    border: 2px solid var(--tc-surface);
+    pointer-events: none;
+}
+
+.tc-user-menu-section-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tc-muted);
+    padding: 0.35rem 0.85rem 0.15rem;
 }
 
 .tc-role-chip {
@@ -917,6 +950,20 @@ h4,
     font-weight: 500;
     font-size: 0.92rem;
     min-height: 44px;
+    color: var(--tc-text);
+}
+
+.tc-user-menu-item:focus-visible {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: -2px;
+}
+
+.tc-user-menu-item.active,
+.tc-user-menu-item.active:hover,
+.tc-user-menu-item.active:focus {
+    background-color: var(--tc-primary-tint);
+    color: var(--tc-primary);
+    font-weight: 600;
 }
 
 .tc-user-menu-logout {

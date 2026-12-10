@@ -69,10 +69,42 @@ if ($userRole === 'tutor') {
     }
 }
 
-// Optional admin pending badges when already available in scope (zero extra DB queries)
+// Optional counts already in view scope (zero extra DB queries)
 $drawerPendingSubjects = (isset($pendingSubjectsCount) && is_int($pendingSubjectsCount) && $pendingSubjectsCount > 0)
     ? $pendingSubjectsCount
     : 0;
+$navPendingBookings = 0;
+if (isset($pendingBookingsCount) && is_int($pendingBookingsCount) && $pendingBookingsCount > 0) {
+    $navPendingBookings = $pendingBookingsCount;
+} elseif (isset($stats['pending']) && is_int($stats['pending']) && $stats['pending'] > 0) {
+    $navPendingBookings = $stats['pending'];
+}
+
+// Highlight avatar button with a subtle dot when current page lives inside the avatar dropdown
+$isMenuPageActive = false;
+if ($currentUser) {
+    $isMenuPageActive = $isNavActive('/profile');
+    if ($userRole === 'student') {
+        $isMenuPageActive = $isMenuPageActive
+            || $isNavActive('/bookings')
+            || $isNavActive('/student/courses')
+            || $isNavActive('/student/saved')
+            || $isNavActive('/student/subscriptions');
+    } elseif ($userRole === 'tutor') {
+        $isMenuPageActive = $isMenuPageActive
+            || $isNavActive('/tutor/courses')
+            || $isNavActive('/tutor/availability')
+            || $isNavActive('/tutor/plans')
+            || $isNavActive('/tutor/subscriptions')
+            || $isNavActive('/tutor/verification');
+    } elseif ($userRole === 'admin') {
+        $isMenuPageActive = $isMenuPageActive
+            || $isNavActive('/admin', true)
+            || $isNavActive('/admin/courses')
+            || $isNavActive('/admin/users')
+            || $isNavActive('/admin/verification');
+    }
+}
 
 $navSearchQuery = ($currentPath === '/tutors' && isset($_GET['q']))
     ? trim((string) $_GET['q'])
@@ -103,7 +135,7 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
             </a>
         </div>
 
-        <!-- Desktop inline links (>=992px) -->
+        <!-- Desktop inline links (>=992px): max 3 links -->
         <nav class="tc-desktop-nav d-none d-lg-flex" aria-label="Primary navigation">
             <a
                 class="tc-nav-link<?= $isNavActive('/tutors') ? ' active' : '' ?>"
@@ -120,50 +152,18 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                     class="tc-nav-link"
                     href="<?= e(url()) ?>#how-it-works"
                 >How it works</a>
-            <?php elseif ($userRole === 'student'): ?>
+            <?php else: ?>
                 <a
-                    class="tc-nav-link<?= $isNavActive('/student/dashboard', true) ? ' active' : '' ?>"
-                    href="<?= e(url('student/dashboard')) ?>"
-                    <?= $isNavActive('/student/dashboard', true) ? 'aria-current="page"' : '' ?>
-                >Dashboard</a>
-                <a
-                    class="tc-nav-link<?= $isNavActive('/bookings') ? ' active' : '' ?>"
-                    href="<?= e(url('bookings')) ?>"
-                    <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>
-                >My bookings</a>
-                <a
-                    class="tc-nav-link<?= $isNavActive('/student/courses') ? ' active' : '' ?>"
-                    href="<?= e(url('student/courses')) ?>"
-                    <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>
-                >My courses</a>
-                <a
-                    class="tc-nav-link<?= $isNavActive('/student/saved') ? ' active' : '' ?>"
-                    href="<?= e(url('student/saved')) ?>"
-                    <?= $isNavActive('/student/saved') ? 'aria-current="page"' : '' ?>
-                >Saved</a>
-            <?php elseif ($userRole === 'tutor'): ?>
-                <a
-                    class="tc-nav-link<?= $isNavActive('/tutor/dashboard', true) ? ' active' : '' ?>"
-                    href="<?= e(url('tutor/dashboard')) ?>"
-                    <?= $isNavActive('/tutor/dashboard', true) ? 'aria-current="page"' : '' ?>
-                >Dashboard</a>
-                <a
-                    class="tc-nav-link<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>"
-                    href="<?= e(url('tutor/courses')) ?>"
-                    <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>
-                >My courses</a>
-            <?php elseif ($userRole === 'admin'): ?>
-                <a
-                    class="tc-nav-link<?= $isNavActive('/admin') ? ' active' : '' ?>"
-                    href="<?= e(url('admin')) ?>"
-                    <?= $isNavActive('/admin') ? 'aria-current="page"' : '' ?>
+                    class="tc-nav-link<?= $isNavActive('/' . $dashboardPath, true) ? ' active' : '' ?>"
+                    href="<?= e(url($dashboardPath)) ?>"
+                    <?= $isNavActive('/' . $dashboardPath, true) ? 'aria-current="page"' : '' ?>
                 >Dashboard</a>
             <?php endif; ?>
         </nav>
 
-        <!-- Wide desktop inline search (>=1200px) -->
+        <!-- Desktop inline search (>=992px) -->
         <form
-            class="tc-nav-search d-none d-xl-flex"
+            class="tc-nav-search d-none d-lg-flex"
             method="GET"
             action="<?= e(url('tutors')) ?>"
             role="search"
@@ -189,51 +189,8 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
             </button>
         </form>
 
-        <!-- Right: compact search popover (992px-1199px) + utility actions -->
+        <!-- Right utility actions -->
         <div class="tc-navbar-right">
-            <!-- Compact search dropdown button (992px–1199px only) -->
-            <div class="dropdown d-none d-lg-block d-xl-none" id="navSearchDropdown">
-                <button
-                    type="button"
-                    id="navCompactSearchToggle"
-                    class="btn btn-outline-secondary tc-icon-btn"
-                    data-bs-toggle="dropdown"
-                    data-bs-auto-close="outside"
-                    aria-expanded="false"
-                    aria-label="Search tutors"
-                    title="Search tutors"
-                >
-                    <i class="bi bi-search" aria-hidden="true"></i>
-                </button>
-                <div class="dropdown-menu dropdown-menu-end tc-search-popover p-2" aria-labelledby="navCompactSearchToggle">
-                    <form
-                        class="tc-popover-search-form"
-                        method="GET"
-                        action="<?= e(url('tutors')) ?>"
-                        role="search"
-                        aria-label="Search tutors"
-                    >
-                        <label for="navCompactSearch" class="visually-hidden">Search tutors</label>
-                        <input
-                            type="search"
-                            id="navCompactSearch"
-                            name="q"
-                            class="tc-nav-search-input"
-                            value="<?= e($navSearchQuery) ?>"
-                            placeholder="Search tutors..."
-                            autocomplete="off"
-                        >
-                        <button
-                            type="submit"
-                            class="tc-nav-search-btn"
-                            aria-label="Submit tutor search"
-                            title="Search tutors"
-                        >
-                            <i class="bi bi-search" aria-hidden="true"></i>
-                        </button>
-                    </form>
-                </div>
-            </div>
 
             <?php if ($currentUser): ?>
                 <?php if (in_array($userRole, ['student', 'tutor'], true)): ?>
@@ -284,12 +241,12 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                     </div>
                 </div>
 
-                <!-- Avatar dropdown (initials/photo): Profile, Dashboard, Dark mode, Logout -->
+                <!-- Avatar dropdown (initials/photo): grouped role & account links -->
                 <div class="dropdown tc-user-dropdown" id="userAccountDropdown">
                     <button
                         type="button"
                         id="userAccountBtn"
-                        class="btn btn-outline-secondary tc-user-trigger dropdown-toggle"
+                        class="btn btn-outline-secondary tc-user-trigger dropdown-toggle position-relative"
                         data-bs-toggle="dropdown"
                         aria-expanded="false"
                         aria-label="Account menu"
@@ -306,24 +263,93 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                             </span>
                         <?php endif; ?>
                         <span class="tc-nav-user-name d-none d-xl-inline"><?= e($currentUser['name']) ?></span>
+                        <?php if ($isMenuPageActive): ?>
+                            <span class="tc-avatar-active-dot" aria-hidden="true"></span>
+                        <?php endif; ?>
                     </button>
 
                     <div class="dropdown-menu dropdown-menu-end tc-user-menu" aria-labelledby="userAccountBtn">
                         <div class="px-3 py-2 border-bottom mb-1">
                             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                                 <span class="fw-semibold text-truncate"><?= e($currentUser['name']) ?></span>
-                                <span class="<?= e($roleChipClass) ?> tc-role-chip"><?= e(ucfirst((string) $userRole)) ?></span>
+                                <span class="<?= e($roleChipClass) ?> tc-role-chip flex-shrink-0"><?= e(ucfirst((string) $userRole)) ?></span>
                             </div>
                             <div class="small text-muted text-truncate"><?= e($currentUser['email']) ?></div>
                         </div>
 
-                        <a class="dropdown-item tc-user-menu-item" href="<?= e(url('profile')) ?>">
+                        <?php if ($userRole === 'student'): ?>
+                            <div class="tc-user-menu-section-label">Learning</div>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/bookings') ? ' active' : '' ?>" href="<?= e(url('bookings')) ?>" <?= $isNavActive('/bookings') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                                <span>My bookings</span>
+                                <?php if ($navPendingBookings > 0): ?>
+                                    <span class="badge rounded-pill tc-badge-coral ms-auto"><?= $navPendingBookings ?></span>
+                                <?php endif; ?>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/student/courses') ? ' active' : '' ?>" href="<?= e(url('student/courses')) ?>" <?= $isNavActive('/student/courses') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-play-btn" aria-hidden="true"></i>
+                                <span>My courses</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/student/saved') ? ' active' : '' ?>" href="<?= e(url('student/saved')) ?>" <?= $isNavActive('/student/saved') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-heart" aria-hidden="true"></i>
+                                <span>Saved</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/student/subscriptions') ? ' active' : '' ?>" href="<?= e(url('student/subscriptions')) ?>" <?= $isNavActive('/student/subscriptions') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-calendar-range" aria-hidden="true"></i>
+                                <span>My subscriptions</span>
+                            </a>
+                            <hr class="dropdown-divider my-1">
+                        <?php elseif ($userRole === 'tutor'): ?>
+                            <div class="tc-user-menu-section-label">Teaching</div>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/tutor/courses') ? ' active' : '' ?>" href="<?= e(url('tutor/courses')) ?>" <?= $isNavActive('/tutor/courses') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-collection-play" aria-hidden="true"></i>
+                                <span>My courses</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/tutor/availability') ? ' active' : '' ?>" href="<?= e(url('tutor/availability')) ?>" <?= $isNavActive('/tutor/availability') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-calendar3" aria-hidden="true"></i>
+                                <span>Availability</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/tutor/plans') ? ' active' : '' ?>" href="<?= e(url('tutor/plans')) ?>" <?= $isNavActive('/tutor/plans') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-calendar-range" aria-hidden="true"></i>
+                                <span>Monthly plans</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/tutor/subscriptions') ? ' active' : '' ?>" href="<?= e(url('tutor/subscriptions')) ?>" <?= $isNavActive('/tutor/subscriptions') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-people" aria-hidden="true"></i>
+                                <span>Subscriptions</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/tutor/verification') ? ' active' : '' ?>" href="<?= e(url('tutor/verification')) ?>" <?= $isNavActive('/tutor/verification') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-patch-check" aria-hidden="true"></i>
+                                <span>Verification</span>
+                                <?php if ($tutorVerifDotClass !== ''): ?>
+                                    <span class="tc-drawer-status-dot <?= e($tutorVerifDotClass) ?> ms-auto" aria-hidden="true"></span>
+                                <?php endif; ?>
+                            </a>
+                            <hr class="dropdown-divider my-1">
+                        <?php elseif ($userRole === 'admin'): ?>
+                            <div class="tc-user-menu-section-label">Admin</div>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/admin', true) ? ' active' : '' ?>" href="<?= e(url('admin')) ?>" <?= $isNavActive('/admin', true) ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                                <span>Admin panel</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/admin/courses') ? ' active' : '' ?>" href="<?= e(url('admin/courses')) ?>" <?= $isNavActive('/admin/courses') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-collection-play" aria-hidden="true"></i>
+                                <span>Courses</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/admin/users') ? ' active' : '' ?>" href="<?= e(url('admin/users')) ?>" <?= $isNavActive('/admin/users') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-people" aria-hidden="true"></i>
+                                <span>Users</span>
+                            </a>
+                            <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/admin/verification') ? ' active' : '' ?>" href="<?= e(url('admin/verification')) ?>" <?= $isNavActive('/admin/verification') ? 'aria-current="page"' : '' ?>>
+                                <i class="bi bi-patch-check" aria-hidden="true"></i>
+                                <span>Verification</span>
+                            </a>
+                            <hr class="dropdown-divider my-1">
+                        <?php endif; ?>
+
+                        <div class="tc-user-menu-section-label">Account</div>
+                        <a class="dropdown-item tc-user-menu-item<?= $isNavActive('/profile') ? ' active' : '' ?>" href="<?= e(url('profile')) ?>" <?= $isNavActive('/profile') ? 'aria-current="page"' : '' ?>>
                             <i class="bi bi-person" aria-hidden="true"></i>
                             <span>Profile</span>
-                        </a>
-                        <a class="dropdown-item tc-user-menu-item" href="<?= e(url($dashboardPath)) ?>">
-                            <i class="bi bi-grid-1x2" aria-hidden="true"></i>
-                            <span>Dashboard</span>
                         </a>
                         <button
                             type="button"
@@ -498,6 +524,16 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                     </li>
                     <li>
                         <a
+                            class="tc-drawer-link<?= $isNavActive('/student/subscriptions') ? ' active' : '' ?>"
+                            href="<?= e(url('student/subscriptions')) ?>"
+                            <?= $isNavActive('/student/subscriptions') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-calendar-range" aria-hidden="true"></i>
+                            <span>My subscriptions</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
                             class="tc-drawer-link<?= $isNavActive('/messages') ? ' active' : '' ?>"
                             href="<?= e(url('messages')) ?>"
                             <?= $isNavActive('/messages') ? 'aria-current="page"' : '' ?>
@@ -541,6 +577,16 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                         >
                             <i class="bi bi-calendar-range" aria-hidden="true"></i>
                             <span>Monthly plans</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="tc-drawer-link<?= $isNavActive('/tutor/subscriptions') ? ' active' : '' ?>"
+                            href="<?= e(url('tutor/subscriptions')) ?>"
+                            <?= $isNavActive('/tutor/subscriptions') ? 'aria-current="page"' : '' ?>
+                        >
+                            <i class="bi bi-people" aria-hidden="true"></i>
+                            <span>Subscriptions</span>
                         </a>
                     </li>
                     <li>
