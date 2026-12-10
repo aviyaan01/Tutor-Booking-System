@@ -12,6 +12,8 @@ use App\Core\Database;
 use App\Core\Session;
 use App\Exceptions\SubscriptionActionException;
 use App\Exceptions\SubscriptionConflictException;
+use App\Models\SubscriptionStudyPlan;
+use App\Services\AiStudyPlanService;
 use App\Services\SubscriptionService;
 use InvalidArgumentException;
 use RuntimeException;
@@ -416,6 +418,7 @@ class SubscriptionController extends Controller
 
         try {
             $subscriptions = (new SubscriptionService())->listForStudent((int) $student['id']);
+            $subscriptions = $this->attachStudyPlans($subscriptions);
             $this->render('subscriptions/student', [
                 'pageTitle' => 'My Monthly Plans',
                 'user' => $student,
@@ -436,6 +439,7 @@ class SubscriptionController extends Controller
 
         try {
             $subscriptions = (new SubscriptionService())->listForTutor((int) $tutor['id']);
+            $subscriptions = $this->attachStudyPlans($subscriptions);
             $this->render('subscriptions/tutor', [
                 'pageTitle' => 'Monthly Subscriptions',
                 'user' => $tutor,
@@ -547,5 +551,91 @@ class SubscriptionController extends Controller
             log_error('SubscriptionController::apiCancel failed', $e);
             $this->json(false, 'Could not cancel subscription right now.', null, 500);
         }
+    }
+
+    /**
+     * POST /api/subscriptions/{id}/study-plan — student generates an AI study plan draft.
+     */
+    public function apiGenerateStudyPlan(string $id): void
+    {
+        $student = $this->requireRole(['student'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        if (!ctype_digit($id)) {
+            $this->json(false, 'Invalid subscription ID.', null, 422);
+        }
+
+        $goal = (string) ($body['goal'] ?? '');
+        $examDate = isset($body['exam_date']) ? (string) $body['exam_date'] : null;
+
+        try {
+            $result = (new AiStudyPlanService())->generateForStudent(
+                (int) $id,
+                (int) $student['id'],
+                $goal,
+                $examDate,
+                (string) ($_SERVER['REMOTE_ADDR'] ?? '')
+            );
+            $this->json($result['ok'], $result['message'], $result['data'], $result['status']);
+        } catch (\Throwable $e) {
+            log_error('SubscriptionController::apiGenerateStudyPlan failed', $e);
+            $this->json(false, 'Could not generate study plan right now.', null, 500);
+        }
+    }
+
+    /**
+     * POST /api/subscriptions/{id}/study-plan/save — tutor edits and/or approves the study plan.
+     */
+    public function apiSaveStudyPlan(string $id): void
+    {
+        $tutor = $this->requireRole(['tutor'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        if (!ctype_digit($id)) {
+            $this->json(false, 'Invalid subscription ID.', null, 422);
+        }
+
+        $items = isset($body['items']) && is_array($body['items']) ? $body['items'] : [];
+        $approve = !empty($body['approve']);
+
+        try {
+            $result = (new AiStudyPlanService())->saveByTutor(
+                (int) $id,
+                (int) $tutor['id'],
+                $items,
+                $approve
+            );
+            $this->json($result['ok'], $result['message'], $result['data'], $result['status']);
+        } catch (\Throwable $e) {
+            log_error('SubscriptionController::apiSaveStudyPlan failed', $e);
+            $this->json(false, 'Could not save study plan right now.', null, 500);
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $subscriptions
+     * @return array<int, array<string, mixed>>
+     */
+    private function attachStudyPlans(array $subscriptions): array
+    {
+        if (empty($subscriptions)) {
+            return $subscriptions;
+        }
+
+        try {
+            $ids = array_map(static fn (array $s): int => (int) ($s['id'] ?? 0), $subscriptions);
+            $planMap = (new SubscriptionStudyPlan())->mapBySubscriptionIds($ids);
+            foreach ($subscriptions as &$sub) {
+                $sid = (int) ($sub['id'] ?? 0);
+                $sub['study_plan'] = $planMap[$sid] ?? null;
+            }
+            unset($sub);
+        } catch (\Throwable $e) {
+            log_error('SubscriptionController::attachStudyPlans failed', $e);
+        }
+
+        return $subscriptions;
     }
 }

@@ -100,6 +100,7 @@ $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->post('/ai/tutor-search', 'Api\TutorApiController@aiSearch');
+    $router->post('/ai/improve-text', 'Api\AiController@improveText');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
     $router->get('/tutors/{id}/open-times', 'TutorController@apiOpenTimes');
     $router->get('/tutors/{id}/subscription-preview', 'TutorController@apiSubscriptionPreview');
@@ -122,6 +123,8 @@ $router->group('/api', function (Router $router): void {
     $router->post('/subscriptions/{id}/sessions/{bookingId}/complete', 'SubscriptionController@apiCompleteSession');
     $router->post('/subscriptions/{id}/sessions/{bookingId}/reschedule', 'SubscriptionController@apiRescheduleSession');
     $router->post('/subscriptions/{id}/cancel', 'SubscriptionController@apiCancel');
+    $router->post('/subscriptions/{id}/study-plan', 'SubscriptionController@apiGenerateStudyPlan');
+    $router->post('/subscriptions/{id}/study-plan/save', 'SubscriptionController@apiSaveStudyPlan');
     $router->post('/bookings/{id}/confirm', 'Api\BookingApiController@confirm');
     $router->post('/bookings/{id}/reject', 'Api\BookingApiController@reject');
     $router->post('/bookings/{id}/complete', 'Api\BookingApiController@complete');

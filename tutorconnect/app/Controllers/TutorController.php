@@ -166,6 +166,14 @@ class TutorController extends Controller
             $tutorMetaDesc = trim((string) $tutor['name']) . ' teaches ' . $subSnippet . '. ' . $priceSnippet . ' View weekly availability and reviews.';
             $tutorOgImg = !empty($tutor['avatar']) ? upload_url((string) $tutor['avatar']) : asset('img/og-default.png');
 
+            $aiReviewSummary = null;
+            try {
+                $totalReviews = max((int) ($tutor['review_count'] ?? 0), count($reviews));
+                $aiReviewSummary = (new \App\Services\AiReviewSummaryService())->getForTutor($tutorId, $totalReviews, $reviews);
+            } catch (\Throwable $ase) {
+                $aiReviewSummary = null;
+            }
+
             $this->render('tutors/show', [
                 'pageTitle' => $tutor['name'] . ' — Verified Tutor',
                 'metaDescription' => mb_substr($tutorMetaDesc, 0, 160),
@@ -177,6 +185,7 @@ class TutorController extends Controller
                 'tutorVenues' => $tutorVenues,
                 'slotsByDate' => $slotsByDate,
                 'reviews' => $reviews,
+                'aiReviewSummary' => $aiReviewSummary,
                 'isFavorited' => $isFavorited,
                 'activePlans' => $activePlans,
                 'cheapestPlan' => $cheapestPlan,

@@ -752,3 +752,47 @@ Table contact_messages {
     created_at [name: 'idx_contact_created']
   }
 }
+
+// AI review summary cache (database/ai_review_summaries.sql)
+Enum ai_review_target {
+  tutor
+  course
+}
+
+Table ai_review_summaries {
+  id int [pk, increment]
+  target_type ai_review_target [not null, note: 'tutor user id or course id (polymorphic, no FK)']
+  target_id int [not null]
+  review_count int [not null, default: 0, note: 'review count when summary was generated']
+  summary varchar(600) [not null]
+  tags varchar(255) [not null, default: '[]', note: 'JSON array, max 3 tags']
+  created_at timestamp [default: `now()`]
+
+  indexes {
+    (target_type, target_id) [unique]
+  }
+}
+
+// AI Subscription Study Plans (database/study_plan.sql)
+Enum study_plan_status {
+  ai_draft
+  tutor_approved
+}
+
+Table subscription_study_plans {
+  id int [pk, increment]
+  subscription_id int [unique, not null, ref: > subscriptions.id]
+  goal varchar(300) [not null]
+  exam_date date [null]
+  subject_name varchar(120) [not null, default: '']
+  items_json longtext [not null]
+  status study_plan_status [not null, default: 'ai_draft']
+  approved_by int [null, ref: > users.id]
+  approved_at datetime [null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    status
+  }
+}

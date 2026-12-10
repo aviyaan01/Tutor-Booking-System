@@ -283,7 +283,19 @@ $gateNotice = is_string($gateNotice ?? null) ? $gateNotice : null;
                         <h2 id="tpBasicHeading" class="tc-section-serif h4 mb-3">Basic info</h2>
 
                         <div class="mb-3">
-                            <label for="tutorBio" class="form-label small fw-semibold">Teaching bio</label>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                <label for="tutorBio" class="form-label small fw-semibold mb-0">Teaching bio</label>
+                                <button
+                                    type="button"
+                                    id="improveBioAiBtn"
+                                    class="btn btn-outline-primary btn-sm js-ai-improve-btn"
+                                    data-ai-improve-field="bio"
+                                    data-target-input="#tutorBio"
+                                    data-panel="#aiImproveBioPanel"
+                                >
+                                    <i class="bi bi-stars me-1" aria-hidden="true"></i>Improve with AI
+                                </button>
+                            </div>
                             <textarea
                                 class="form-control<?= isset($errors['bio']) ? ' is-invalid' : '' ?>"
                                 id="tutorBio"
@@ -295,7 +307,12 @@ $gateNotice = is_string($gateNotice ?? null) ? $gateNotice : null;
                                 placeholder="Describe your teaching approach, background, and topics covered..."
                             ><?= e($oldBio) ?></textarea>
                             <div class="invalid-feedback" id="tutorBioError"><?= e($errors['bio'] ?? '') ?></div>
-                            <div class="form-text">At least 10 characters. Shown on your public tutor card and profile.</div>
+                            <div class="form-text">At least 10 characters. Shown on your public tutor card and profile. Enter rough bullet points (up to 500 chars) and click Improve with AI if you want help polishing it.</div>
+                            <?php
+                            $aiPanelId = 'aiImproveBioPanel';
+                            $aiImproveField = 'bio';
+                            require dirname(__DIR__) . '/partials/ai-improve-panel.php';
+                            ?>
                         </div>
 
                         <div class="mb-0">
@@ -645,3 +662,4 @@ $gateNotice = is_string($gateNotice ?? null) ? $gateNotice : null;
 
 <script src="<?= e(asset('js/tutor-profile.js')) ?>" defer></script>
 <script src="<?= e(asset('js/tutor-locations.js')) ?>" defer></script>
+<script src="<?= e(asset('js/ai-improve.js')) ?>" defer></script>

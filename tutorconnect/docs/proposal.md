@@ -54,3 +54,10 @@ TutorConnect's primary 1-on-1 tutoring pricing model has been upgraded from per-
 - Verified tutors publish up to two monthly plans (**12 classes/month** and **15 classes/month**, 30/45/60/90 minutes per class, BDT 500–50,000) alongside weekly recurring GMT+6 availability windows.
 - Students configure a 4-step monthly schedule (plan, 2–5 weekly days + open times, start date, server-verified 42-day preview) and reserve all sessions atomically in a single transaction (`SELECT ... FOR UPDATE` + `UNIQUE active_slot_id`) with 15-minute checkout holds, simulated payment receipts, up to 2 reschedules per subscription, 3-day renewal reminders, and pre-sales tutor messaging (max 3 messages until reply).
 - An optional **1-hour trial session** remains available behind the `TRIAL_ENABLED` configuration flag, and the automated test suite now exceeds **270 passing checks** across unit, security, concurrency, and integration suites.
+
+## AI Assistant Capabilities (Assistant-Only)
+
+- **Smart Tutor Finder (`POST /api/ai/tutor-search`):** Natural-language search in English or Bangla that maps requests into validated, removable filter chips (with budget-first relaxation and keyword fallback).
+- **Content & Review Helpers:** Tutor-only **Improve with AI** side-by-side editor for bios and course descriptions, plus cached **What students say** review summaries (`ai_review_summaries`, hidden under 3 reviews).
+- **Subscription Study Plan (`subscription_study_plans`):** Per-class study checklist generated from a student's goal and reviewed/approved by the tutor.
+- **Strict Safeguards:** AI never takes autonomous actions (no auto-booking, paying, verifying, or deleting); all calls go through `AiClient` + `AiGuard` with PII stripping, rate limits, daily budgets, strict JSON validation, and an admin read-only monitor (`/admin/ai`).

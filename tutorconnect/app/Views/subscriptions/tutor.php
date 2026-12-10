@@ -138,8 +138,10 @@ $sessionBadgeMap = [
                         </div>
                     </div>
 
-                    <!-- Class-by-class Schedule -->
-                    <div class="vstack gap-2">
+                    <!-- Class-by-class Schedule + Study Plan Review -->
+                    <div class="row g-4 align-items-start">
+                        <div class="col-12 col-lg-7">
+                            <div class="vstack gap-2">
                         <?php foreach ($sessions as $s): ?>
                             <?php
                             $disp = (string) ($s['display_status'] ?? 'upcoming');
@@ -178,6 +180,14 @@ $sessionBadgeMap = [
                                 </div>
                             </div>
                         <?php endforeach; ?>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-5">
+                            <?php
+                            $studyPlanRole = 'tutor';
+                            require __DIR__ . '/_study_plan.php';
+                            ?>
+                        </div>
                     </div>
                 </section>
             <?php endforeach; ?>
@@ -187,3 +197,4 @@ $sessionBadgeMap = [
 
 <?php require __DIR__ . '/_modals.php'; ?>
 <script src="<?= e(asset('js/subscriptions.js')) ?>"></script>
+<script src="<?= e(asset('js/study-plan.js')) ?>"></script>

@@ -116,6 +116,14 @@ class CourseController extends Controller
 
             $canReview = $isStudent && $isEnrolled && count($completedLessonIds) >= 1;
 
+            $aiReviewSummary = null;
+            try {
+                $totalCourseReviews = (int) ($reviewSummary['rating_count'] ?? 0);
+                $aiReviewSummary = (new \App\Services\AiReviewSummaryService())->getForCourse($courseId, $totalCourseReviews);
+            } catch (\Throwable $ase) {
+                $aiReviewSummary = null;
+            }
+
             $courseDescRaw = trim(strip_tags((string) ($course['description'] ?? '')));
             $courseMetaDesc = $courseDescRaw !== ''
                 ? mb_substr($courseDescRaw, 0, 155)
@@ -139,6 +147,7 @@ class CourseController extends Controller
                 'progressPercent' => $progressPercent,
                 'completedLessonIds' => $completedLessonIds,
                 'reviewSummary' => $reviewSummary,
+                'aiReviewSummary' => $aiReviewSummary,
                 'reviewsPage' => $reviewsPage,
                 'userReview' => $userReview,
                 'canReview' => $canReview,

@@ -128,7 +128,20 @@ $rejectReason = $isEdit ? trim((string) ($course['reject_reason'] ?? '')) : '';
                 </div>
 
                 <div class="mb-0">
-                    <label for="courseDescription" class="form-label fw-medium">Description</label>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                        <label for="courseDescription" class="form-label fw-medium mb-0">Description</label>
+                        <button
+                            type="button"
+                            id="improveCourseDescAiBtn"
+                            class="btn btn-outline-primary btn-sm js-ai-improve-btn"
+                            data-ai-improve-field="course_description"
+                            data-target-input="#courseDescription"
+                            data-panel="#aiImproveCoursePanel"
+                            data-course-id="<?= (int) ($course['id'] ?? 0) ?>"
+                        >
+                            <i class="bi bi-stars me-1" aria-hidden="true"></i>Improve with AI
+                        </button>
+                    </div>
                     <textarea
                         id="courseDescription"
                         name="description"
@@ -144,6 +157,11 @@ $rejectReason = $isEdit ? trim((string) ($course['reject_reason'] ?? '')) : '';
                     <?php if (isset($errors['description'])): ?>
                         <div class="invalid-feedback"><?= e((string) $errors['description']) ?></div>
                     <?php endif; ?>
+                    <?php
+                    $aiPanelId = 'aiImproveCoursePanel';
+                    $aiImproveField = 'course_description';
+                    require dirname(__DIR__, 2) . '/partials/ai-improve-panel.php';
+                    ?>
                 </div>
             </div>
 
@@ -267,3 +285,4 @@ $rejectReason = $isEdit ? trim((string) ($course['reject_reason'] ?? '')) : '';
 </form>
 
 <script src="<?= e(asset('js/tutor-courses.js')) ?>" defer></script>
+<script src="<?= e(asset('js/ai-improve.js')) ?>" defer></script>

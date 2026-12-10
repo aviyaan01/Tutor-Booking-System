@@ -6976,19 +6976,19 @@ h4,
     min-height: 32px;
     border: 1px solid var(--tc-border);
     background: var(--tc-surface);
-    color: var(--tc-ink);
+    color: var(--tc-text);
     font-size: 0.8125rem;
 }
 
 .tc-ai-example-chip:hover {
-    border-color: var(--tc-teal);
-    color: var(--tc-teal);
+    border-color: var(--tc-primary);
+    color: var(--tc-primary);
 }
 
 .tc-ai-why-note {
     color: var(--tc-muted);
-    background: var(--tc-surface-soft);
-    border-left: 3px solid var(--tc-teal);
+    background: var(--tc-primary-tint);
+    border-left: 3px solid var(--tc-primary);
     padding: 0.45rem 0.65rem;
     border-radius: 0.375rem;
     overflow-wrap: anywhere;
@@ -7004,13 +7004,62 @@ h4,
 }
 
 .tc-hero-search-tabs .nav-link.active {
-    background: var(--tc-teal);
+    background: var(--tc-primary);
     color: #fff;
 }
 
 .tc-hero-ai-form {
     background: var(--tc-surface);
     border: 1px solid var(--tc-border);
-    border-radius: var(--tc-radius-lg, 1rem);
+    border-radius: 1rem;
     padding: 0.9rem;
+}
+
+/* AI Improve Text & Review Summary */
+.tc-ai-improve-panel {
+    border: 1px solid var(--tc-border);
+    background: var(--tc-surface-soft);
+}
+
+.tc-ai-compare-box {
+    background: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    border-radius: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-height: 4.5rem;
+}
+
+.tc-ai-compare-box-highlight {
+    border-color: var(--tc-teal);
+}
+
+.tc-ai-review-summary {
+    background: var(--tc-surface-soft);
+    border: 1px solid var(--tc-border);
+    border-left: 3px solid var(--tc-teal);
+    border-radius: 0.75rem;
+    padding: 1rem 1.1rem;
+}
+
+.tc-study-plan-panel {
+    background: var(--tc-surface-soft);
+    border-color: var(--tc-border) !important;
+}
+
+.tc-study-plan-checklist {
+    max-height: 460px;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+}
+
+.tc-study-plan-item {
+    background: var(--tc-surface);
+    border-color: var(--tc-border) !important;
+    overflow-wrap: anywhere;
+}
+
+.tc-study-plan-item.is-done {
+    opacity: 0.85;
 }

@@ -372,3 +372,32 @@ C:\xampp\php\php.exe C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expir
 - **HTTP Security Headers:** `public/index.php` removes `X-Powered-By` and sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy`.
 - **Upload Hardening:** `FileUploader` enforces a 2 MB limit, `finfo` real MIME verification, `getimagesize()` image geometry validation, and random filenames; `public/uploads/.htaccess`, `public/uploads/avatars/.htaccess`, and the built-in server guard block PHP/script execution in uploaded directories.
 - **Safe Error Handling:** `display_errors=0` in `public/index.php`; exceptions and stack traces are written to `storage/logs/app.log` while users receive friendly HTTP/JSON error messages.
+
+---
+
+## AI Assistant Features (Optional, Assistant-Only)
+
+TutorConnect includes optional AI-assisted features. **AI is strictly an assistant: it never books, pays, verifies, approves, deletes, or changes database records by itself** — every suggestion requires human confirmation, and all AI output is clearly labelled in the UI (`AI-generated`, `AI-generated summary`, or `AI draft, reviewed by your tutor`).
+
+- **Smart Tutor Finder (`POST /api/ai/tutor-search`):** Available on the home hero and `/tutors` (`Describe what you need`). Converts English or Bangla requests into validated, removable filter chips (`subject_ids` checked against active DB subjects, `max_monthly_price` clamped `500–50,000`, `classes_per_month` `12`/`15`, `weekdays`, `time_of_day`, `mode`, `min_rating`), relaxes filters one at a time on zero matches, and optionally adds a 1-sentence `"Why this tutor"` note. Falls back to keyword search when AI is disabled or unavailable.
+- **Bio & Course Description Helper (`POST /api/ai/improve-text`):** Tutors can click **Improve with AI** on `/tutor/profile` (bio) or `/tutor/courses/create` & `/edit` (description) to polish rough notes in the same language, compare **Original** vs **AI-improved** side by side, and click **Use this** or **Discard** (nothing is saved until clicking Save).
+- **"What students say" Review Summaries:** Summarizes the latest 20 anonymous public review texts into 2–3 sentences plus up to 3 `"Most mentioned"` tags on `/tutors/{id}` and `/courses/{id}`. Hidden when fewer than 3 reviews exist; cached in `ai_review_summaries` and regenerated only when the review count changes by `>= 3`.
+- **Subscription Study Plan (`POST /api/subscriptions/{id}/study-plan`):** Students with active subscriptions can generate a per-class checklist from a goal (max 300 chars) and optional exam date, stored in `subscription_study_plans` as `"AI draft, reviewed by your tutor"` for the tutor to edit and approve (`POST /api/subscriptions/{id}/study-plan/save`).
+- **Admin AI Status (`/admin/ai`):** Read-only dashboard showing AI enabled status, model name, daily request count, error count, average latency, and the last 20 metadata-only rows from `ai_requests` (API keys and prompts are never stored or shown).
+
+### AI `.env` Settings & How to Disable
+
+Import `database/ai.sql`, `database/ai_review_summaries.sql`, and `database/study_plan.sql` after `schema.sql`, then configure `tutorconnect/.env`:
+
+```env
+AI_ENABLED=false
+AI_BASE_URL=https://api.openai.com/v1
+AI_API_KEY=
+AI_MODEL=gpt-4o-mini
+AI_TIMEOUT=20
+AI_MAX_OUTPUT_TOKENS=600
+AI_DAILY_BUDGET_REQUESTS=200
+```
+
+- **How to disable AI:** Set `AI_ENABLED=false` (the default) or leave `AI_API_KEY=` blank in `tutorconnect/.env`. All AI features automatically fall back to standard non-AI behavior without breaking any user flow.
+- **Run AI CLI tests (no live API key required):** `tests/ai_core_test.php`, `tests/ai_tutor_search_test.php`, `tests/ai_content_features_test.php`, `tests/ai_study_plan_test.php`, and `tests/ai_features_test.php`.

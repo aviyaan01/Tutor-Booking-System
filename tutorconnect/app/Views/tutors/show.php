@@ -327,6 +327,8 @@ foreach ($slotsByDate as $dayGroup) {
                             </div>
                         </div>
 
+                        <?php if (!empty($aiReviewSummary)) { require dirname(__DIR__) . '/partials/ai-review-summary.php'; } ?>
+
                         <?php if (empty($reviews)): ?>
                             <?php
                             $emptyClass = 'tc-review-empty';

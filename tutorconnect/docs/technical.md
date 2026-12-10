@@ -321,3 +321,19 @@ Per-student lesson completion records.
 - Admin dashboard (`/api/admin/stats`) tracks `total_subscription_revenue`, `active_subscriptions`, and 14-day `new_subscriptions_per_day`.
 - `POST /api/reviews` accepts `subscription_id` for completed subscriptions (enforcing one review per completed subscription via `Review::existsForSubscription()` and reusing `Review::recalculateTutorRating()`) while preserving single/trial booking reviews.
 - Students may message any active tutor before subscribing (pre-sales cap: max 3 messages until the tutor replies); subscribers and booked students message without cap.
+
+---
+
+## AI Assistant Architecture & Guardrails
+
+All AI calls are routed server-side through `App\Services\AiClient` and `App\Services\AiGuard` against an OpenAI-compatible `/chat/completions` endpoint using built-in PHP `curl` (zero external dependencies):
+
+- **Assistant-Only Invariant:** AI never books, pays, verifies, approves, deletes, or mutates records autonomously. Every output is returned as a structured JSON suggestion/filter validated against strict schemas and DB allowlists before rendering or human confirmation.
+- **Privacy & Prompt-Injection Defense:**
+  - `AiClient::sanitizePublicData()` strips sensitive keys (`email`, `phone`, `nid`, `wallet_number`, `password`, `address`, `token`, etc.) and redacts email/phone patterns before sending context.
+  - Untrusted user text, bios, and reviews are wrapped in delimited `<<<DATA:...>>>` blocks with delimiter-escaping and system instructions to ignore embedded commands.
+  - `AiGuard` strips ASCII control characters, enforces UTF-8 input length limits (500 chars for search/improve prompts, 300 chars for study-plan goals), per-user rate limits (`3/min`, `10/hr`), global rate limits (`30/min`), and the global daily budget (`AI_DAILY_BUDGET_REQUESTS` checked against `ai_requests`).
+- **Resilience & Caching:** `AiClient::complete()` applies `AI_TIMEOUT`, performs 1 automatic retry on HTTP 5xx or timeout, supports both `response_format: json_object` and `"Reply with JSON only"` + tolerant `extractJson()`, maps provider HTTP errors safely (never exposing provider bodies or `AI_API_KEY`), and caches responses in `storage/cache/ai/` (plus DB caching in `ai_review_summaries` with a 3-review delta).
+- **Migrations & Endpoints:**
+  - `database/ai.sql` (`ai_requests` metadata-only log), `database/ai_review_summaries.sql` (`ai_review_summaries`), `database/study_plan.sql` (`subscription_study_plans`).
+  - `GET /admin/ai` (admin-only read-only status & last 20 metadata rows), `POST /api/ai/tutor-search` (guest/student, CSRF), `POST /api/ai/improve-text` (tutor-only, ownership check, CSRF), `POST /api/subscriptions/{id}/study-plan` (student owner, CSRF), `POST /api/subscriptions/{id}/study-plan/save` (tutor owner, CSRF).

@@ -264,3 +264,19 @@ This guide walks through every page in TutorConnect by role, describing what use
 
 ### For Administrators
 - Monitor **Subscription revenue**, **Active subscriptions**, and the **New monthly subscriptions per day (14 days)** chart directly on `/admin`.
+- View AI health and metadata logs (enabled status, model name, daily requests, errors, average latency, last 20 requests — never API keys or prompt text) on `/admin/ai`.
+
+---
+
+## AI-Assisted Features (Optional Helper Only)
+
+> **Important:** AI features on TutorConnect are strictly assistive. AI **never** books a session, processes a payment, verifies a tutor, approves a plan, deletes content, or modifies your account by itself.
+
+### For Students & Guests
+1. **Describe What You Need (Home & `/tutors`):** Enter a plain-English or Bangla request (up to 500 characters) or click an example chip, then click **Find with AI**. Review or remove the **AI-generated filters** chips above the results grid. If AI is disabled or unavailable, keyword search results are shown automatically.
+2. **What Students Say (`/tutors/{id}` & `/courses/{id}`):** Courses and tutors with 3 or more reviews display an **AI-generated summary** box with 2–3 sentences and up to 3 **Most mentioned** topic tags.
+3. **Create My Study Plan (`/student/subscriptions`):** On an active monthly subscription, enter your study goal (up to 300 characters) and an optional exam date to generate a class-by-class checklist labelled **AI draft, reviewed by your tutor**.
+
+### For Tutors
+1. **Improve With AI (`/tutor/profile` & `/tutor/courses/create|edit`):** Enter rough notes (10–500 characters) in your Teaching bio or Course description and click **Improve with AI**. Compare **Original** vs **AI-improved** side by side and click **Use this** or **Discard** — nothing is saved until you click **Save**.
+2. **Review & Approve Study Plans (`/tutor/subscriptions`):** Edit any class topic, activity, or homework in a student's AI study plan draft and click **Approve study plan** to finalize it.

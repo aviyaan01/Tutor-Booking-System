@@ -270,6 +270,7 @@ $formatLessonDuration = static function (?int $seconds): string {
             </div>
 
             <!-- Rating Summary + 5-to-1 Breakdown Bars -->
+            <?php if (!empty($aiReviewSummary)) { require dirname(__DIR__) . '/partials/ai-review-summary.php'; } ?>
             <div class="tc-rating-summary mb-4">
                 <div class="tc-rating-summary-score">
                     <div class="tc-rating-big-num" id="courseSummaryAvg">
