@@ -126,13 +126,13 @@
         currentItems = Array.isArray(items) ? items : [];
 
         if (currentItems.length === 0) {
-            const empty = createEl('div', 'px-3 py-4 text-center');
+            const empty = createEl('div', 'tc-notif-empty px-3 py-4 text-center');
             const iconWrap = createEl('div', 'tc-notif-empty-icon mx-auto mb-2');
             const icon = createEl('i', 'bi bi-bell-slash');
             icon.setAttribute('aria-hidden', 'true');
             iconWrap.appendChild(icon);
             empty.appendChild(iconWrap);
-            empty.appendChild(createEl('div', 'fw-semibold small mb-1', 'All caught up'));
+            empty.appendChild(createEl('div', 'fw-semibold small mb-1', "You're all caught up"));
             empty.appendChild(createEl('div', 'text-muted small', 'You have no notifications yet.'));
             listEl.replaceChildren(empty);
             return;
@@ -141,19 +141,26 @@
         const nodes = currentItems.map((item) => {
             const isUnread = !item.is_read;
             const meta = getNotificationMeta(item);
+            const fullMessage = String(item.message || '');
             const row = createEl(
                 'button',
                 `list-group-item list-group-item-action tc-notif-item text-start${isUnread ? ' is-unread' : ''}`
             );
             row.type = 'button';
             row.setAttribute('data-notification-id', String(item.id));
+            if (fullMessage !== '') {
+                row.title = fullMessage;
+            }
 
             const iconBox = createEl('span', `tc-notif-icon ${meta.tone}`);
             iconBox.setAttribute('aria-hidden', 'true');
             iconBox.appendChild(createEl('i', `bi ${meta.icon}`));
 
-            const body = createEl('div', 'flex-grow-1 min-w-0');
-            const msg = createEl('div', `tc-notif-msg${isUnread ? ' fw-semibold' : ''}`, item.message || '');
+            const body = createEl('div', 'tc-notif-body');
+            const msg = createEl('div', `tc-notif-msg${isUnread ? ' fw-semibold' : ''}`, fullMessage);
+            if (fullMessage !== '') {
+                msg.title = fullMessage;
+            }
             const parsedDate = parseUtcDate(item.created_at);
             const time = createEl('div', 'tc-notif-time', formatRelativeTime(item.created_at));
             time.title = formatExactTimestamp(parsedDate, item.created_at);

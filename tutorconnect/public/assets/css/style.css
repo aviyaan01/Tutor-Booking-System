@@ -1069,6 +1069,13 @@ h4,
     line-height: 1.4;
 }
 
+.tc-toast-inner .toast-body {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
 .tc-toast-icon {
     font-size: 1.15rem;
     flex-shrink: 0;
@@ -4118,11 +4125,15 @@ h4,
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
     padding: 0.8rem 0.95rem;
     border: 0;
     border-bottom: 1px solid var(--tc-border);
     background-color: transparent;
     color: var(--tc-text);
+    white-space: normal;
+    text-align: left;
     transition: background-color 0.15s ease;
 }
 
@@ -4135,11 +4146,18 @@ h4,
 }
 
 .tc-notif-item:hover,
-.tc-notif-item:focus {
+.tc-notif-item:focus-visible {
     background-color: var(--tc-chip-bg);
+    color: var(--tc-text);
+}
+
+.tc-notif-item:focus-visible {
+    outline: 2px solid var(--tc-primary);
+    outline-offset: -2px;
 }
 
 .tc-notif-icon {
+    flex: 0 0 auto;
     width: 34px;
     height: 34px;
     border-radius: 10px;
@@ -4147,8 +4165,13 @@ h4,
     align-items: center;
     justify-content: center;
     font-size: 0.95rem;
-    flex-shrink: 0;
     margin-top: 0.05rem;
+}
+
+.tc-notif-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .tc-notif-icon-teal {
@@ -4175,21 +4198,54 @@ h4,
     font-size: 0.86rem;
     line-height: 1.4;
     color: var(--tc-text);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .tc-notif-time {
     font-size: 0.75rem;
     color: var(--tc-muted);
-    margin-top: 0.2rem;
+    margin-top: 0.25rem;
+    white-space: normal;
 }
 
 .tc-notif-dot {
+    flex: 0 0 auto;
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background-color: var(--tc-accent);
-    flex-shrink: 0;
     margin-top: 0.45rem;
+}
+
+.tc-notif-empty {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.tc-notif-skeleton {
+    width: 100%;
+    max-width: 100%;
+}
+
+.tc-notif-skeleton-row {
+    height: 12px;
+    width: 88%;
+    border-radius: 6px;
+    background-color: var(--tc-border);
+    opacity: 0.7;
+}
+
+.tc-notif-skeleton-row-short {
+    width: 58%;
 }
 
 .tc-notif-empty-icon {
@@ -4487,14 +4543,52 @@ h4,
 }
 
 .tc-notifications-menu {
-    width: min(320px, calc(100vw - 1.5rem));
+    width: min(380px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
     padding: 0;
     overflow: hidden;
+    white-space: normal;
+    z-index: 1045;
+    background-color: var(--tc-surface);
+    border-color: var(--tc-border);
+    box-shadow: var(--tc-shadow-md);
+}
+
+.tc-notifications-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--tc-surface);
+    white-space: normal;
 }
 
 .tc-notifications-list {
-    max-height: 360px;
+    max-height: max(240px, 60vh);
     overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tc-border) transparent;
+}
+
+.tc-notifications-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.tc-notifications-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.tc-notifications-list::-webkit-scrollbar-thumb {
+    background-color: var(--tc-border);
+    border-radius: 999px;
+}
+
+.tc-card .card-body,
+.tc-booking-item,
+.tc-sub-card {
+    overflow-wrap: anywhere;
 }
 
 .table-responsive {

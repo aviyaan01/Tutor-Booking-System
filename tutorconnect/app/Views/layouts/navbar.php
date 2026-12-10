@@ -229,14 +229,17 @@ $unreadMessagesLabel = $unreadMessagesCount > 99 ? '99+' : (string) $unreadMessa
                         >0</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end p-0 tc-notifications-menu" aria-labelledby="notificationsBellBtn">
-                        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                        <div class="tc-notifications-header d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
                             <span class="fw-semibold small">Notifications</span>
                             <button type="button" id="notificationsMarkAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none">
                                 Mark all as read
                             </button>
                         </div>
                         <div id="notificationsList" class="list-group list-group-flush tc-notifications-list">
-                            <div class="px-3 py-3 text-center text-body-secondary small">Loading notifications...</div>
+                            <div class="tc-notif-skeleton px-3 py-3" aria-label="Loading notifications">
+                                <div class="tc-notif-skeleton-row mb-2"></div>
+                                <div class="tc-notif-skeleton-row tc-notif-skeleton-row-short"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
