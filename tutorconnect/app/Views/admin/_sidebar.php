@@ -22,6 +22,7 @@ $navItems = [
     ['key' => 'institutions', 'label' => 'Institutions', 'icon' => 'bi-building', 'href' => url('admin/institutions')],
     ['key' => 'locations', 'label' => 'Locations', 'icon' => 'bi-geo-alt', 'href' => url('admin/locations')],
     ['key' => 'messages', 'label' => 'Contact messages', 'icon' => 'bi-envelope', 'href' => url('admin/messages'), 'badgeId' => 'sidebarUnreadContactBadge', 'initialCount' => $unreadContactCount],
+    ['key' => 'ai', 'label' => 'AI status', 'icon' => 'bi-cpu', 'href' => url('admin/ai')],
     ['key' => 'audit_log', 'label' => 'Audit log', 'icon' => 'bi-journal-text', 'href' => url('admin/audit-log')],
 ];
 ?>

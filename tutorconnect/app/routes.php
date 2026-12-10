@@ -93,11 +93,13 @@ $router->get('/admin/locations', 'AdminDirectoryController@locations');
 $router->get('/admin/coupons', 'CouponController@adminIndex');
 $router->get('/admin/messages', 'PageController@adminMessages');
 $router->post('/admin/messages/{id}/toggle-read', 'PageController@adminToggleRead');
+$router->get('/admin/ai', 'AdminController@aiStatus');
 
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
     $router->get('/tutors', 'Api\TutorApiController@index');
+    $router->post('/ai/tutor-search', 'Api\TutorApiController@aiSearch');
     $router->get('/tutors/{id}/slots', 'TutorController@apiSlots');
     $router->get('/tutors/{id}/open-times', 'TutorController@apiOpenTimes');
     $router->get('/tutors/{id}/subscription-preview', 'TutorController@apiSubscriptionPreview');

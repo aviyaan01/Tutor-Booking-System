@@ -6965,3 +6965,52 @@ h4,
         stroke-dashoffset: 0;
     }
 }
+
+/* AI Smart Tutor Finder */
+.tc-ai-finder-card {
+    border: 1px solid var(--tc-border);
+}
+
+.tc-ai-example-chip {
+    cursor: pointer;
+    min-height: 32px;
+    border: 1px solid var(--tc-border);
+    background: var(--tc-surface);
+    color: var(--tc-ink);
+    font-size: 0.8125rem;
+}
+
+.tc-ai-example-chip:hover {
+    border-color: var(--tc-teal);
+    color: var(--tc-teal);
+}
+
+.tc-ai-why-note {
+    color: var(--tc-muted);
+    background: var(--tc-surface-soft);
+    border-left: 3px solid var(--tc-teal);
+    padding: 0.45rem 0.65rem;
+    border-radius: 0.375rem;
+    overflow-wrap: anywhere;
+}
+
+.tc-hero-search-tabs .nav-link {
+    min-height: 40px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--tc-muted);
+    border-radius: 999px;
+    padding: 0.4rem 0.95rem;
+}
+
+.tc-hero-search-tabs .nav-link.active {
+    background: var(--tc-teal);
+    color: #fff;
+}
+
+.tc-hero-ai-form {
+    background: var(--tc-surface);
+    border: 1px solid var(--tc-border);
+    border-radius: var(--tc-radius-lg, 1rem);
+    padding: 0.9rem;
+}

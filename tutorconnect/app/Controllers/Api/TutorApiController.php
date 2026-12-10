@@ -8,6 +8,7 @@ namespace App\Controllers\Api;
 use App\Core\Controller;
 use App\Models\Favorite;
 use App\Models\TutorProfile;
+use App\Services\AiTutorSearchService;
 
 class TutorApiController extends Controller
 {
@@ -46,6 +47,47 @@ class TutorApiController extends Controller
             $this->json(true, 'Tutors loaded.', $result, 200);
         } catch (\Throwable $e) {
             log_error('Api\TutorApiController::index failed', $e);
+            $this->json(false, 'Something went wrong, please try again.', null, 500);
+        }
+    }
+
+    /**
+     * POST /api/ai/tutor-search — Natural-language tutor finder (student or guest; CSRF + AiGuard).
+     */
+    public function aiSearch(): void
+    {
+        $user = auth();
+        if ($user !== null && ($user['role'] ?? '') !== 'student') {
+            $this->json(false, 'Only students or guests can use AI tutor search.', null, 403);
+        }
+
+        $body = $this->getJsonBody();
+        $rawQuery = (string) ($body['query'] ?? ($_POST['query'] ?? ''));
+        $overrides = isset($body['filters']) && is_array($body['filters']) ? $body['filters'] : null;
+
+        $cleanQuery = trim($rawQuery);
+        if ($overrides === null && $cleanQuery === '') {
+            $this->json(false, 'Please describe what you need (up to 500 characters).', null, 422);
+        }
+
+        try {
+            $service = new AiTutorSearchService();
+            $result = $service->search(
+                $rawQuery,
+                $user !== null ? (int) $user['id'] : null,
+                (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+                $overrides,
+                true,
+                $user
+            );
+
+            $message = !empty($result['fallback_message'])
+                ? (string) $result['fallback_message']
+                : 'Tutors matched.';
+
+            $this->json(true, $message, $result, 200);
+        } catch (\Throwable $e) {
+            log_error('Api\TutorApiController::aiSearch failed', $e);
             $this->json(false, 'Something went wrong, please try again.', null, 500);
         }
     }

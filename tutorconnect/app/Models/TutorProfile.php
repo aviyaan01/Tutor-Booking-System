@@ -329,16 +329,31 @@ class TutorProfile extends Model
             $params[] = $like;
         }
 
-        if (!empty($filters['subject']) && (int) $filters['subject'] > 0) {
+        $subjectIdsFilter = [];
+        if (!empty($filters['subject_ids']) && is_array($filters['subject_ids'])) {
+            foreach ($filters['subject_ids'] as $sid) {
+                $sidInt = (int) $sid;
+                if ($sidInt > 0 && !in_array($sidInt, $subjectIdsFilter, true)) {
+                    $subjectIdsFilter[] = $sidInt;
+                }
+            }
+        } elseif (!empty($filters['subject']) && (int) $filters['subject'] > 0) {
+            $subjectIdsFilter[] = (int) $filters['subject'];
+        }
+
+        if (!empty($subjectIdsFilter)) {
             $hasSubStatus = $this->hasSubjectStatusSchema();
             $subStatusCond = $hasSubStatus ? " AND s_f.status = 'active'" : '';
+            $placeholders = implode(', ', array_fill(0, count($subjectIdsFilter), '?'));
             $where[] = "EXISTS (
                 SELECT 1 FROM tutor_subjects ts_f
                 INNER JOIN subjects s_f ON s_f.id = ts_f.subject_id AND s_f.is_active = ?{$subStatusCond}
-                WHERE ts_f.tutor_id = u.id AND ts_f.subject_id = ?
+                WHERE ts_f.tutor_id = u.id AND ts_f.subject_id IN ({$placeholders})
             )";
             $params[] = 1;
-            $params[] = (int) $filters['subject'];
+            foreach ($subjectIdsFilter as $sidInt) {
+                $params[] = $sidInt;
+            }
         }
 
         if (isset($filters['min_rating']) && $filters['min_rating'] !== null) {
@@ -349,17 +364,60 @@ class TutorProfile extends Model
         $hasPlans = $this->hasPlansSchema();
 
         $maxMonthly = $filters['max_monthly_price'] ?? ($filters['max_price'] ?? null);
-        if ($maxMonthly !== null && $maxMonthly !== '') {
-            if ($hasPlans) {
-                $where[] = 'EXISTS (
-                    SELECT 1 FROM tutor_plans tp_mp
-                    WHERE tp_mp.tutor_id = u.id AND tp_mp.active = 1 AND tp_mp.price <= ?
-                )';
-                $params[] = (float) $maxMonthly;
-            } else {
-                $where[] = 'tp.hourly_rate <= ?';
+        $classesPerMonth = isset($filters['classes_per_month']) && in_array((int) $filters['classes_per_month'], [12, 15], true)
+            ? (int) $filters['classes_per_month']
+            : null;
+
+        if ($hasPlans && ($classesPerMonth !== null || ($maxMonthly !== null && $maxMonthly !== ''))) {
+            $planConds = ['tp_mp.tutor_id = u.id', 'tp_mp.active = 1'];
+            if ($classesPerMonth !== null) {
+                $planConds[] = 'tp_mp.classes_per_month = ?';
+                $params[] = $classesPerMonth;
+            }
+            if ($maxMonthly !== null && $maxMonthly !== '') {
+                $planConds[] = 'tp_mp.price <= ?';
                 $params[] = (float) $maxMonthly;
             }
+            $where[] = 'EXISTS (SELECT 1 FROM tutor_plans tp_mp WHERE ' . implode(' AND ', $planConds) . ')';
+        } elseif (!$hasPlans && $maxMonthly !== null && $maxMonthly !== '') {
+            $where[] = 'tp.hourly_rate <= ?';
+            $params[] = (float) $maxMonthly;
+        }
+
+        $weekdaysFilter = [];
+        if (!empty($filters['weekdays']) && is_array($filters['weekdays'])) {
+            foreach ($filters['weekdays'] as $wd) {
+                $wdInt = (int) $wd;
+                if ($wdInt >= 1 && $wdInt <= 7 && !in_array($wdInt, $weekdaysFilter, true)) {
+                    $weekdaysFilter[] = $wdInt;
+                }
+            }
+        }
+        $timeOfDay = isset($filters['time_of_day']) && in_array($filters['time_of_day'], ['morning', 'afternoon', 'evening'], true)
+            ? (string) $filters['time_of_day']
+            : null;
+
+        if (!empty($weekdaysFilter) || $timeOfDay !== null) {
+            $availConds = ['ta_f.tutor_id = u.id', 'ta_f.is_active = 1'];
+            if (!empty($weekdaysFilter)) {
+                $wdPlaceholders = implode(', ', array_fill(0, count($weekdaysFilter), '?'));
+                $availConds[] = "ta_f.day_of_week IN ({$wdPlaceholders})";
+                foreach ($weekdaysFilter as $wdInt) {
+                    $params[] = $wdInt;
+                }
+            }
+            if ($timeOfDay === 'morning') {
+                $availConds[] = 'ta_f.start_time < ?';
+                $params[] = '12:00:00';
+            } elseif ($timeOfDay === 'afternoon') {
+                $availConds[] = 'ta_f.start_time < ? AND ta_f.end_time > ?';
+                $params[] = '17:00:00';
+                $params[] = '12:00:00';
+            } elseif ($timeOfDay === 'evening') {
+                $availConds[] = 'ta_f.end_time > ?';
+                $params[] = '17:00:00';
+            }
+            $where[] = 'EXISTS (SELECT 1 FROM tutor_availability ta_f WHERE ' . implode(' AND ', $availConds) . ')';
         }
 
         if (!empty($filters['mode']) && in_array($filters['mode'], ['online', 'offline', 'both'], true)) {

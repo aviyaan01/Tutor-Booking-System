@@ -51,42 +51,99 @@ $makeInitials = static function (string $name): string {
                 Compare subject, price and real reviews. Pick an open slot and get confirmed in minutes.
             </p>
 
-            <!-- Search bar (submits GET /tutors?q=...&subject=...) -->
-            <form action="<?= e(url('tutors')) ?>" method="GET" class="tc-hero-search mb-3" role="search" aria-label="Search tutors">
-                <div class="tc-hero-search-field">
-                    <span class="tc-hero-search-icon" aria-hidden="true">
-                        <i class="bi bi-search"></i>
-                    </span>
-                    <label for="homeQuery" class="visually-hidden">Search by topic or tutor name</label>
-                    <input
-                        type="search"
-                        name="q"
-                        id="homeQuery"
-                        class="form-control tc-hero-search-input"
-                        placeholder="Topic or tutor name..."
-                        maxlength="100"
-                    >
+            <!-- Search mode switcher: Quick search vs Describe what you need (AI) -->
+            <ul class="nav nav-pills tc-hero-search-tabs mb-2" id="homeHeroSearchTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button
+                        class="nav-link active"
+                        id="homeQuickSearchTab"
+                        data-bs-toggle="pill"
+                        data-bs-target="#homeQuickSearchPane"
+                        type="button"
+                        role="tab"
+                        aria-controls="homeQuickSearchPane"
+                        aria-selected="true"
+                    >Quick search</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button
+                        class="nav-link"
+                        id="homeAiSearchTab"
+                        data-bs-toggle="pill"
+                        data-bs-target="#homeAiSearchPane"
+                        type="button"
+                        role="tab"
+                        aria-controls="homeAiSearchPane"
+                        aria-selected="false"
+                    ><i class="bi bi-stars me-1" aria-hidden="true"></i>Describe what you need</button>
+                </li>
+            </ul>
+
+            <div class="tab-content mb-3">
+                <div class="tab-pane fade show active" id="homeQuickSearchPane" role="tabpanel" aria-labelledby="homeQuickSearchTab">
+                    <!-- Search bar (submits GET /tutors?q=...&subject=...) -->
+                    <form action="<?= e(url('tutors')) ?>" method="GET" class="tc-hero-search" role="search" aria-label="Search tutors">
+                        <div class="tc-hero-search-field">
+                            <span class="tc-hero-search-icon" aria-hidden="true">
+                                <i class="bi bi-search"></i>
+                            </span>
+                            <label for="homeQuery" class="visually-hidden">Search by topic or tutor name</label>
+                            <input
+                                type="search"
+                                name="q"
+                                id="homeQuery"
+                                class="form-control tc-hero-search-input"
+                                placeholder="Topic or tutor name..."
+                                maxlength="100"
+                            >
+                        </div>
+
+                        <span class="tc-hero-search-divider d-none d-sm-block" aria-hidden="true"></span>
+
+                        <div class="tc-hero-search-select-wrap">
+                            <label for="homeSubject" class="visually-hidden">Select subject</label>
+                            <select
+                                name="subject"
+                                id="homeSubject"
+                                class="form-select tc-hero-search-select"
+                                aria-label="Filter by subject"
+                            >
+                                <option value="">All subjects</option>
+                                <?php foreach ($subjects as $subOpt): ?>
+                                    <option value="<?= (int) $subOpt['id'] ?>"><?= e((string) $subOpt['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary tc-hero-search-btn">Find tutors</button>
+                    </form>
                 </div>
 
-                <span class="tc-hero-search-divider d-none d-sm-block" aria-hidden="true"></span>
-
-                <div class="tc-hero-search-select-wrap">
-                    <label for="homeSubject" class="visually-hidden">Select subject</label>
-                    <select
-                        name="subject"
-                        id="homeSubject"
-                        class="form-select tc-hero-search-select"
-                        aria-label="Filter by subject"
-                    >
-                        <option value="">All subjects</option>
-                        <?php foreach ($subjects as $subOpt): ?>
-                            <option value="<?= (int) $subOpt['id'] ?>"><?= e((string) $subOpt['name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                <div class="tab-pane fade" id="homeAiSearchPane" role="tabpanel" aria-labelledby="homeAiSearchTab">
+                    <form action="<?= e(url('tutors')) ?>" method="GET" class="tc-hero-ai-form" role="search" aria-label="AI tutor finder">
+                        <label for="homeAiPrompt" class="visually-hidden">Describe what you need</label>
+                        <textarea
+                            name="ai_q"
+                            id="homeAiPrompt"
+                            class="form-control mb-2"
+                            rows="2"
+                            maxlength="500"
+                            placeholder="e.g. Calculus help, evenings, under 4000 a month — or বাংলায় লিখুন"
+                            required
+                        ></textarea>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <div class="d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-sm tc-chip tc-home-ai-example" data-ai-example="Calculus help, evenings, under 4000 a month">Calculus, evenings, &lt; 4000</button>
+                                <button type="button" class="btn btn-sm tc-chip tc-home-ai-example" data-ai-example="গণিত এবং পদার্থবিজ্ঞান, অনলাইন, মাসে ৪০০০ টাকার মধ্যে">গণিত, অনলাইন, ৪০০০/মাস</button>
+                            </div>
+                            <span id="homeAiCounter" class="small text-muted">0 / 500</span>
+                        </div>
+                        <button type="submit" class="btn btn-primary tc-touch-btn">
+                            <i class="bi bi-stars me-1" aria-hidden="true"></i>Find with AI
+                        </button>
+                    </form>
                 </div>
-
-                <button type="submit" class="btn btn-primary tc-hero-search-btn">Find tutors</button>
-            </form>
+            </div>
 
             <!-- Quick subject chips (4–5 active subjects, max 6) -->
             <div class="tc-hero-chips" aria-label="Quick subjects">

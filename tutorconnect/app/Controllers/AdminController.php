@@ -598,4 +598,71 @@ class AdminController extends Controller
             $this->json(false, 'Something went wrong, please try again.', null, 500);
         }
     }
+
+    /**
+     * GET /admin/ai — Read-only AI status & metadata-only request log.
+     */
+    public function aiStatus(): void
+    {
+        $admin = $this->requireRole(['admin'], false);
+
+        $aiClient = new \App\Services\AiClient();
+        $aiEnabledFlag = defined('AI_ENABLED') ? (bool) AI_ENABLED : false;
+        $aiReady = $aiClient->isEnabled();
+        $modelName = defined('AI_MODEL') && AI_MODEL !== '' ? (string) AI_MODEL : 'Not configured';
+        $dailyBudget = defined('AI_DAILY_BUDGET_REQUESTS') ? (int) AI_DAILY_BUDGET_REQUESTS : 200;
+
+        $requestsToday = 0;
+        $errorsToday = 0;
+        $avgLatencyMs = 0;
+        $recentRequests = [];
+        $tableError = false;
+
+        try {
+            $db = \App\Core\Database::getConnection();
+            $todayStartUtc = gmdate('Y-m-d 00:00:00');
+
+            $statsStmt = $db->prepare(
+                "SELECT
+                    COUNT(*) AS total_today,
+                    SUM(CASE WHEN status IN ('error', 'blocked') THEN 1 ELSE 0 END) AS errors_today,
+                    COALESCE(ROUND(AVG(NULLIF(latency_ms, 0))), 0) AS avg_latency_ms
+                 FROM ai_requests
+                 WHERE created_at >= ?"
+            );
+            $statsStmt->execute([$todayStartUtc]);
+            $statsRow = $statsStmt->fetch() ?: [];
+
+            $requestsToday = (int) ($statsRow['total_today'] ?? 0);
+            $errorsToday = (int) ($statsRow['errors_today'] ?? 0);
+            $avgLatencyMs = (int) ($statsRow['avg_latency_ms'] ?? 0);
+
+            $listStmt = $db->prepare(
+                'SELECT id, user_id, feature, status, latency_ms, input_chars, output_chars, error_code, created_at
+                 FROM ai_requests
+                 ORDER BY id DESC
+                 LIMIT 20'
+            );
+            $listStmt->execute();
+            $recentRequests = $listStmt->fetchAll() ?: [];
+        } catch (\Throwable $e) {
+            $tableError = true;
+            log_error('AdminController::aiStatus failed', $e);
+        }
+
+        $this->render('admin/ai', [
+            'pageTitle' => 'AI Status & Logs',
+            'user' => $admin,
+            'activeAdminNav' => 'ai',
+            'aiEnabledFlag' => $aiEnabledFlag,
+            'aiReady' => $aiReady,
+            'modelName' => $modelName,
+            'dailyBudget' => $dailyBudget,
+            'requestsToday' => $requestsToday,
+            'errorsToday' => $errorsToday,
+            'avgLatencyMs' => $avgLatencyMs,
+            'recentRequests' => $recentRequests,
+            'tableError' => $tableError,
+        ]);
+    }
 }

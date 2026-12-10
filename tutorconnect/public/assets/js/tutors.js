@@ -266,6 +266,14 @@
             createEl('p', 'tc-tutor-card-bio mb-0', rawBio || 'Verified tutor ready to help you master your coursework.')
         );
 
+        if (tutor.why_this_tutor) {
+            const whyWrap = createEl('p', 'tc-ai-why-note small mt-2 mb-0');
+            const whyTag = createEl('span', 'fw-semibold me-1', 'AI-generated:');
+            whyWrap.appendChild(whyTag);
+            whyWrap.appendChild(document.createTextNode(String(tutor.why_this_tutor)));
+            body.appendChild(whyWrap);
+        }
+
         // 1px divider
         body.appendChild(createEl('hr', 'tc-tutor-card-divider'));
 
@@ -906,8 +914,261 @@
 
     resetBtn?.addEventListener('click', resetFilters);
 
-    // Initial load on page render (hydrating initial ?district=&area=&page= if provided)
+    // --- AI Smart Tutor Finder ("Describe what you need") ---
+    const aiForm = document.getElementById('aiTutorSearchForm');
+    const aiPrompt = document.getElementById('aiTutorPrompt');
+    const aiCounter = document.getElementById('aiPromptCounter');
+    const aiFindBtn = document.getElementById('aiFindTutorsBtn');
+    const useNormalFiltersBtn = document.getElementById('useNormalFiltersBtn');
+    const aiStatusBanner = document.getElementById('aiSearchStatusBanner');
+    const aiInterpretedWrap = document.getElementById('aiInterpretedFiltersWrap');
+    const aiInterpretedChips = document.getElementById('aiInterpretedChips');
+
+    const WEEKDAY_NAMES = {
+        1: 'Mon',
+        2: 'Tue',
+        3: 'Wed',
+        4: 'Thu',
+        5: 'Fri',
+        6: 'Sat',
+        7: 'Sun',
+    };
+
+    let aiLastQuery = '';
+    let aiCurrentFilters = null;
+
+    function updateAiCounter() {
+        if (!aiPrompt || !aiCounter) return;
+        const len = aiPrompt.value.length;
+        aiCounter.textContent = `${len} / 500`;
+    }
+
+    function setAiBanner(message, tone) {
+        if (!aiStatusBanner) return;
+        if (!message) {
+            aiStatusBanner.classList.add('d-none');
+            aiStatusBanner.textContent = '';
+            return;
+        }
+        aiStatusBanner.className = `alert tc-alert tc-alert-${tone || 'info'} mt-3 mb-0`;
+        aiStatusBanner.textContent = message;
+        aiStatusBanner.classList.remove('d-none');
+    }
+
+    function clearAiUiState() {
+        aiCurrentFilters = null;
+        setAiBanner('', 'info');
+        if (aiInterpretedWrap) aiInterpretedWrap.classList.add('d-none');
+        if (aiInterpretedChips) aiInterpretedChips.replaceChildren();
+    }
+
+    function buildAiChip(labelText, onRemove) {
+        const chip = createEl('span', 'tc-filter-chip tc-ai-filter-chip');
+        chip.appendChild(createEl('span', '', labelText));
+        const btn = createEl('button', 'tc-filter-chip-remove');
+        btn.type = 'button';
+        btn.setAttribute('aria-label', `Remove ${labelText}`);
+        const icon = createEl('i', 'bi bi-x');
+        icon.setAttribute('aria-hidden', 'true');
+        btn.appendChild(icon);
+        btn.addEventListener('click', onRemove);
+        chip.appendChild(btn);
+        return chip;
+    }
+
+    function renderAiInterpretedChips(filters) {
+        if (!aiInterpretedWrap || !aiInterpretedChips) return;
+        aiInterpretedChips.replaceChildren();
+
+        if (!filters || typeof filters !== 'object') {
+            aiInterpretedWrap.classList.add('d-none');
+            return;
+        }
+
+        const chips = [];
+
+        if (Array.isArray(filters.subjects)) {
+            filters.subjects.forEach((sub) => {
+                if (!sub || !sub.id) return;
+                chips.push(buildAiChip(`Subject: ${sub.name}`, () => {
+                    const next = Object.assign({}, filters);
+                    next.subject_ids = (filters.subject_ids || []).filter((id) => Number(id) !== Number(sub.id));
+                    runAiSearch(aiLastQuery, next);
+                }));
+            });
+        }
+
+        if (filters.max_monthly_price) {
+            chips.push(buildAiChip(`Max ${formatPrice(filters.max_monthly_price)}/mo`, () => {
+                const next = Object.assign({}, filters, { max_monthly_price: null });
+                runAiSearch(aiLastQuery, next);
+            }));
+        }
+
+        if (filters.classes_per_month) {
+            chips.push(buildAiChip(`${filters.classes_per_month} classes/mo`, () => {
+                const next = Object.assign({}, filters, { classes_per_month: null });
+                runAiSearch(aiLastQuery, next);
+            }));
+        }
+
+        if (Array.isArray(filters.weekdays) && filters.weekdays.length > 0) {
+            const dayLabels = filters.weekdays.map((d) => WEEKDAY_NAMES[d] || '').filter(Boolean);
+            if (dayLabels.length > 0) {
+                chips.push(buildAiChip(`Days: ${dayLabels.join(', ')}`, () => {
+                    const next = Object.assign({}, filters, { weekdays: [] });
+                    runAiSearch(aiLastQuery, next);
+                }));
+            }
+        }
+
+        if (filters.time_of_day) {
+            const label = filters.time_of_day.charAt(0).toUpperCase() + filters.time_of_day.slice(1);
+            chips.push(buildAiChip(`Time: ${label}`, () => {
+                const next = Object.assign({}, filters, { time_of_day: null });
+                runAiSearch(aiLastQuery, next);
+            }));
+        }
+
+        if (filters.mode) {
+            chips.push(buildAiChip(`Mode: ${MODE_LABELS[filters.mode] || filters.mode}`, () => {
+                const next = Object.assign({}, filters, { mode: null });
+                runAiSearch(aiLastQuery, next);
+            }));
+        }
+
+        if (filters.min_rating) {
+            chips.push(buildAiChip(`Min ${Number(filters.min_rating).toFixed(1)}★`, () => {
+                const next = Object.assign({}, filters, { min_rating: null });
+                runAiSearch(aiLastQuery, next);
+            }));
+        }
+
+        if (chips.length === 0) {
+            aiInterpretedWrap.classList.add('d-none');
+            return;
+        }
+
+        chips.forEach((chip) => aiInterpretedChips.appendChild(chip));
+        aiInterpretedWrap.classList.remove('d-none');
+    }
+
+    async function runAiSearch(rawQuery, filterOverrides) {
+        const query = String(rawQuery || '').trim();
+        if (!filterOverrides && !query) {
+            setAiBanner('Please describe what kind of tutor you are looking for.', 'warning');
+            if (aiPrompt) aiPrompt.focus();
+            return;
+        }
+
+        aiLastQuery = query;
+        renderLoading();
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const originalBtnHtml = aiFindBtn ? aiFindBtn.innerHTML : '';
+        if (aiFindBtn) {
+            aiFindBtn.disabled = true;
+            aiFindBtn.setAttribute('aria-busy', 'true');
+            const lbl = aiFindBtn.querySelector('.tc-btn-label');
+            if (lbl) lbl.textContent = 'Finding...';
+        }
+
+        try {
+            const response = await fetch(buildAppUrl('api/ai/tutor-search'), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                },
+                body: JSON.stringify({
+                    query,
+                    filters: filterOverrides || null,
+                }),
+            });
+
+            const json = await response.json();
+            if (!response.ok || !json.success) {
+                setAiBanner(json.message || 'Unable to run AI search right now.', 'warning');
+                loadTutors(1);
+                return;
+            }
+
+            const payload = json.data || {};
+            aiCurrentFilters = payload.filters || null;
+
+            if (payload.fallback && payload.fallback_message) {
+                setAiBanner(payload.fallback_message, 'warning');
+                renderAiInterpretedChips(null);
+            } else if (Array.isArray(payload.relaxed_filters) && payload.relaxed_filters.length > 0) {
+                setAiBanner(
+                    `No exact matches found, so we relaxed: ${payload.relaxed_filters.join(', ')}.`,
+                    'info'
+                );
+                renderAiInterpretedChips(aiCurrentFilters);
+            } else {
+                setAiBanner('', 'info');
+                renderAiInterpretedChips(aiCurrentFilters);
+            }
+
+            const items = Array.isArray(payload.items) ? payload.items : [];
+            const total = Number(payload.total || items.length || 0);
+            if (countBadge) {
+                countBadge.textContent = total === 1 ? '1 tutor found' : `${total} tutors found`;
+            }
+
+            grid.replaceChildren();
+            if (items.length === 0) {
+                renderEmptyState();
+            } else {
+                items.forEach((tutor) => grid.appendChild(renderTutorCard(tutor)));
+            }
+
+            if (paginationNav) paginationNav.classList.add('d-none');
+            if (activeFilterChipsEl) activeFilterChipsEl.classList.add('d-none');
+        } catch (err) {
+            setAiBanner('AI is not available right now, showing keyword results.', 'warning');
+            if (queryInput && query) {
+                queryInput.value = query.slice(0, 100);
+            }
+            loadTutors(1);
+        } finally {
+            if (aiFindBtn) {
+                aiFindBtn.disabled = false;
+                aiFindBtn.removeAttribute('aria-busy');
+                aiFindBtn.innerHTML = originalBtnHtml;
+            }
+        }
+    }
+
+    if (aiPrompt) {
+        aiPrompt.addEventListener('input', updateAiCounter);
+        updateAiCounter();
+    }
+
+    document.querySelectorAll('.tc-ai-example-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            if (!aiPrompt) return;
+            aiPrompt.value = chip.dataset.aiExample || '';
+            updateAiCounter();
+            aiPrompt.focus();
+        });
+    });
+
+    aiForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runAiSearch(aiPrompt ? aiPrompt.value : '', null);
+    });
+
+    useNormalFiltersBtn?.addEventListener('click', () => {
+        clearAiUiState();
+        loadTutors(1);
+        if (queryInput) queryInput.focus();
+    });
+
+    // Initial load on page render (hydrating initial ?district=&area=&page= or ?ai_q=)
     const urlParams = new URLSearchParams(window.location.search);
+    const initialAiQ = (urlParams.get('ai_q') || '').trim();
     const initialPage = Math.max(1, parseInt(urlParams.get('page') || '1', 10) || 1);
     const initialDistrict = districtSelect?.value || urlParams.get('district') || '';
     const initialArea = areaSelect?.dataset?.initialArea || urlParams.get('area') || '';
@@ -923,6 +1184,13 @@
             areaSelect.disabled = false;
             areaSelect.value = String(initialArea);
         }
-        loadTutors(initialPage);
+
+        if (initialAiQ && aiPrompt) {
+            aiPrompt.value = initialAiQ.slice(0, 500);
+            updateAiCounter();
+            runAiSearch(aiPrompt.value, null);
+        } else {
+            loadTutors(initialPage);
+        }
     })();
 })();

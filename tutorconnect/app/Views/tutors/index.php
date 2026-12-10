@@ -28,6 +28,56 @@ $headerSubtitle = 'Filter by subject, monthly plan price, student rating, and on
 require dirname(__DIR__) . '/partials/page-header.php';
 ?>
 
+<!-- AI Smart Tutor Finder ("Describe what you need") -->
+<section class="tc-card tc-ai-finder-card mb-4" id="aiTutorFinderCard" aria-labelledby="aiFinderTitle">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="tc-chip-teal" aria-hidden="true"><i class="bi bi-stars me-1"></i>AI assistant</span>
+            <h2 id="aiFinderTitle" class="h5 mb-0">Describe what you need</h2>
+        </div>
+        <button type="button" id="useNormalFiltersBtn" class="btn btn-link btn-sm p-0 tc-touch-link">
+            Use normal filters
+        </button>
+    </div>
+
+    <form id="aiTutorSearchForm" novalidate>
+        <label for="aiTutorPrompt" class="visually-hidden">Describe the tutor, subject, schedule, and monthly budget you need</label>
+        <textarea
+            id="aiTutorPrompt"
+            class="form-control mb-2"
+            rows="2"
+            maxlength="500"
+            placeholder="e.g. Calculus help, evenings, under 4000 a month — or write in বাংলা"
+            aria-describedby="aiPromptCounter aiPromptHelp"
+        ></textarea>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-1" id="aiExampleChips" aria-label="Example searches">
+                <span class="small text-muted me-1" id="aiPromptHelp">Try:</span>
+                <button type="button" class="btn btn-sm tc-chip tc-ai-example-chip" data-ai-example="Calculus help, evenings, under 4000 a month">
+                    Calculus help, evenings, under 4000 a month
+                </button>
+                <button type="button" class="btn btn-sm tc-chip tc-ai-example-chip" data-ai-example="Physics online, 12 classes, Sat & Mon">
+                    Physics online, 12 classes, Sat &amp; Mon
+                </button>
+                <button type="button" class="btn btn-sm tc-chip tc-ai-example-chip" data-ai-example="গণিত এবং পদার্থবিজ্ঞান, অনলাইন, মাসে ৪০০০ টাকার মধ্যে">
+                    গণিত, অনলাইন, মাসে ৪০০০ টাকার মধ্যে
+                </button>
+            </div>
+            <span id="aiPromptCounter" class="small text-muted text-nowrap">0 / 500</span>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="submit" id="aiFindTutorsBtn" class="btn btn-primary tc-touch-btn">
+                <i class="bi bi-stars me-1" aria-hidden="true"></i>
+                <span class="tc-btn-label">Find with AI</span>
+            </button>
+        </div>
+    </form>
+
+    <div id="aiSearchStatusBanner" class="alert tc-alert tc-alert-info d-none mt-3 mb-0" role="status" aria-live="polite"></div>
+</section>
+
 <div class="row g-4 align-items-start">
     <!-- Left Filter Sidebar on Desktop / Bootstrap Offcanvas on Mobile -->
     <div class="col-12 col-lg-3">
@@ -233,6 +283,14 @@ require dirname(__DIR__) . '/partials/page-header.php';
 
         <!-- Removable Active-Filter Chips -->
         <div id="activeFilterChips" class="tc-active-filters d-none mb-3" aria-label="Active filters"></div>
+
+        <!-- AI-Generated Interpreted Filter Chips -->
+        <div id="aiInterpretedFiltersWrap" class="tc-ai-filters-wrap d-none mb-3" aria-live="polite">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="small fw-semibold text-muted"><i class="bi bi-stars me-1" aria-hidden="true"></i>AI-generated filters:</span>
+                <div id="aiInterpretedChips" class="d-flex flex-wrap align-items-center gap-2"></div>
+            </div>
+        </div>
 
         <!-- Tutor Cards Grid -->
         <div id="tutorResultsGrid" class="row g-4" aria-live="polite">

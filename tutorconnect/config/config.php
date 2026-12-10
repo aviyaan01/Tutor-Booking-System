@@ -155,6 +155,29 @@ if (!defined('TRIAL_ENABLED')) {
     $trialBool = !($rawTrial === false || $rawTrial === 'false' || $rawTrial === '0' || $rawTrial === 0);
     define('TRIAL_ENABLED', $trialBool);
 }
+if (!defined('AI_ENABLED')) {
+    $rawAi = env('AI_ENABLED', false);
+    $aiBool = ($rawAi === true || $rawAi === 'true' || $rawAi === '1' || $rawAi === 1);
+    define('AI_ENABLED', $aiBool);
+}
+if (!defined('AI_BASE_URL')) {
+    define('AI_BASE_URL', rtrim(trim((string) env('AI_BASE_URL', 'https://api.openai.com/v1')), '/'));
+}
+if (!defined('AI_API_KEY')) {
+    define('AI_API_KEY', trim((string) env('AI_API_KEY', '')));
+}
+if (!defined('AI_MODEL')) {
+    define('AI_MODEL', trim((string) env('AI_MODEL', 'gpt-4o-mini')));
+}
+if (!defined('AI_TIMEOUT')) {
+    define('AI_TIMEOUT', max(5, (int) env('AI_TIMEOUT', 20)));
+}
+if (!defined('AI_MAX_OUTPUT_TOKENS')) {
+    define('AI_MAX_OUTPUT_TOKENS', max(64, (int) env('AI_MAX_OUTPUT_TOKENS', 600)));
+}
+if (!defined('AI_DAILY_BUDGET_REQUESTS')) {
+    define('AI_DAILY_BUDGET_REQUESTS', max(1, (int) env('AI_DAILY_BUDGET_REQUESTS', 200)));
+}
 
 return [
     'APP_NAME' => APP_NAME,
@@ -162,6 +185,12 @@ return [
     'APP_DEBUG' => APP_DEBUG,
     'PAYMENT_TEST_NOTICE' => PAYMENT_TEST_NOTICE,
     'PAYMENT_METHODS' => PAYMENT_METHODS,
+    'AI_ENABLED' => AI_ENABLED,
+    'AI_BASE_URL' => AI_BASE_URL,
+    'AI_MODEL' => AI_MODEL,
+    'AI_TIMEOUT' => AI_TIMEOUT,
+    'AI_MAX_OUTPUT_TOKENS' => AI_MAX_OUTPUT_TOKENS,
+    'AI_DAILY_BUDGET_REQUESTS' => AI_DAILY_BUDGET_REQUESTS,
     'BASE_URL' => BASE_URL,
     'MAIL_DRIVER' => MAIL_DRIVER,
     'CURRENCY_SYMBOL' => CURRENCY_SYMBOL,

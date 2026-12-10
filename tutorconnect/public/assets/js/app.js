@@ -900,4 +900,25 @@
             } catch (_) {}
         });
     });
+
+    // Home hero AI search helper
+    const homeAiPrompt = document.getElementById('homeAiPrompt');
+    const homeAiCounter = document.getElementById('homeAiCounter');
+    if (homeAiPrompt) {
+        const updateHomeAiCounter = () => {
+            if (homeAiCounter) {
+                homeAiCounter.textContent = `${homeAiPrompt.value.length} / 500`;
+            }
+        };
+        homeAiPrompt.addEventListener('input', updateHomeAiCounter);
+        updateHomeAiCounter();
+
+        document.querySelectorAll('.tc-home-ai-example').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                homeAiPrompt.value = btn.dataset.aiExample || '';
+                updateHomeAiCounter();
+                homeAiPrompt.focus();
+            });
+        });
+    }
 })();

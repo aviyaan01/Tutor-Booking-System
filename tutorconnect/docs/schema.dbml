@@ -682,6 +682,32 @@ Enum payment_method {
   rocket
   upay
 }
+
+// AI Requests Metadata Log (database/ai.sql)
+Enum ai_request_status {
+  ok
+  error
+  blocked
+  fallback
+}
+
+Table ai_requests {
+  id int [pk, increment]
+  user_id int [null, ref: > users.id]
+  feature varchar(64) [not null]
+  status ai_request_status [not null]
+  latency_ms int [not null, default: 0]
+  input_chars int [not null, default: 0]
+  output_chars int [not null, default: 0]
+  error_code varchar(64) [null]
+  created_at timestamp [default: `now()`]
+
+  indexes {
+    created_at
+    (user_id, created_at)
+    (feature, status)
+  }
+}
 Ref: subscription_payments.subscription_id > subscriptions.id [delete: cascade]
 Ref: subscription_payments.student_id > users.id [delete: cascade]
 Ref: bookings.subscription_id > subscriptions.id [delete: set null]
