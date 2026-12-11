@@ -56,6 +56,16 @@ $next = (string) ($next ?? '');
                         <p class="text-muted small mb-0">Access your student, tutor, or admin workspace.</p>
                     </div>
 
+                    <?php if (!empty($retryGoogle) && !empty($googleEnabled)): ?>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-4 p-3 rounded border tc-surface-subtle">
+                            <span class="small tc-muted">Want to retry Google sign-in?</span>
+                            <a href="<?= e(url('auth/google' . (!empty($next) ? '?next=' . urlencode($next) : ''))) ?>"
+                               class="btn btn-sm tc-btn-outline tc-touch-target">
+                                Try again
+                            </a>
+                        </div>
+                    <?php endif; ?>
+
                     <?php if (!empty($errors)): ?>
                         <div class="alert tc-alert tc-alert-danger mb-4" role="alert">
                             <i class="bi bi-exclamation-circle-fill tc-alert-icon" aria-hidden="true"></i>

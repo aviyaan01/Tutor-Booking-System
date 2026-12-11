@@ -46,6 +46,8 @@ $router->post('/forgot-password', 'AuthController@sendResetLink');
 $router->get('/reset-password/{token}', 'AuthController@showResetPassword');
 $router->post('/reset-password/{token}', 'AuthController@resetPassword');
 $router->post('/logout', 'AuthController@logout');
+$router->get('/auth/google', 'GoogleAuthController@start');
+$router->get('/auth/google/callback', 'GoogleAuthController@callback');
 
 // Student, Tutor & Admin dashboards & profile
 $router->get('/profile', 'ProfileController@show');

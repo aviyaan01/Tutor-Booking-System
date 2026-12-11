@@ -30,12 +30,16 @@ class AuthController extends Controller
 
         $errors = Session::get('_login_errors', []);
         Session::remove('_login_errors');
+        $retryGoogle = (bool) Session::get('_auth_retry_google', false);
+        Session::remove('_auth_retry_google');
         $next = $this->sanitizeNextPath((string) ($_GET['next'] ?? ''));
 
         $this->render('auth/login', [
             'pageTitle' => 'Log In',
             'errors' => is_array($errors) ? $errors : [],
             'next' => $next,
+            'retryGoogle' => $retryGoogle,
+            'googleEnabled' => (new \App\Services\GoogleOAuth())->isEnabled(),
         ]);
     }
 
