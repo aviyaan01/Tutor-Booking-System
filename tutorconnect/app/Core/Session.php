@@ -117,6 +117,7 @@ class Session
         self::start();
         self::regenerate();
 
+        $_SESSION['_login_at'] = time();
         $_SESSION['user'] = [
             'id' => (int) $user['id'],
             'name' => (string) $user['name'],
@@ -125,6 +126,20 @@ class Session
             'avatar' => $user['avatar'] ?? null,
             'dark_mode' => !empty($user['dark_mode']) ? 1 : 0,
         ];
+    }
+
+    /**
+     * Check whether the current authenticated session was established within $maxAgeSeconds.
+     */
+    public static function isRecentAuth(int $maxAgeSeconds = 600, ?int $now = null): bool
+    {
+        self::start();
+        $loginAt = $_SESSION['_login_at'] ?? null;
+        if (!is_int($loginAt) && !ctype_digit((string) $loginAt)) {
+            return false;
+        }
+        $currentTime = $now ?? time();
+        return ($currentTime - (int) $loginAt) <= $maxAgeSeconds;
     }
 
     public static function setSessionVersion(?int $version): void

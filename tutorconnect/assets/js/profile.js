@@ -145,17 +145,10 @@
         },
     });
 
-    // 3. Change Password Form
+    // 3. Change / Set Password Form
     const newPwInput = document.getElementById('newPassword');
-    bindValidation(document.getElementById('changePasswordForm'), {
-        current_password: {
-            input: document.getElementById('currentPassword'),
-            error: document.getElementById('currentPasswordError'),
-            validate(val) {
-                if (!val) return "Current password can't be empty.";
-                return '';
-            },
-        },
+    const currentPwInput = document.getElementById('currentPassword');
+    const pwFields = {
         new_password: {
             input: newPwInput,
             error: document.getElementById('newPasswordError'),
@@ -174,7 +167,18 @@
                 return '';
             },
         },
-    });
+    };
+    if (currentPwInput) {
+        pwFields.current_password = {
+            input: currentPwInput,
+            error: document.getElementById('currentPasswordError'),
+            validate(val) {
+                if (!val) return "Current password can't be empty.";
+                return '';
+            },
+        };
+    }
+    bindValidation(document.getElementById('changePasswordForm'), pwFields);
 
     // 4. Appearance Dark Mode Toggle Switch (synced with navbar toggle & saved via API)
     const darkSwitch = document.getElementById('profileDarkModeSwitch');
@@ -219,6 +223,70 @@
         observer.observe(document.documentElement, {
             attributes: true,
             attributeFilter: ['data-bs-theme'],
+        });
+    }
+
+    // 5. Connected Google Account actions
+    const feedbackEl = document.getElementById('connectedAccountFeedback');
+    function showConnectedFeedback(msg, isError) {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = msg;
+        feedbackEl.className = 'small mt-3 ' + (isError ? 'text-danger' : 'text-success');
+    }
+
+    const connectBtn = document.getElementById('googleConnectBtn');
+    if (connectBtn) {
+        connectBtn.addEventListener('click', async () => {
+            connectBtn.disabled = true;
+            connectBtn.textContent = 'Redirecting to Google...';
+            try {
+                const res = await window.apiFetch('api/profile/google/link-start', {
+                    method: 'POST',
+                    body: JSON.stringify({}),
+                });
+                if (res?.success && res?.data?.auth_url) {
+                    window.location.href = res.data.auth_url;
+                    return;
+                }
+                showConnectedFeedback(res?.message || 'Could not start Google connection.', true);
+            } catch (err) {
+                showConnectedFeedback(err?.message || 'Could not start Google connection.', true);
+            }
+            connectBtn.disabled = false;
+            connectBtn.textContent = 'Connect';
+        });
+    }
+
+    const disconnectBtn = document.getElementById('googleDisconnectBtn');
+    if (disconnectBtn) {
+        disconnectBtn.addEventListener('click', async () => {
+            disconnectBtn.disabled = true;
+            disconnectBtn.textContent = 'Disconnecting...';
+            try {
+                const res = await window.apiFetch('api/profile/google/disconnect', {
+                    method: 'POST',
+                    body: JSON.stringify({}),
+                });
+                if (res?.success) {
+                    window.location.reload();
+                    return;
+                }
+                showConnectedFeedback(res?.message || 'Could not disconnect Google account.', true);
+            } catch (err) {
+                showConnectedFeedback(err?.message || 'Could not disconnect Google account.', true);
+            }
+            disconnectBtn.disabled = false;
+            disconnectBtn.textContent = 'Disconnect';
+        });
+    }
+
+    const scrollSetPwBtn = document.getElementById('scrollToSetPasswordBtn');
+    if (scrollSetPwBtn) {
+        scrollSetPwBtn.addEventListener('click', () => {
+            const card = document.getElementById('passwordCard');
+            card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const targetInput = document.getElementById('newPassword') || document.getElementById('reauthGoogleBtn');
+            targetInput?.focus({ preventScroll: true });
         });
     }
 })();

@@ -74,6 +74,8 @@ if (!in_array($oldRole, ['student', 'tutor'], true)) {
                         </div>
                     <?php endif; ?>
 
+                    <?php $googleShowDivider = true; require dirname(__DIR__) . '/partials/google_button.php'; ?>
+
                     <form method="POST" action="<?= e(url('signup')) ?>" id="signupForm" novalidate>
                         <?= csrf_field() ?>
 

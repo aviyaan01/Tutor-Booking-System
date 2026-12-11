@@ -30,6 +30,12 @@ if ($initials === '') {
     $initials = 'U';
 }
 $isDark = !empty($user['dark_mode']);
+$googleEnabled = !empty($googleEnabled);
+$googleIdentity = $googleIdentity ?? null;
+$hasPassword = array_key_exists('hasPassword', get_defined_vars()) ? (bool) $hasPassword : true;
+$authSource = (string) ($authSource ?? 'password');
+$isPasswordlessGoogle = !empty($isPasswordlessGoogle);
+$isRecentAuth = !empty($isRecentAuth);
 
 $headerEyebrow = 'Account settings';
 $headerTitle = 'My profile';
@@ -119,8 +125,11 @@ require dirname(__DIR__) . '/partials/page-header.php';
                     <div class="card-body p-4">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <h2 id="personalInfoHeading" class="tc-section-serif h4 mb-0">Personal info</h2>
-                            <div class="d-flex gap-1">
+                            <div class="d-flex gap-1 flex-wrap">
                                 <span class="tc-chip-teal text-capitalize"><?= e($role) ?></span>
+                                <?php if ($authSource === 'google' || $googleIdentity !== null): ?>
+                                    <span class="badge text-bg-light border">Google</span>
+                                <?php endif; ?>
                                 <span class="badge tc-badge-completed text-capitalize"><?= e((string) ($user['status'] ?? 'active')) ?></span>
                             </div>
                         </div>
@@ -176,78 +185,152 @@ require dirname(__DIR__) . '/partials/page-header.php';
                 </section>
             </div>
 
-            <!-- 3. Change Password Card -->
+            <!-- 3. Change / Set Password Card -->
             <div class="col-12 col-lg-6">
-                <section class="card h-100" aria-labelledby="changePasswordHeading">
+                <section class="card h-100" id="passwordCard" aria-labelledby="changePasswordHeading">
                     <div class="card-body p-4">
-                        <h2 id="changePasswordHeading" class="tc-section-serif h4 mb-3">Change password</h2>
+                        <h2 id="changePasswordHeading" class="tc-section-serif h4 mb-3">
+                            <?= $isPasswordlessGoogle ? 'Set password' : 'Change password' ?>
+                        </h2>
 
-                        <form method="POST" action="<?= e(url('profile/password')) ?>" id="changePasswordForm" novalidate>
-                            <?= csrf_field() ?>
-
-                            <div class="mb-3">
-                                <label for="currentPassword" class="form-label small fw-semibold">Current password</label>
-                                <div class="input-group tc-input-group<?= isset($passwordErrors['current_password']) ? ' tc-input-group-invalid' : '' ?>">
-                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
-                                        <i class="bi bi-lock"></i>
-                                    </span>
-                                    <input
-                                        type="password"
-                                        class="form-control<?= isset($passwordErrors['current_password']) ? ' is-invalid' : '' ?>"
-                                        id="currentPassword"
-                                        name="current_password"
-                                        required
-                                        autocomplete="current-password"
-                                    >
+                        <?php if ($isPasswordlessGoogle && !$isRecentAuth): ?>
+                            <div class="alert tc-alert tc-alert-info mb-3" role="status">
+                                <i class="bi bi-shield-lock tc-alert-icon" aria-hidden="true"></i>
+                                <div class="tc-alert-body small">
+                                    For your security, please sign in with Google again (within the last 10 minutes) before setting a password.
                                 </div>
-                                <div class="invalid-feedback tc-field-error" id="currentPasswordError"><?= e($passwordErrors['current_password'] ?? '') ?></div>
                             </div>
+                            <a href="<?= e(url('auth/google?next=/profile')) ?>" id="reauthGoogleBtn" class="btn btn-outline-primary w-100 tc-touch-target">
+                                Re-verify with Google
+                            </a>
+                        <?php else: ?>
+                            <form method="POST" action="<?= e(url('profile/password')) ?>" id="changePasswordForm" novalidate>
+                                <?= csrf_field() ?>
 
-                            <div class="mb-3">
-                                <label for="newPassword" class="form-label small fw-semibold">New password</label>
-                                <div class="input-group tc-input-group<?= isset($passwordErrors['new_password']) ? ' tc-input-group-invalid' : '' ?>">
-                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
-                                        <i class="bi bi-lock"></i>
-                                    </span>
-                                    <input
-                                        type="password"
-                                        class="form-control<?= isset($passwordErrors['new_password']) ? ' is-invalid' : '' ?>"
-                                        id="newPassword"
-                                        name="new_password"
-                                        required
-                                        minlength="8"
-                                        autocomplete="new-password"
-                                        placeholder="At least 8 characters"
-                                    >
+                                <?php if (!$isPasswordlessGoogle): ?>
+                                    <div class="mb-3">
+                                        <label for="currentPassword" class="form-label small fw-semibold">Current password</label>
+                                        <div class="input-group tc-input-group<?= isset($passwordErrors['current_password']) ? ' tc-input-group-invalid' : '' ?>">
+                                            <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                                <i class="bi bi-lock"></i>
+                                            </span>
+                                            <input
+                                                type="password"
+                                                class="form-control<?= isset($passwordErrors['current_password']) ? ' is-invalid' : '' ?>"
+                                                id="currentPassword"
+                                                name="current_password"
+                                                required
+                                                autocomplete="current-password"
+                                            >
+                                        </div>
+                                        <div class="invalid-feedback tc-field-error" id="currentPasswordError"><?= e($passwordErrors['current_password'] ?? '') ?></div>
+                                    </div>
+                                <?php else: ?>
+                                    <p class="small text-muted mb-3">
+                                        Add a password so you can also sign in with your email address or disconnect Google later.
+                                    </p>
+                                <?php endif; ?>
+
+                                <div class="mb-3">
+                                    <label for="newPassword" class="form-label small fw-semibold">New password</label>
+                                    <div class="input-group tc-input-group<?= isset($passwordErrors['new_password']) ? ' tc-input-group-invalid' : '' ?>">
+                                        <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                            <i class="bi bi-lock"></i>
+                                        </span>
+                                        <input
+                                            type="password"
+                                            class="form-control<?= isset($passwordErrors['new_password']) ? ' is-invalid' : '' ?>"
+                                            id="newPassword"
+                                            name="new_password"
+                                            required
+                                            minlength="8"
+                                            autocomplete="new-password"
+                                            placeholder="At least 8 characters"
+                                        >
+                                    </div>
+                                    <div class="invalid-feedback tc-field-error" id="newPasswordError"><?= e($passwordErrors['new_password'] ?? '') ?></div>
                                 </div>
-                                <div class="invalid-feedback tc-field-error" id="newPasswordError"><?= e($passwordErrors['new_password'] ?? '') ?></div>
-                            </div>
 
-                            <div class="mb-4">
-                                <label for="newPasswordConfirm" class="form-label small fw-semibold">Confirm new password</label>
-                                <div class="input-group tc-input-group<?= isset($passwordErrors['new_password_confirm']) ? ' tc-input-group-invalid' : '' ?>">
-                                    <span class="input-group-text tc-input-icon" aria-hidden="true">
-                                        <i class="bi bi-lock"></i>
-                                    </span>
-                                    <input
-                                        type="password"
-                                        class="form-control<?= isset($passwordErrors['new_password_confirm']) ? ' is-invalid' : '' ?>"
-                                        id="newPasswordConfirm"
-                                        name="new_password_confirm"
-                                        required
-                                        minlength="8"
-                                        autocomplete="new-password"
-                                        placeholder="Re-enter new password"
-                                    >
+                                <div class="mb-4">
+                                    <label for="newPasswordConfirm" class="form-label small fw-semibold">Confirm new password</label>
+                                    <div class="input-group tc-input-group<?= isset($passwordErrors['new_password_confirm']) ? ' tc-input-group-invalid' : '' ?>">
+                                        <span class="input-group-text tc-input-icon" aria-hidden="true">
+                                            <i class="bi bi-lock"></i>
+                                        </span>
+                                        <input
+                                            type="password"
+                                            class="form-control<?= isset($passwordErrors['new_password_confirm']) ? ' is-invalid' : '' ?>"
+                                            id="newPasswordConfirm"
+                                            name="new_password_confirm"
+                                            required
+                                            minlength="8"
+                                            autocomplete="new-password"
+                                            placeholder="Re-enter new password"
+                                        >
+                                    </div>
+                                    <div class="invalid-feedback tc-field-error" id="newPasswordConfirmError"><?= e($passwordErrors['new_password_confirm'] ?? '') ?></div>
                                 </div>
-                                <div class="invalid-feedback tc-field-error" id="newPasswordConfirmError"><?= e($passwordErrors['new_password_confirm'] ?? '') ?></div>
-                            </div>
 
-                            <button type="submit" class="btn btn-outline-primary w-100">Update password</button>
-                        </form>
+                                <button type="submit" class="btn btn-outline-primary w-100 tc-touch-target">
+                                    <?= $isPasswordlessGoogle ? 'Set password' : 'Update password' ?>
+                                </button>
+                            </form>
+                        <?php endif; ?>
                     </div>
                 </section>
             </div>
+
+            <!-- 4. Connected Accounts Card -->
+            <?php if ($googleEnabled || $googleIdentity !== null): ?>
+                <div class="col-12">
+                    <section class="card" aria-labelledby="connectedAccountsHeading">
+                        <div class="card-body p-4">
+                            <h2 id="connectedAccountsHeading" class="tc-section-serif h4 mb-3">Connected accounts</h2>
+
+                            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+                                <div class="d-flex align-items-start gap-3">
+                                    <span class="tc-icon-square" aria-hidden="true">
+                                        <i class="bi bi-google"></i>
+                                    </span>
+                                    <div>
+                                        <div class="fw-semibold">Google</div>
+                                        <?php if ($googleIdentity !== null): ?>
+                                            <div class="small text-muted">
+                                                <?= e((string) $googleIdentity['email']) ?>
+                                                <?php if (!empty($googleIdentity['created_at'])): ?>
+                                                    &middot; Connected <?= e(date('M j, Y', strtotime((string) $googleIdentity['created_at']))) ?>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php else: ?>
+                                            <div class="small text-muted">Not connected. Link Google for faster sign-in.</div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+
+                                <div class="flex-shrink-0">
+                                    <?php if ($googleIdentity !== null): ?>
+                                        <?php if ($hasPassword): ?>
+                                            <button type="button" class="btn btn-outline-danger tc-touch-target" id="googleDisconnectBtn">
+                                                Disconnect
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-outline-primary tc-touch-target" id="scrollToSetPasswordBtn">
+                                                Set a password first
+                                            </button>
+                                        <?php endif; ?>
+                                    <?php elseif ($googleEnabled): ?>
+                                        <button type="button" class="btn btn-outline-primary tc-touch-target" id="googleConnectBtn">
+                                            Connect
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <div id="connectedAccountFeedback" class="small mt-3 d-none" aria-live="polite"></div>
+                        </div>
+                    </section>
+                </div>
+            <?php endif; ?>
 
             <!-- 4. Appearance Card (Dark Mode Toggle Switch with Icon) -->
             <div class="col-12">

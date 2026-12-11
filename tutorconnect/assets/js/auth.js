@@ -373,4 +373,17 @@
             },
         });
     }
+
+    // Google Sign-In button loading state
+    document.querySelectorAll('[data-google-auth-btn="1"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (btn.classList.contains('is-loading')) return;
+            btn.classList.add('is-loading');
+            btn.setAttribute('aria-disabled', 'true');
+            const label = btn.querySelector('.tc-google-btn-label');
+            if (label) {
+                label.textContent = 'Redirecting to Google...';
+            }
+        });
+    });
 })();

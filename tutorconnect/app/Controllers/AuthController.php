@@ -32,6 +32,8 @@ class AuthController extends Controller
         Session::remove('_login_errors');
         $retryGoogle = (bool) Session::get('_auth_retry_google', false);
         Session::remove('_auth_retry_google');
+        $googleOnlyNotice = (bool) Session::get('_login_google_only', false);
+        Session::remove('_login_google_only');
         $next = $this->sanitizeNextPath((string) ($_GET['next'] ?? ''));
 
         $this->render('auth/login', [
@@ -39,6 +41,7 @@ class AuthController extends Controller
             'errors' => is_array($errors) ? $errors : [],
             'next' => $next,
             'retryGoogle' => $retryGoogle,
+            'googleOnlyNotice' => $googleOnlyNotice,
             'googleEnabled' => (new \App\Services\GoogleOAuth())->isEnabled(),
         ]);
     }
@@ -82,7 +85,19 @@ class AuthController extends Controller
             $userModel = new User();
             $user = $userModel->findByEmail($email);
 
-            if (!$user || !password_verify($password, $user['password_hash'])) {
+            if ($user && ($user['password_hash'] === null || $user['password_hash'] === '')) {
+                if ((new \App\Services\GoogleOAuth())->isEnabled()) {
+                    Session::set('_login_google_only', true);
+                    flash_old(['email' => $email]);
+                    flash('info', 'This account uses Google sign-in. Click "Continue with Google" below to log in.');
+                } else {
+                    flash_old(['email' => $email]);
+                    flash('error', 'Invalid email or password.');
+                }
+                $this->redirect($loginFailTarget);
+            }
+
+            if (!$user || !password_verify($password, (string) $user['password_hash'])) {
                 $throttle->recordFailure($email, $ip);
                 flash_old(['email' => $email]);
                 flash('error', 'Invalid email or password.');
@@ -124,6 +139,7 @@ class AuthController extends Controller
         $this->render('auth/signup', [
             'pageTitle' => 'Sign Up',
             'errors' => is_array($errors) ? $errors : [],
+            'googleEnabled' => (new \App\Services\GoogleOAuth())->isEnabled(),
         ]);
     }
 

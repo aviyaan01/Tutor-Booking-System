@@ -106,6 +106,7 @@ $router->post('/admin/ai/test', 'AdminController@apiAiTest');
 $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
     $router->post('/profile/google/link-start', 'GoogleAuthController@apiProfileLinkStart');
+    $router->post('/profile/google/disconnect', 'ProfileController@apiGoogleDisconnect');
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->post('/ai/tutor-search', 'Api\TutorApiController@aiSearch');
     $router->post('/ai/improve-text', 'Api\AiController@improveText');

@@ -66,6 +66,17 @@ $next = (string) ($next ?? '');
                         </div>
                     <?php endif; ?>
 
+                    <?php if (!empty($googleOnlyNotice) && !empty($googleEnabled)): ?>
+                        <div class="alert tc-alert tc-alert-info mb-4" role="status" aria-live="polite">
+                            <i class="bi bi-google tc-alert-icon" aria-hidden="true"></i>
+                            <div class="tc-alert-body">
+                                <div class="fw-semibold mb-1">Google sign-in account</div>
+                                <p class="small mb-2">This account does not have a password yet. Sign in with Google to continue.</p>
+                                <?php $googleShowDivider = false; require dirname(__DIR__) . '/partials/google_button.php'; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
                     <?php if (!empty($errors)): ?>
                         <div class="alert tc-alert tc-alert-danger mb-4" role="alert">
                             <i class="bi bi-exclamation-circle-fill tc-alert-icon" aria-hidden="true"></i>
@@ -79,6 +90,8 @@ $next = (string) ($next ?? '');
                             </div>
                         </div>
                     <?php endif; ?>
+
+                    <?php if (empty($googleOnlyNotice)) { $googleShowDivider = true; require dirname(__DIR__) . '/partials/google_button.php'; } ?>
 
                     <form method="POST" action="<?= e(url('login')) ?>" id="loginForm" novalidate>
                         <?= csrf_field() ?>

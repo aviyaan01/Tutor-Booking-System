@@ -39,7 +39,14 @@ require dirname(__DIR__) . '/partials/page-header.php';
     </section>
 
     <section>
-        <h2 class="tc-section-serif h5 mb-2">5. Contact</h2>
+        <h2 class="tc-section-serif h5 mb-2">5. Google Sign-In</h2>
+        <p class="small text-body-secondary mb-0">
+            If you choose to continue with Google, TutorConnect receives only your name and verified email address and stores your Google account ID to link your sign-in.
+        </p>
+    </section>
+
+    <section>
+        <h2 class="tc-section-serif h5 mb-2">6. Contact</h2>
         <p class="small text-body-secondary mb-0">
             Questions about these terms? Reach out via our <a href="<?= e(url('contact')) ?>">Contact page</a>.
         </p>

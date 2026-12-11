@@ -402,6 +402,41 @@ try {
     $resProfOk = (new GoogleAuthController($oauthProfOk, $db))->processCallback(['state' => $qProfOk['state'], 'code' => 'c2'], $sProfOk, $testIp, $now);
     assertTrue($resProfOk['outcome'] === 'profile_linked' && $resProfOk['redirect'] === 'profile', 'Profile link connects Google without asking password');
     assertTrue($identityModel->findByProvider('google', $profSub) !== null, 'Profile link creates user_identities row');
+
+    // 16. Password-less Google user: cannot disconnect without password; set password requires recent auth (10 min); then disconnect works
+    $profCtrl = new \App\Controllers\ProfileController();
+    $resDiscNoPw = $profCtrl->processDisconnectGoogle($newUid, $db);
+    assertTrue(!$resDiscNoPw['ok'] && $resDiscNoPw['status'] === 422, 'Disconnect blocked when user has no password set');
+
+    $resSetPwStale = $profCtrl->processPasswordUpdate($newUid, [
+        'new_password' => 'NewPass123!',
+        'new_password_confirm' => 'NewPass123!',
+    ], false, $db);
+    assertTrue(!$resSetPwStale['ok'] && $resSetPwStale['mode'] === 'set_password', 'Password-less Set password requires recent auth within 10 minutes');
+
+    $resSetPwFresh = $profCtrl->processPasswordUpdate($newUid, [
+        'new_password' => 'NewPass123!',
+        'new_password_confirm' => 'NewPass123!',
+    ], true, $db);
+    assertTrue($resSetPwFresh['ok'] && $resSetPwFresh['mode'] === 'set_password', 'Password-less Set password succeeds with recent auth and no current_password');
+    assertTrue(password_verify('NewPass123!', (string) $userModel->getPasswordHash($newUid)), 'Set password persists valid password hash');
+
+    $resDiscOk = $profCtrl->processDisconnectGoogle($newUid, $db);
+    assertTrue($resDiscOk['ok'] && $resDiscOk['status'] === 200, 'Disconnect succeeds once password is set');
+    assertTrue($identityModel->findByProvider('google', $newSub) === null, 'Disconnect removes user_identities row');
+
+    // 17. Google button partial renders only when googleEnabled is true
+    $googleEnabled = false;
+    ob_start();
+    require dirname(__DIR__) . '/app/Views/partials/google_button.php';
+    $btnDisabledHtml = (string) ob_get_clean();
+    assertTrue(trim($btnDisabledHtml) === '', 'google_button partial renders nothing when disabled');
+
+    $googleEnabled = true;
+    ob_start();
+    require dirname(__DIR__) . '/app/Views/partials/google_button.php';
+    $btnEnabledHtml = (string) ob_get_clean();
+    assertTrue(str_contains($btnEnabledHtml, 'Continue with Google') && str_contains($btnEnabledHtml, 'tc-auth-or-divider'), 'google_button partial renders Continue with Google + divider when enabled');
 } finally {
     $db->prepare('DELETE FROM rate_limits WHERE rate_key = ?')->execute(['google:cb:ip:' . $testIp]);
     $db->prepare('DELETE FROM login_attempts WHERE email = ?')->execute([$localEmail]);

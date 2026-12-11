@@ -7,10 +7,16 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Database;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Models\User;
+use App\Models\UserIdentity;
+use App\Services\AuditLog;
 use App\Services\FileUploader;
+use App\Services\GoogleOAuth;
+use App\Services\Notifier;
+use PDO;
 
 class ProfileController extends Controller
 {
@@ -32,6 +38,15 @@ class ProfileController extends Controller
             $next = '';
         }
 
+        $userModel = new User();
+        $uid = (int) $user['id'];
+        $storedHash = $userModel->getPasswordHash($uid);
+        $hasPassword = $storedHash !== null && $storedHash !== '';
+        $authSource = $userModel->getAuthSource($uid);
+        $isPasswordlessGoogle = ($authSource === 'google' && !$hasPassword);
+        $googleIdentities = (new UserIdentity())->findByUser($uid, 'google');
+        $googleIdentity = $googleIdentities[0] ?? null;
+
         $this->render('profile/index', [
             'pageTitle' => 'My Profile',
             'user' => $user,
@@ -39,6 +54,12 @@ class ProfileController extends Controller
             'errors' => is_array($errors) ? $errors : [],
             'passwordErrors' => is_array($passwordErrors) ? $passwordErrors : [],
             'avatarErrors' => is_array($avatarErrors) ? $avatarErrors : [],
+            'googleEnabled' => (new GoogleOAuth())->isEnabled(),
+            'googleIdentity' => $googleIdentity,
+            'hasPassword' => $hasPassword,
+            'authSource' => $authSource,
+            'isPasswordlessGoogle' => $isPasswordlessGoogle,
+            'isRecentAuth' => Session::isRecentAuth(600),
         ]);
     }
 
@@ -100,10 +121,87 @@ class ProfileController extends Controller
         $user = $this->requireLogin(false);
         $this->requireCsrf(false);
 
-        $currentPassword = (string) ($_POST['current_password'] ?? '');
-        $newPassword = (string) ($_POST['new_password'] ?? '');
-        $confirmPassword = (string) ($_POST['new_password_confirm'] ?? '');
+        try {
+            $result = $this->processPasswordUpdate((int) $user['id'], $_POST, Session::isRecentAuth(600));
+            if (!$result['ok']) {
+                if (!empty($result['errors'])) {
+                    Session::set('_password_errors', $result['errors']);
+                }
+                flash('error', (string) $result['message']);
+                $this->redirect('profile');
+            }
 
+            Session::regenerate();
+            flash('success', (string) $result['message']);
+            $this->redirect('profile');
+        } catch (\Throwable $e) {
+            log_error('ProfileController::changePassword failed', $e);
+            flash('error', 'Something went wrong, please try again.');
+            $this->redirect('profile');
+        }
+    }
+
+    /**
+     * Testable password change / password-less Google "Set password" handler.
+     *
+     * @return array{ok: bool, message: string, errors: array, mode: string}
+     */
+    public function processPasswordUpdate(int $userId, array $post, bool $isRecentAuth, ?PDO $db = null): array
+    {
+        $pdo = $db ?? Database::getConnection();
+        $userModel = new User($pdo);
+        $storedHash = $userModel->getPasswordHash($userId);
+        $hasPassword = $storedHash !== null && $storedHash !== '';
+        $authSource = $userModel->getAuthSource($userId);
+        $isPasswordlessGoogle = ($authSource === 'google' && !$hasPassword);
+
+        $newPassword = (string) ($post['new_password'] ?? '');
+        $confirmPassword = (string) ($post['new_password_confirm'] ?? '');
+
+        if ($isPasswordlessGoogle) {
+            if (!$isRecentAuth) {
+                return [
+                    'ok' => false,
+                    'mode' => 'set_password',
+                    'message' => 'For your security, please sign in with Google again before setting a password.',
+                    'errors' => ['new_password' => 'Recent Google authentication (within 10 minutes) is required to set a password.'],
+                ];
+            }
+
+            $validator = new Validator();
+            $validator->validate([
+                'new_password' => $newPassword,
+                'new_password_confirm' => $confirmPassword,
+            ], [
+                'new_password' => 'required|min:8|max:255',
+                'new_password_confirm' => 'required|matches:new_password',
+            ]);
+
+            if ($validator->fails()) {
+                return [
+                    'ok' => false,
+                    'mode' => 'set_password',
+                    'message' => $validator->firstError() ?: 'Please fix the highlighted errors.',
+                    'errors' => $validator->errors(),
+                ];
+            }
+
+            $userModel->updatePassword($userId, password_hash($newPassword, PASSWORD_DEFAULT));
+            try {
+                (new Notifier($pdo))->notify($userId, 'A password has been added to your TutorConnect account.');
+            } catch (\Throwable $e) {
+                // Non-fatal
+            }
+
+            return [
+                'ok' => true,
+                'mode' => 'set_password',
+                'message' => 'Password set successfully. You can now also log in with email and password.',
+                'errors' => [],
+            ];
+        }
+
+        $currentPassword = (string) ($post['current_password'] ?? '');
         $validator = new Validator();
         $validator->validate([
             'current_password' => $currentPassword,
@@ -116,29 +214,92 @@ class ProfileController extends Controller
         ]);
 
         if ($validator->fails()) {
-            $this->failPasswordChange($validator->errors());
+            return [
+                'ok' => false,
+                'mode' => 'change_password',
+                'message' => $validator->firstError() ?: 'Please fix the highlighted errors.',
+                'errors' => $validator->errors(),
+            ];
+        }
+
+        if (!$hasPassword || !password_verify($currentPassword, (string) $storedHash)) {
+            $validator->addError('current_password', 'Current password is incorrect.');
+            return [
+                'ok' => false,
+                'mode' => 'change_password',
+                'message' => 'Current password is incorrect.',
+                'errors' => $validator->errors(),
+            ];
+        }
+
+        $userModel->updatePassword($userId, password_hash($newPassword, PASSWORD_DEFAULT));
+
+        return [
+            'ok' => true,
+            'mode' => 'change_password',
+            'message' => 'Password changed successfully.',
+            'errors' => [],
+        ];
+    }
+
+    /**
+     * POST /api/profile/google/disconnect — Disconnect Google account if user has a password set.
+     */
+    public function apiGoogleDisconnect(): void
+    {
+        $user = $this->requireLogin(true);
+        $this->requireCsrf(true);
+
+        $result = $this->processDisconnectGoogle((int) $user['id']);
+        $this->json($result['ok'], $result['message'], $result['data'], $result['status']);
+    }
+
+    /**
+     * @return array{ok: bool, status: int, message: string, data: array}
+     */
+    public function processDisconnectGoogle(int $userId, ?PDO $db = null): array
+    {
+        $pdo = $db ?? Database::getConnection();
+        $userModel = new User($pdo);
+        $storedHash = $userModel->getPasswordHash($userId);
+
+        if ($storedHash === null || $storedHash === '') {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'message' => 'Please set a password first before disconnecting your Google account.',
+                'data' => ['error_code' => 'password_required'],
+            ];
+        }
+
+        $deleted = (new UserIdentity($pdo))->delete($userId, 'google');
+        if (!$deleted) {
+            return [
+                'ok' => false,
+                'status' => 404,
+                'message' => 'No connected Google account found.',
+                'data' => ['error_code' => 'not_connected'],
+            ];
         }
 
         try {
-            $userModel = new User();
-            $storedHash = $userModel->getPasswordHash((int) $user['id']);
-
-            if (!$storedHash || !password_verify($currentPassword, $storedHash)) {
-                $validator->addError('current_password', 'Current password is incorrect.');
-                $this->failPasswordChange($validator->errors());
-            }
-
-            $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
-            $userModel->updatePassword((int) $user['id'], $newHash);
-            Session::regenerate();
-
-            flash('success', 'Password changed successfully.');
-            $this->redirect('profile');
+            (new Notifier($pdo))->notify($userId, 'Your Google account has been disconnected from your TutorConnect profile.');
         } catch (\Throwable $e) {
-            log_error('ProfileController::changePassword failed', $e);
-            flash('error', 'Something went wrong, please try again.');
-            $this->redirect('profile');
+            // Non-fatal
         }
+
+        try {
+            (new AuditLog($pdo))->log($userId, 'google_unlink', 'user', $userId, 'Disconnected Google account from profile');
+        } catch (\Throwable $e) {
+            // Non-fatal
+        }
+
+        return [
+            'ok' => true,
+            'status' => 200,
+            'message' => 'Google account disconnected.',
+            'data' => [],
+        ];
     }
 
     public function uploadAvatar(): void

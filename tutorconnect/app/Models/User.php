@@ -40,6 +40,16 @@ class User extends Model
         return $row ?: null;
     }
 
+    public function getAuthSource(int $id): string
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT auth_source FROM users WHERE id = ? LIMIT 1'
+        );
+        $stmt->execute([$id]);
+        $val = $stmt->fetchColumn();
+        return $val === 'google' ? 'google' : 'password';
+    }
+
     public function create(string $name, string $email, string $passwordHash, string $role = 'student'): int
     {
         if (!in_array($role, self::ALLOWED_ROLES, true)) {
