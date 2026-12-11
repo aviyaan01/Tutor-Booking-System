@@ -48,7 +48,7 @@ $makeInitials = static function (string $name): string {
             </h1>
 
             <p class="tc-home-hero-subtext mb-4">
-                Compare subject, price and real reviews. Pick an open slot and get confirmed in minutes.
+                Compare verified tutors, pick a monthly plan, and lock your weekly schedule in minutes.
             </p>
 
             <!-- Search mode switcher: Quick search vs Describe what you need (AI) -->
@@ -387,7 +387,7 @@ $makeInitials = static function (string $name): string {
         <div>
             <span class="tc-eyebrow mb-1">Recorded courses</span>
             <h2 id="popularCoursesHeading" class="tc-home-section-title mb-1">Popular courses</h2>
-            <p class="text-muted mb-0">Self-paced video courses crafted by verified tutors.</p>
+            <p class="text-muted mb-0">Learn at your own pace with verified tutors.</p>
         </div>
         <a href="<?= e(url('courses')) ?>" class="btn btn-outline-primary btn-sm">
             Explore all courses <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
@@ -508,8 +508,8 @@ $makeInitials = static function (string $name): string {
 <section id="how-it-works" class="tc-home-section tc-anchor-target tc-reveal" aria-labelledby="howItWorksHeading">
     <div class="mb-4">
         <span class="tc-eyebrow mb-1">How it works</span>
-        <h2 id="howItWorksHeading" class="tc-home-section-title mb-1">Book a session in three simple steps</h2>
-        <p class="text-muted mb-0">No back-and-forth messages. Pick an open slot and get confirmed fast.</p>
+        <h2 id="howItWorksHeading" class="tc-home-section-title mb-1">Start learning in three simple steps</h2>
+        <p class="text-muted mb-0">Pick a tutor, choose your weekly times, and start learning.</p>
     </div>
 
     <div class="row g-4">
@@ -520,8 +520,8 @@ $makeInitials = static function (string $name): string {
                         <span class="tc-icon-square" aria-hidden="true"><i class="bi bi-search"></i></span>
                         <span class="tc-step-num" aria-hidden="true">01</span>
                     </div>
-                    <h3 class="tc-card-title mb-2">Search</h3>
-                    <p class="small text-muted mb-0">Filter verified tutors by subject, monthly plan price, rating, and online or in-person preference.</p>
+                    <h3 class="tc-card-title mb-2">Find a tutor</h3>
+                    <p class="small text-muted mb-0">Filter by subject, monthly price, rating, and online or in-person classes.</p>
                 </div>
             </div>
         </div>
@@ -533,8 +533,8 @@ $makeInitials = static function (string $name): string {
                         <span class="tc-icon-square" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
                         <span class="tc-step-num" aria-hidden="true">02</span>
                     </div>
-                    <h3 class="tc-card-title mb-2">Book</h3>
-                    <p class="small text-muted mb-0">Choose an open time slot directly from the tutor's live calendar with zero double-booking risk.</p>
+                    <h3 class="tc-card-title mb-2">Pick your schedule</h3>
+                    <p class="small text-muted mb-0">Choose your weekly days and open times with no double-booking.</p>
                 </div>
             </div>
         </div>
@@ -546,8 +546,8 @@ $makeInitials = static function (string $name): string {
                         <span class="tc-icon-square" aria-hidden="true"><i class="bi bi-mortarboard"></i></span>
                         <span class="tc-step-num" aria-hidden="true">03</span>
                     </div>
-                    <h3 class="tc-card-title mb-2">Learn and review</h3>
-                    <p class="small text-muted mb-0">Join your confirmed session online or in person, then leave an honest review after class.</p>
+                    <h3 class="tc-card-title mb-2">Learn &amp; review</h3>
+                    <p class="small text-muted mb-0">Join online or in person, then leave a review after class.</p>
                 </div>
             </div>
         </div>
@@ -559,7 +559,7 @@ $makeInitials = static function (string $name): string {
     <div class="mb-4">
         <span class="tc-eyebrow mb-1">Built for trust</span>
         <h2 id="trustHeading" class="tc-home-section-title mb-1">Why students trust us</h2>
-        <p class="text-muted mb-0">Every workflow is backed by real verification, locking, and preview safeguards.</p>
+        <p class="text-muted mb-0">Checked tutors, clear monthly pricing, and protected time slots.</p>
     </div>
 
     <div class="row g-3 g-lg-4">
@@ -570,7 +570,7 @@ $makeInitials = static function (string $name): string {
                         <i class="bi bi-patch-check"></i>
                     </span>
                     <h3 class="tc-benefit-title mb-1">Verified tutors</h3>
-                    <p class="small text-muted mb-0">Email, phone OTP, and institution proof are checked before a tutor appears in search.</p>
+                    <p class="small text-muted mb-0">Every tutor confirms their email, phone, and university ID before joining.</p>
                 </div>
             </div>
         </div>
@@ -582,7 +582,7 @@ $makeInitials = static function (string $name): string {
                         <i class="bi bi-shield-check"></i>
                     </span>
                     <h3 class="tc-benefit-title mb-1">No double booking</h3>
-                    <p class="small text-muted mb-0">Database-level slot locking guarantees every open time slot can only be booked once.</p>
+                    <p class="small text-muted mb-0">Once you book a time slot, nobody else can take it.</p>
                 </div>
             </div>
         </div>
@@ -593,8 +593,8 @@ $makeInitials = static function (string $name): string {
                     <span class="tc-icon-square tc-icon-square-sm mb-3" aria-hidden="true">
                         <i class="bi bi-credit-card-2-front"></i>
                     </span>
-                    <h3 class="tc-benefit-title mb-1">Protected checkout &amp; receipts</h3>
-                    <p class="small text-muted mb-0">Server-priced checkout with idempotent enrollment records and instant downloadable receipts.</p>
+                    <h3 class="tc-benefit-title mb-1">Clear checkout &amp; receipts</h3>
+                    <p class="small text-muted mb-0">Upfront monthly pricing with instant receipts after checkout.</p>
                 </div>
             </div>
         </div>
@@ -606,7 +606,7 @@ $makeInitials = static function (string $name): string {
                         <i class="bi bi-play-circle"></i>
                     </span>
                     <h3 class="tc-benefit-title mb-1">Free preview lessons</h3>
-                    <p class="small text-muted mb-0">Watch free preview videos right on the course page before you decide to enroll.</p>
+                    <p class="small text-muted mb-0">Watch free sample lessons before you decide to enroll in a course.</p>
                 </div>
             </div>
         </div>
@@ -619,7 +619,7 @@ $makeInitials = static function (string $name): string {
         <div>
             <span class="tc-eyebrow mb-1">Questions &amp; answers</span>
             <h2 id="homeFaqHeading" class="tc-home-section-title mb-1">Frequently asked questions</h2>
-            <p class="text-muted mb-0">Quick answers about monthly plans, verification, and recorded courses.</p>
+            <p class="text-muted mb-0">Quick answers about monthly plans, verification, and courses.</p>
         </div>
         <a href="<?= e(url('faq')) ?>" class="btn btn-outline-primary btn-sm tc-touch-btn d-inline-flex align-items-center">
             <span>View all FAQs</span>
@@ -636,7 +636,7 @@ $makeInitials = static function (string $name): string {
             </h3>
             <div id="faqBody1" class="accordion-collapse collapse show" aria-labelledby="faqHead1" data-bs-parent="#homeFaqAccordion">
                 <div class="accordion-body tc-faq-body">
-                    Verified tutors offer 12-class and 15-class monthly plans. Pick your plan, choose 2–5 weekly days and open times, review all generated dates (within 42 days), and confirm at checkout.
+                    Tutors offer 12-class and 15-class monthly plans. Choose your plan, pick your weekly days and open times, preview your class dates, and confirm at checkout.
                 </div>
             </div>
         </div>
@@ -644,12 +644,12 @@ $makeInitials = static function (string $name): string {
         <div class="accordion-item tc-faq-item">
             <h3 class="accordion-header" id="faqHead2">
                 <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody2" aria-expanded="false" aria-controls="faqBody2">
-                    How are tutors verified on TutorConnect?
+                    How are tutors verified?
                 </button>
             </h3>
             <div id="faqBody2" class="accordion-collapse collapse" aria-labelledby="faqHead2" data-bs-parent="#homeFaqAccordion">
                 <div class="accordion-body tc-faq-body">
-                    Every tutor verifies their email address, confirms their phone number via a 6-digit OTP, and proves their institution affiliation via an institutional email domain or admin-reviewed ID document.
+                    Every tutor verifies their email, phone number, and university ID before appearing in public search.
                 </div>
             </div>
         </div>
@@ -657,12 +657,12 @@ $makeInitials = static function (string $name): string {
         <div class="accordion-item tc-faq-item">
             <h3 class="accordion-header" id="faqHead3">
                 <button class="accordion-button tc-faq-btn collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqBody3" aria-expanded="false" aria-controls="faqBody3">
-                    How does TutorConnect prevent double booking?
+                    Can I ask a tutor questions before booking?
                 </button>
             </h3>
             <div id="faqBody3" class="accordion-collapse collapse" aria-labelledby="faqHead3" data-bs-parent="#homeFaqAccordion">
                 <div class="accordion-body tc-faq-body">
-                    All sessions in a monthly plan are locked inside a single database transaction with a unique active-slot constraint, so two students can never book the same time slot.
+                    Yes! Click <strong>Message tutor</strong> on any tutor profile to ask about their teaching style or schedule before you subscribe.
                 </div>
             </div>
         </div>

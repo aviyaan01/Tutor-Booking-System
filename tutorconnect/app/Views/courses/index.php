@@ -25,7 +25,7 @@ $initialPage = max(1, (int) ($filters['page'] ?? 1));
 
 $headerEyebrow = 'Recorded courses';
 $headerTitle = 'Learn at your own pace';
-$headerSubtitle = 'Explore curated video courses created by verified university tutors—free and paid.';
+$headerSubtitle = 'Self-paced video courses from verified tutors—free and paid.';
 require dirname(__DIR__) . '/partials/page-header.php';
 ?>
 

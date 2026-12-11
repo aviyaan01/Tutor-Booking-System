@@ -1,7 +1,7 @@
 <?php
 $headerEyebrow = 'Help center';
 $headerTitle = 'Frequently asked questions';
-$headerSubtitle = 'Everything you need to know about monthly plans, tutor verification, rescheduling, messaging, and recorded courses.';
+$headerSubtitle = 'Quick, plain answers about monthly plans, verification, and courses.';
 $headerActionLabel = 'Contact support';
 $headerActionUrl = url('contact');
 $headerActionClass = 'btn btn-primary';
@@ -11,35 +11,35 @@ require dirname(__DIR__) . '/partials/page-header.php';
 $faqs = [
     [
         'q' => 'How do monthly tutoring plans work?',
-        'a' => 'Verified tutors offer 12-class and 15-class monthly plans (30, 45, 60, or 90 minutes per class). You pick a plan, choose 2 to 5 weekly days with open GMT+6 start times, select a start date, and review all generated dates (within a 42-day span) before confirming at checkout.',
+        'a' => 'Tutors offer 12-class and 15-class monthly plans (30, 45, 60, or 90 minutes per class). Pick a plan, choose 2–5 weekly days and open times, review your class dates (within 42 days), and confirm at checkout.',
     ],
     [
-        'q' => 'How are tutors verified on TutorConnect?',
-        'a' => 'Every tutor verifies their email address, confirms their phone number via a 6-digit OTP, and proves their institution affiliation either through a matching institutional email domain or an admin-reviewed ID document.',
+        'q' => 'How are tutors verified?',
+        'a' => 'Every tutor confirms their email, phone number, and university ID before appearing in public search.',
     ],
     [
-        'q' => 'How does TutorConnect prevent double booking?',
-        'a' => 'When you reserve a monthly plan or trial slot, the server locks the tutor schedule inside a single database transaction with a unique active-slot constraint. If even one date conflicts, the entire reservation rolls back and tells you exactly which dates are unavailable.',
+        'q' => 'How do you prevent double booking?',
+        'a' => 'When you book a monthly plan, all of your class times are reserved together. If any date is already taken, we show you right away so you can pick another time.',
     ],
     [
         'q' => 'Can I message a tutor before subscribing?',
-        'a' => 'Yes. Click "Message tutor" on any tutor profile to send up to 3 pre-sales questions about their schedule or teaching style. Once the tutor replies — or once you subscribe — you can message freely.',
+        'a' => 'Yes. Click "Message tutor" on any tutor profile to send up to 3 questions about their schedule or teaching style. Once they reply—or once you subscribe—you can chat freely.',
     ],
     [
         'q' => 'Can I reschedule or cancel a monthly plan?',
-        'a' => 'Yes. Students or tutors can reschedule up to 2 classes per subscription at least 12 hours before class start time, to another open time inside the subscription period. Active subscriptions can also be cancelled with a reason, releasing all remaining slots.',
+        'a' => 'Yes. You can reschedule up to 2 classes per subscription at least 12 hours before class starts, to another open time within your plan dates. You can also cancel an active plan anytime and reopen the remaining slots.',
     ],
     [
         'q' => 'Can I book both online and in-person sessions?',
-        'a' => 'Yes. Online sessions automatically generate a private Jitsi meeting link once confirmed, while in-person tutors list the teaching areas and safe venue types (campus, library, or public places) they serve.',
+        'a' => 'Yes. Online classes include a private Jitsi video link after confirmation, while in-person tutors list the areas and public venues (like a campus or library) they teach in.',
     ],
     [
-        'q' => 'How do recorded courses, preview lessons, and certificates work?',
-        'a' => 'Verified tutors publish self-paced video courses reviewed by admins. Any lesson marked as a free preview can be watched before enrolling. Once you complete 100% of lessons, TutorConnect automatically issues a verifiable completion certificate.',
+        'q' => 'How do recorded courses and certificates work?',
+        'a' => 'Watch any free preview lesson before enrolling. When you finish all lessons in a course, you automatically get a verifiable completion certificate.',
     ],
     [
-        'q' => 'How is pricing verified and card data protected at checkout?',
-        'a' => 'All monthly plan and course prices are read directly from the server database inside an atomic transaction, and card input fields are never transmitted to or stored on TutorConnect servers.',
+        'q' => 'Is my payment and card information safe?',
+        'a' => 'Prices are always checked on our server at checkout, and your card details are never stored.',
     ],
 ];
 ?>

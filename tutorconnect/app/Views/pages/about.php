@@ -1,7 +1,7 @@
 <?php
 $headerEyebrow = 'About us';
 $headerTitle = 'About TutorConnect';
-$headerSubtitle = 'Connecting students with verified university tutors for structured monthly learning and self-paced recorded courses.';
+$headerSubtitle = 'Verified university tutors, clear monthly plans, and self-paced courses in one place.';
 $headerActionLabel = 'Find a tutor';
 $headerActionUrl = url('tutors');
 $headerActionClass = 'btn btn-primary';
@@ -14,33 +14,33 @@ require dirname(__DIR__) . '/partials/page-header.php';
         <section class="tc-card p-4 p-md-5 h-100">
             <h2 class="tc-section-serif h4 mb-3">Why we built TutorConnect</h2>
             <p class="text-body-secondary">
-                Finding a dependable tutor in Bangladesh often means sorting through unverified listings, double-booked schedules, and unclear pricing. TutorConnect brings verification, transparent monthly plans, and conflict-free scheduling into one place.
+                Finding a reliable tutor shouldn't mean guessing who is real or chasing schedules over endless chats. TutorConnect brings verified tutors, clear monthly plans, and conflict-free booking into one simple place.
             </p>
             <p class="text-body-secondary mb-0">
-                Students can ask up to 3 pre-sales questions before subscribing, choose a structured 12 or 15 class monthly plan across their preferred weekly days, and supplement live lessons with self-paced recorded courses and completion certificates.
+                Message a tutor with questions first, pick a 12-class or 15-class monthly plan that fits your week, and learn with recorded video courses anytime.
             </p>
         </section>
     </div>
 
     <div class="col-12 col-lg-5">
         <section class="tc-card p-4 p-md-5 h-100">
-            <h2 class="tc-section-serif h4 mb-3">Built on real safeguards</h2>
+            <h2 class="tc-section-serif h4 mb-3">What makes it reliable</h2>
             <ul class="list-unstyled vstack gap-3 mb-0 small">
                 <li class="d-flex align-items-start gap-2">
                     <i class="bi bi-patch-check-fill text-primary mt-1" aria-hidden="true"></i>
-                    <span><strong>Multi-step tutor verification:</strong> Email, 6-digit phone OTP, and institution email or admin-reviewed ID proof.</span>
+                    <span><strong>Verified tutors:</strong> Email, phone, and university ID checked before going live.</span>
                 </li>
                 <li class="d-flex align-items-start gap-2">
                     <i class="bi bi-calendar-check-fill text-primary mt-1" aria-hidden="true"></i>
-                    <span><strong>Conflict-free monthly plans:</strong> All 12 or 15 sessions are reserved atomically in one database transaction.</span>
+                    <span><strong>Reserved class times:</strong> Your monthly schedule is locked so no one else can book it.</span>
                 </li>
                 <li class="d-flex align-items-start gap-2">
                     <i class="bi bi-chat-dots-fill text-primary mt-1" aria-hidden="true"></i>
-                    <span><strong>Direct messaging:</strong> Ask pre-sales questions before subscribing and coordinate schedules safely inside the app.</span>
+                    <span><strong>Direct chat:</strong> Ask questions before subscribing and stay in touch inside the app.</span>
                 </li>
                 <li class="d-flex align-items-start gap-2">
                     <i class="bi bi-play-circle-fill text-primary mt-1" aria-hidden="true"></i>
-                    <span><strong>Recorded courses:</strong> Watch free preview lessons, track completion, and earn verifiable certificates.</span>
+                    <span><strong>Recorded courses:</strong> Free preview lessons and completion certificates.</span>
                 </li>
             </ul>
         </section>
