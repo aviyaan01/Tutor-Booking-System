@@ -1625,49 +1625,68 @@ try {
         $skipped++;
         echo "[SKIP] Schema tables not found in configured database. Import sql/schema.sql and sql/seed.sql to run DB tests.\n";
     } else {
-        // Pick a future Monday (day_of_week = 1) where tutor #2 (Dr. Maya Rahman) has 09:00-12:00 availability.
-        $futureMonday = (new DateTimeImmutable('next monday +14 days'))->format('Y-m-d');
-        $service = new BookingService($pdo, 60);
+        $tutorRow = $pdo->query("SELECT u.id FROM users u INNER JOIN tutor_profiles tp ON tp.user_id = u.id WHERE u.role = 'tutor' AND u.status = 'active' AND tp.verified = 1 LIMIT 1")->fetch();
+        $studentRows = $pdo->query("SELECT id FROM users WHERE role = 'student' AND status = 'active' ORDER BY id ASC LIMIT 2")->fetchAll();
 
-        // Clean any leftover test bookings on that test date first.
-        $pdo->prepare('DELETE FROM bookings WHERE booking_date = ? AND student_id IN (6, 7) AND tutor_id = 2')->execute([$futureMonday]);
+        if (!$tutorRow || count($studentRows) < 2) {
+            $skipped++;
+            echo "[SKIP] Need 1 active verified tutor and 2 active students in DB to run conflict tests.\n";
+        } else {
+            $dbTutorId = (int) $tutorRow['id'];
+            $studentA = (int) $studentRows[0]['id'];
+            $studentB = (int) $studentRows[1]['id'];
 
-        // Test A: Available slots include 09:00
-        $slotsBefore = $service->getAvailableSlots(2, $futureMonday);
-        $slot09 = array_values(array_filter($slotsBefore, static fn($s) => $s['start_time'] === '09:00'));
-        assertTrue(!empty($slot09) && $slot09[0]['available'] === true, 'Tutor #2 has open 09:00 slot on future Monday');
+            $futureStart = (new DateTimeImmutable('next monday +14 days 09:00:00'))->format('Y-m-d H:i:s');
+            $futureEnd = (new DateTimeImmutable('next monday +14 days 10:00:00'))->format('Y-m-d H:i:s');
 
-        // Test B: Student #6 books 09:00
-        $res1 = $service->createBooking(6, 2, 1, $futureMonday, '09:00', 'online', 'Automated test booking');
-        assertTrue($res1['ok'] === true && $res1['status'] === 201, 'Student #6 successfully books 09:00 slot');
-
-        // Test C: Student #7 attempts to double-book same tutor/date/slot -> 409 Conflict
-        $res2 = $service->createBooking(7, 2, 1, $futureMonday, '09:00', 'online', 'Double booking attempt');
-        assertTrue($res2['ok'] === false && $res2['status'] === 409, 'Double booking same tutor slot is rejected with 409 Conflict');
-
-        // Test D: Direct SQL bypass attempt triggers UNIQUE KEY uniq_tutor_slot_active (SQLSTATE 23000)
-        $dbConstraintTriggered = false;
-        try {
-            $stmt = $pdo->prepare(
-                'INSERT INTO bookings (student_id, tutor_id, subject_id, booking_date, start_time, end_time, mode, hourly_rate, status, active_lock)
-                 VALUES (7, 2, 1, ?, "09:00:00", "10:00:00", "online", 45.00, "pending", 1)'
+            $slotInsert = $pdo->prepare(
+                "INSERT INTO availability_slots (tutor_id, start_time, end_time, status) VALUES (?, ?, ?, 'open')"
             );
-            $stmt->execute([$futureMonday]);
-        } catch (PDOException $e) {
-            $dbConstraintTriggered = ((string) $e->getCode() === '23000');
+            $slotInsert->execute([$dbTutorId, $futureStart, $futureEnd]);
+            $testSlotId = (int) $pdo->lastInsertId();
+
+            $service = new BookingService($pdo);
+
+            try {
+                // Test A: Student A books open slot
+                $book1 = $service->book($studentA, $testSlotId);
+                $booking1Id = (int) ($book1['id'] ?? 0);
+                assertTrue($booking1Id > 0 && ($book1['status'] ?? '') === 'pending', 'Student A successfully books open slot');
+
+                // Test B: Student B double-book attempt -> 409 Conflict
+                $conflictCode = 0;
+                try {
+                    $service->book($studentB, $testSlotId);
+                } catch (RuntimeException $re) {
+                    $conflictCode = (int) $re->getCode();
+                }
+                assertTrue($conflictCode === 409, 'Double booking same slot is rejected with 409 Conflict');
+
+                // Test C: Direct SQL bypass attempt triggers UNIQUE active_slot_id (SQLSTATE 23000)
+                $dbConstraintTriggered = false;
+                try {
+                    $stmt = $pdo->prepare(
+                        "INSERT INTO bookings (student_id, tutor_id, slot_id, status, price, active_slot_id)
+                         VALUES (?, ?, ?, 'pending', 500.00, ?)"
+                    );
+                    $stmt->execute([$studentB, $dbTutorId, $testSlotId, $testSlotId]);
+                } catch (PDOException $e) {
+                    $dbConstraintTriggered = ((string) $e->getCode() === '23000');
+                }
+                assertTrue($dbConstraintTriggered, 'MySQL UNIQUE active_slot_id prevents duplicate active booking at DB level');
+
+                // Test D: Cancel booking releases active_slot_id and allows Student B to book
+                $cancelled = $service->cancel($booking1Id, $studentA);
+                assertTrue(($cancelled['status'] ?? '') === 'cancelled', 'Student A cancels booking');
+
+                $book2 = $service->book($studentB, $testSlotId);
+                $booking2Id = (int) ($book2['id'] ?? 0);
+                assertTrue($booking2Id > 0, 'Student B can book slot after cancellation freed active_slot_id');
+            } finally {
+                $pdo->prepare('DELETE FROM bookings WHERE slot_id = ?')->execute([$testSlotId]);
+                $pdo->prepare('DELETE FROM availability_slots WHERE id = ?')->execute([$testSlotId]);
+            }
         }
-        assertTrue($dbConstraintTriggered, 'MySQL UNIQUE KEY uniq_tutor_slot_active prevents duplicate active slot at DB level');
-
-        // Test E: Cancel booking releases active_lock and allows re-booking
-        $bookingId = (int) $res1['data']['booking_id'];
-        $cancelRes = $service->cancelByStudent($bookingId, 6);
-        assertTrue($cancelRes['ok'] === true, 'Student #6 cancels booking');
-
-        $res3 = $service->createBooking(7, 2, 1, $futureMonday, '09:00', 'online', 'Re-book after cancel');
-        assertTrue($res3['ok'] === true && $res3['status'] === 201, 'Student #7 can book slot after cancellation freed active_lock');
-
-        // Cleanup test records
-        $pdo->prepare('DELETE FROM bookings WHERE booking_date = ? AND student_id IN (6, 7) AND tutor_id = 2')->execute([$futureMonday]);
     }
 } catch (Throwable $e) {
     $skipped++;
