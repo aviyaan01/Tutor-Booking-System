@@ -48,6 +48,10 @@ $router->post('/reset-password/{token}', 'AuthController@resetPassword');
 $router->post('/logout', 'AuthController@logout');
 $router->get('/auth/google', 'GoogleAuthController@start');
 $router->get('/auth/google/callback', 'GoogleAuthController@callback');
+$router->get('/auth/google/complete', 'GoogleAuthController@showComplete');
+$router->post('/auth/google/complete', 'GoogleAuthController@submitComplete');
+$router->get('/auth/google/link', 'GoogleAuthController@showLink');
+$router->post('/auth/google/link', 'GoogleAuthController@submitLink');
 
 // Student, Tutor & Admin dashboards & profile
 $router->get('/profile', 'ProfileController@show');
@@ -101,6 +105,7 @@ $router->post('/admin/ai/test', 'AdminController@apiAiTest');
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {
     $router->post('/profile/dark-mode', 'ProfileController@apiDarkMode');
+    $router->post('/profile/google/link-start', 'GoogleAuthController@apiProfileLinkStart');
     $router->get('/tutors', 'Api\TutorApiController@index');
     $router->post('/ai/tutor-search', 'Api\TutorApiController@aiSearch');
     $router->post('/ai/improve-text', 'Api\AiController@improveText');

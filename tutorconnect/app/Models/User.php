@@ -61,6 +61,29 @@ class User extends Model
         return (int) $this->db()->lastInsertId();
     }
 
+    /**
+     * Create a Google-authenticated user (student or tutor only; never admin).
+     * Sets password_hash = NULL, auth_source = 'google', and email_verified_at = UTC_TIMESTAMP().
+     */
+    public function createWithGoogle(string $name, string $email, string $role = 'student'): int
+    {
+        if (!in_array($role, ['student', 'tutor'], true)) {
+            throw new InvalidArgumentException('Invalid user role for Google signup.');
+        }
+
+        $stmt = $this->db()->prepare(
+            "INSERT INTO users (name, email, password_hash, auth_source, email_verified_at, role, status)
+             VALUES (?, ?, NULL, 'google', UTC_TIMESTAMP(), ?, 'active')"
+        );
+        $stmt->execute([
+            trim($name),
+            strtolower(trim($email)),
+            $role,
+        ]);
+
+        return (int) $this->db()->lastInsertId();
+    }
+
     public function emailExists(string $email, ?int $ignoreId = null): bool
     {
         $normalized = strtolower(trim($email));

@@ -240,10 +240,175 @@ try {
     $sLimit = [];
     $resLimit = $ctrlBase->processCallback(['error' => 'access_denied'], $sLimit, $testIp, $now);
     assertTrue($resLimit['outcome'] === 'rate_limited' && $resLimit['redirect'] === 'login', 'Rate limit blocks >10 callbacks/min per IP');
+
+    // Clear rate limits for remaining flow tests
+    $db->prepare('DELETE FROM rate_limits WHERE rate_key = ?')->execute(['google:cb:ip:' . $testIp]);
+
+    // 9. Complete signup: expired pending claims rejected and deleted
+    $sCompExp = [
+        '_google_pending_signup' => [
+            'sub' => 'sub_exp_' . $suffix,
+            'email' => "gflow_exp_{$suffix}@example.test",
+            'name' => 'Expired User',
+            'next' => '',
+            'expires_at' => $now - 1,
+        ],
+    ];
+    $resCompExp = $ctrlBase->processComplete(['name' => 'Expired User', 'role' => 'student', 'accept_terms' => '1'], $sCompExp, $now);
+    assertTrue($resCompExp['outcome'] === 'expired' && !isset($sCompExp['_google_pending_signup']), 'Complete signup rejects expired claims and deletes them');
+
+    // 10. Complete signup: validation blocks admin role, missing terms, and tutor without 18+
+    $sCompVal = [
+        '_google_pending_signup' => [
+            'sub' => $newSub,
+            'email' => $newEmail,
+            'name' => 'New Google User',
+            'next' => '',
+            'expires_at' => $now + 900,
+        ],
+    ];
+    $resAdminRole = $ctrlBase->processComplete(['name' => 'New Google User', 'role' => 'admin', 'accept_terms' => '1'], $sCompVal, $now);
+    assertTrue($resAdminRole['outcome'] === 'validation_failed' && isset($resAdminRole['errors']['role']), 'Complete signup blocks admin role');
+
+    $resTutorNo18 = $ctrlBase->processComplete(['name' => 'New Google User', 'role' => 'tutor', 'accept_terms' => '1'], $sCompVal, $now);
+    assertTrue($resTutorNo18['outcome'] === 'validation_failed' && isset($resTutorNo18['errors']['is_adult_confirmed']), 'Complete signup requires 18+ for tutor');
+
+    $resNoTerms = $ctrlBase->processComplete(['name' => 'New Google User', 'role' => 'student'], $sCompVal, $now);
+    assertTrue($resNoTerms['outcome'] === 'validation_failed' && isset($resNoTerms['errors']['accept_terms']), 'Complete signup requires Terms/Privacy checkbox');
+
+    // 11. Complete signup: valid student creation (password_hash NULL, auth_source google, email_verified_at set, welcome notification, audit)
+    $resCompOk = $ctrlBase->processComplete([
+        'name' => 'New Google Student',
+        'role' => 'student',
+        'accept_terms' => '1',
+    ], $sCompVal, $now);
+    assertTrue($resCompOk['outcome'] === 'created' && $resCompOk['redirect'] === 'student/dashboard', 'Complete signup creates student and redirects to student/dashboard');
+    assertTrue(!isset($sCompVal['_google_pending_signup']), 'Complete signup deletes pending claims after use');
+    $newUid = (int) ($resCompOk['login_user']['id'] ?? 0);
+    $createdUserIds[] = $newUid;
+    $rowStmt = $db->prepare('SELECT password_hash, auth_source, email_verified_at, role FROM users WHERE id = ?');
+    $rowStmt->execute([$newUid]);
+    $uRow = $rowStmt->fetch();
+    assertTrue($uRow && $uRow['password_hash'] === null && $uRow['auth_source'] === 'google' && !empty($uRow['email_verified_at']), 'Google user has NULL password_hash, auth_source=google, email_verified_at set');
+    assertTrue($identityModel->findByProvider('google', $newSub) !== null, 'Complete signup creates user_identities row');
+
+    $notifStmt = $db->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ?');
+    $notifStmt->execute([$newUid]);
+    assertTrue((int) $notifStmt->fetchColumn() >= 1, 'Complete signup sends welcome notification');
+
+    // 12. Complete signup: valid tutor creation sets tutor_profiles.is_adult_confirmed=1 and does NOT auto-verify
+    $tutorEmail = "gflow_tutor_{$suffix}@example.test";
+    $tutorSub = "sub_tutor_{$suffix}";
+    $sCompTut = [
+        '_google_pending_signup' => [
+            'sub' => $tutorSub,
+            'email' => $tutorEmail,
+            'name' => 'New Google Tutor',
+            'next' => '',
+            'expires_at' => $now + 900,
+        ],
+    ];
+    $resCompTut = $ctrlBase->processComplete([
+        'name' => 'New Google Tutor',
+        'role' => 'tutor',
+        'is_adult_confirmed' => '1',
+        'accept_terms' => '1',
+    ], $sCompTut, $now);
+    assertTrue($resCompTut['outcome'] === 'created' && $resCompTut['redirect'] === 'tutor/dashboard', 'Complete signup creates tutor and redirects to tutor/dashboard');
+    $newTutId = (int) ($resCompTut['login_user']['id'] ?? 0);
+    $createdUserIds[] = $newTutId;
+    $tpStmt = $db->prepare('SELECT verified, is_adult_confirmed FROM tutor_profiles WHERE user_id = ?');
+    $tpStmt->execute([$newTutId]);
+    $tpRow = $tpStmt->fetch();
+    assertTrue($tpRow && (int) $tpRow['is_adult_confirmed'] === 1 && (int) $tpRow['verified'] === 0, 'Google tutor has is_adult_confirmed=1 and stays unverified (verified=0)');
+
+    // 13. Link existing local account: no-password account shows exact message
+    $sLinkNoPw = [
+        '_google_pending_link' => [
+            'sub' => 'sub_link_nopw_' . $suffix,
+            'email' => $newEmail,
+            'name' => 'New Google Student',
+            'target_user_id' => $newUid,
+            'next' => '',
+            'expires_at' => $now + 900,
+        ],
+    ];
+    $resNoPw = $ctrlBase->processLink(['password' => 'anything'], $sLinkNoPw, $testIp, $now);
+    assertTrue($resNoPw['outcome'] === 'no_password' && $resNoPw['flash_message'] === 'Use the sign-in method you used before', 'Link rejects account without password with clear message');
+
+    // 14. Link existing local account: wrong password throttled + correct password links & logs in
+    $db->prepare('DELETE FROM login_attempts WHERE email = ?')->execute([$localEmail]);
+    $sLinkLocal = [
+        '_google_pending_link' => [
+            'sub' => $localSub,
+            'email' => $localEmail,
+            'name' => 'Local Student',
+            'target_user_id' => $localUserId,
+            'next' => '',
+            'expires_at' => $now + 900,
+        ],
+    ];
+    $resWrongPw = $ctrlBase->processLink(['password' => 'WrongPassword!'], $sLinkLocal, $testIp, $now);
+    assertTrue($resWrongPw['outcome'] === 'wrong_password', 'Link rejects wrong password');
+    for ($i = 0; $i < 4; $i++) {
+        $ctrlBase->processLink(['password' => 'WrongPassword!'], $sLinkLocal, $testIp, $now);
+    }
+    $resThrottled = $ctrlBase->processLink(['password' => 'Pass1234!'], $sLinkLocal, $testIp, $now);
+    assertTrue($resThrottled['outcome'] === 'throttled', 'Link enforces LoginThrottle after 5 failures');
+    $db->prepare('DELETE FROM login_attempts WHERE email = ?')->execute([$localEmail]);
+
+    $resLinkOk = $ctrlBase->processLink(['password' => 'Pass1234!'], $sLinkLocal, $testIp, $now);
+    assertTrue($resLinkOk['outcome'] === 'linked' && (int) ($resLinkOk['login_user']['id'] ?? 0) === $localUserId, 'Link succeeds with correct password');
+    assertTrue(!isset($sLinkLocal['_google_pending_link']), 'Link deletes pending claims after use');
+    assertTrue($identityModel->findByProvider('google', $localSub) !== null, 'Link creates user_identities row');
+
+    // 15. Profile-initiated link: links without password, rejects conflict with different user
+    $profUserId = $userModel->create('Profile Link User', "gflow_prof_{$suffix}@example.test", password_hash('Pass1234!', PASSWORD_DEFAULT), 'student');
+    $createdUserIds[] = $profUserId;
+    $profSub = "sub_prof_{$suffix}";
+
+    // 15a. Conflict if sub already belongs to another user ($linkedSub belongs to $linkedUserId)
+    $sProfConflict = ['user' => ['id' => $profUserId, 'role' => 'student']];
+    $ctrlProfStart = new GoogleAuthController($makeOAuth(), $db);
+    $urlConflict = $ctrlProfStart->buildProfileLinkStartData($profUserId, $sProfConflict, $now);
+    parse_str((string) parse_url($urlConflict, PHP_URL_QUERY), $qConf);
+    $oauthConf = $makeOAuth([
+        'iss' => 'https://accounts.google.com',
+        'aud' => 'test-client-id.apps.googleusercontent.com',
+        'exp' => $now + 600,
+        'nonce' => $sProfConflict['_google_oauth']['nonce'],
+        'sub' => $linkedSub,
+        'email' => $linkedEmail,
+        'email_verified' => true,
+        'name' => 'Linked Student',
+    ]);
+    $resProfConf = (new GoogleAuthController($oauthConf, $db))->processCallback(['state' => $qConf['state'], 'code' => 'c1'], $sProfConflict, $testIp, $now);
+    assertTrue($resProfConf['outcome'] === 'profile_link_conflict' && $resProfConf['redirect'] === 'profile', 'Profile link rejects Google account linked to a different user');
+
+    // 15b. Valid profile link without password
+    $sProfOk = ['user' => ['id' => $profUserId, 'role' => 'student']];
+    $urlProfOk = $ctrlProfStart->buildProfileLinkStartData($profUserId, $sProfOk, $now);
+    parse_str((string) parse_url($urlProfOk, PHP_URL_QUERY), $qProfOk);
+    $oauthProfOk = $makeOAuth([
+        'iss' => 'https://accounts.google.com',
+        'aud' => 'test-client-id.apps.googleusercontent.com',
+        'exp' => $now + 600,
+        'nonce' => $sProfOk['_google_oauth']['nonce'],
+        'sub' => $profSub,
+        'email' => "gflow_prof_{$suffix}@example.test",
+        'email_verified' => true,
+        'name' => 'Profile Link User',
+    ]);
+    $resProfOk = (new GoogleAuthController($oauthProfOk, $db))->processCallback(['state' => $qProfOk['state'], 'code' => 'c2'], $sProfOk, $testIp, $now);
+    assertTrue($resProfOk['outcome'] === 'profile_linked' && $resProfOk['redirect'] === 'profile', 'Profile link connects Google without asking password');
+    assertTrue($identityModel->findByProvider('google', $profSub) !== null, 'Profile link creates user_identities row');
 } finally {
     $db->prepare('DELETE FROM rate_limits WHERE rate_key = ?')->execute(['google:cb:ip:' . $testIp]);
+    $db->prepare('DELETE FROM login_attempts WHERE email = ?')->execute([$localEmail]);
     foreach ($createdUserIds as $uid) {
+        $db->prepare('DELETE FROM notifications WHERE user_id = ?')->execute([$uid]);
         $db->prepare('DELETE FROM audit_logs WHERE admin_id = ?')->execute([$uid]);
+        $db->prepare('DELETE FROM tutor_profiles WHERE user_id = ?')->execute([$uid]);
         $db->prepare('DELETE FROM user_identities WHERE user_id = ?')->execute([$uid]);
         $db->prepare('DELETE FROM users WHERE id = ?')->execute([$uid]);
     }
