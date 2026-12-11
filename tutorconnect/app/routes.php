@@ -94,6 +94,7 @@ $router->get('/admin/coupons', 'CouponController@adminIndex');
 $router->get('/admin/messages', 'PageController@adminMessages');
 $router->post('/admin/messages/{id}/toggle-read', 'PageController@adminToggleRead');
 $router->get('/admin/ai', 'AdminController@aiStatus');
+$router->post('/admin/ai/test', 'AdminController@apiAiTest');
 
 // JSON API routes under /api prefix
 $router->group('/api', function (Router $router): void {

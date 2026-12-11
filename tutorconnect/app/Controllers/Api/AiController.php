@@ -15,8 +15,9 @@ class AiController extends Controller
      */
     public function improveText(): void
     {
+        $this->enableJsonFatalHandler('AI assistant is not available right now.');
         $tutor = $this->requireRole(['tutor'], true);
-        $body = $this->getJsonBody();
+        $body = $this->jsonBody();
 
         $field = trim((string) ($body['field'] ?? ''));
         $text = (string) ($body['text'] ?? '');

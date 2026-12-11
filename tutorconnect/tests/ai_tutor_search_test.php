@@ -219,7 +219,7 @@ try {
     searchCheck(
         'Disabled AI falls back to keyword search with friendly message',
         $resFallback['fallback'] === true
-        && $resFallback['fallback_message'] === 'AI is not available right now, showing keyword results'
+        && $resFallback['fallback_message'] === 'AI search is not available right now, showing keyword results'
         && ($resFallback['filters']['q'] ?? '') === 'Math'
     );
 } finally {

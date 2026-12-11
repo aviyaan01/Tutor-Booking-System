@@ -56,12 +56,13 @@ class TutorApiController extends Controller
      */
     public function aiSearch(): void
     {
+        $this->enableJsonFatalHandler('AI search is not available right now.');
         $user = auth();
         if ($user !== null && ($user['role'] ?? '') !== 'student') {
             $this->json(false, 'Only students or guests can use AI tutor search.', null, 403);
         }
 
-        $body = $this->getJsonBody();
+        $body = $this->jsonBody();
         $rawQuery = (string) ($body['query'] ?? ($_POST['query'] ?? ''));
         $overrides = isset($body['filters']) && is_array($body['filters']) ? $body['filters'] : null;
 

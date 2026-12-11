@@ -138,6 +138,35 @@ class Controller
     }
 
     /**
+     * Ensure even fatal PHP errors on JSON endpoints return valid JSON instead of HTML.
+     */
+    protected function enableJsonFatalHandler(string $fallbackMessage = 'AI request could not be completed.'): void
+    {
+        if (ob_get_level() === 0) {
+            ob_start();
+        }
+        register_shutdown_function(static function () use ($fallbackMessage): void {
+            $err = error_get_last();
+            if ($err === null || !in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+                return;
+            }
+            while (ob_get_level() > 0) {
+                @ob_end_clean();
+            }
+            if (!headers_sent()) {
+                http_response_code(500);
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            log_error('JSON fatal error: ' . ($err['message'] ?? 'unknown') . ' in ' . ($err['file'] ?? '') . ':' . ($err['line'] ?? 0));
+            echo json_encode([
+                'success' => false,
+                'message' => $fallbackMessage,
+                'data' => ['error_code' => 'fatal_error'],
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        });
+    }
+
+    /**
      * Require an authenticated, active user. Redirects guests/suspended users to /login
      * (or returns 401 JSON for API/AJAX requests).
      */

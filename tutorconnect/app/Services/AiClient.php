@@ -116,9 +116,136 @@ class AiClient
         return true;
     }
 
+    public function getConfigErrorCode(): ?string
+    {
+        if (!$this->enabled) {
+            return 'ai_disabled';
+        }
+        if ($this->baseUrl === '' || $this->apiKey === '' || $this->model === '') {
+            return 'ai_not_configured';
+        }
+        if ($this->transport === null && !function_exists('curl_init')) {
+            return 'curl_missing';
+        }
+        return null;
+    }
+
     public function getGuard(): AiGuard
     {
         return $this->guard;
+    }
+
+    /**
+     * Run a tiny diagnostic ping (used by cli/ai_ping.php and /admin/ai Test connection).
+     * Never returns or logs the API key.
+     *
+     * @return array{
+     *   ok:bool,
+     *   verdict:string,
+     *   ai_enabled:bool,
+     *   base_url_host:string,
+     *   model:string,
+     *   curl_loaded:bool,
+     *   curl_cainfo:string,
+     *   openssl_cafile:string,
+     *   ca_bundle_exists:bool,
+     *   http_status:?int,
+     *   latency_ms:int,
+     *   error_code:?string,
+     *   message:string,
+     *   fix_hint:string
+     * }
+     */
+    public function ping(?int $timeoutOverride = null): array
+    {
+        $parsedHost = (string) (parse_url($this->baseUrl, PHP_URL_HOST) ?: '');
+        $curlLoaded = extension_loaded('curl') && function_exists('curl_init');
+        $cainfo = trim((string) ini_get('curl.cainfo'));
+        $cafile = trim((string) ini_get('openssl.cafile'));
+        $caPath = $cainfo !== '' ? $cainfo : $cafile;
+        $caExists = $caPath !== '' && is_file($caPath);
+
+        $baseInfo = [
+            'ai_enabled' => $this->enabled,
+            'base_url_host' => $parsedHost,
+            'model' => $this->model,
+            'curl_loaded' => $curlLoaded,
+            'curl_cainfo' => $cainfo,
+            'openssl_cafile' => $cafile,
+            'ca_bundle_exists' => $caExists,
+        ];
+
+        $cfgErr = $this->getConfigErrorCode();
+        if ($cfgErr !== null) {
+            return array_merge($baseInfo, [
+                'ok' => false,
+                'verdict' => 'FAIL',
+                'http_status' => null,
+                'latency_ms' => 0,
+                'error_code' => $cfgErr,
+                'message' => match ($cfgErr) {
+                    'ai_disabled' => 'AI_ENABLED is false in .env.',
+                    'curl_missing' => 'PHP cURL extension is not enabled.',
+                    default => 'AI configuration is incomplete (missing AI_API_KEY, AI_BASE_URL, or AI_MODEL).',
+                },
+                'fix_hint' => self::fixHintFor($cfgErr),
+            ]);
+        }
+
+        $startMs = (int) round(microtime(true) * 1000);
+        $payload = [
+            'model' => $this->model,
+            'messages' => [
+                ['role' => 'user', 'content' => 'Reply with OK'],
+            ],
+            'max_tokens' => 10,
+            'temperature' => 0.0,
+        ];
+        $res = $this->sendChatRequest($payload, max(2, $timeoutOverride ?? min(8, $this->timeout)));
+        $latency = max(0, (int) round(microtime(true) * 1000) - $startMs);
+
+        if (!$res['ok']) {
+            $errCode = (string) ($res['error_code'] ?? 'http_5xx');
+            return array_merge($baseInfo, [
+                'ok' => false,
+                'verdict' => 'FAIL',
+                'http_status' => $res['http_status'] ?? null,
+                'latency_ms' => $latency,
+                'error_code' => $errCode,
+                'message' => (string) ($res['safe_message'] ?? 'AI connection check failed.'),
+                'fix_hint' => self::fixHintFor($errCode),
+            ]);
+        }
+
+        return array_merge($baseInfo, [
+            'ok' => true,
+            'verdict' => 'PASS',
+            'http_status' => $res['http_status'] ?? 200,
+            'latency_ms' => $latency,
+            'error_code' => null,
+            'message' => 'Connected successfully and received a valid completion.',
+            'fix_hint' => '',
+        ]);
+    }
+
+    public static function fixHintFor(?string $errorCode): string
+    {
+        return match ($errorCode) {
+            'ai_disabled' => 'Set AI_ENABLED=true in tutorconnect/.env.',
+            'ai_not_configured' => 'Set AI_API_KEY, AI_BASE_URL, and AI_MODEL in tutorconnect/.env.',
+            'curl_missing' => 'Enable extension=curl in php.ini and restart Apache/PHP.',
+            'ssl_error' => 'Set curl.cainfo and openssl.cafile in php.ini to a valid curl-ca-bundle.crt / cacert.pem.',
+            'timeout' => 'Check internet access / firewall or raise AI_TIMEOUT in tutorconnect/.env.',
+            'http_401' => 'AI_API_KEY was rejected (401/403). Verify your key in tutorconnect/.env.',
+            'http_404_model' => 'Model or endpoint not found (404). Check AI_MODEL and AI_BASE_URL in tutorconnect/.env.',
+            'http_429' => 'Provider rate limit or quota exceeded (429). Check your provider billing/quota.',
+            'http_4xx' => 'Provider rejected the request (4xx). Check AI_BASE_URL and AI_MODEL compatibility.',
+            'http_5xx' => 'Provider returned a 5xx server error. Try again shortly.',
+            'invalid_json' => 'Provider did not return valid JSON. Check model compatibility.',
+            'empty_output' => 'Provider returned an empty completion.',
+            'db_log_failed' => 'Could not insert into ai_requests; verify database/ai.sql is imported.',
+            default => '',
+        };
     }
 
     /**
@@ -163,7 +290,7 @@ class AiClient
         }
 
         if (!$this->isEnabled()) {
-            $errorCode = $this->enabled ? 'ai_misconfigured' : 'ai_disabled';
+            $errorCode = $this->getConfigErrorCode() ?? 'ai_not_configured';
             $this->logRequest($userId, $feature, 'fallback', 0, $inputChars, 0, $errorCode);
             return $this->fallbackResult(
                 'AI assistant is currently unavailable. Showing standard results instead.',
@@ -224,6 +351,16 @@ class AiClient
         if ($jsonMode || $schema !== null) {
             $decoded = $this->extractJson($rawContent);
             if ($decoded === null) {
+                // Silent single retry on invalid_json
+                $retryResult = $this->sendChatRequest($payload, $timeout);
+                $latency = max(0, (int) round(microtime(true) * 1000) - $startMs);
+                if ($retryResult['ok']) {
+                    $rawContent = (string) ($retryResult['content'] ?? '');
+                    $outputChars = mb_strlen($rawContent, 'UTF-8');
+                    $decoded = $this->extractJson($rawContent);
+                }
+            }
+            if ($decoded === null) {
                 $this->logRequest($userId, $feature, 'error', $latency, $inputChars, $outputChars, 'invalid_json');
                 return $this->fallbackResult(
                     'AI assistant returned an invalid response. Showing standard results instead.',
@@ -282,7 +419,7 @@ class AiClient
         $inputChars = mb_strlen($cleanPrompt, 'UTF-8');
 
         if (!$this->isEnabled()) {
-            $errorCode = $this->enabled ? 'ai_misconfigured' : 'ai_disabled';
+            $errorCode = $this->getConfigErrorCode() ?? 'ai_not_configured';
             $this->logRequest($userId, $cleanFeature, 'fallback', 0, $inputChars, 0, $errorCode);
             return $this->fallbackResponse(
                 'AI assistant is currently unavailable. Showing standard results instead.',
@@ -705,18 +842,32 @@ class AiClient
         if ($curlErrno === CURLE_OPERATION_TIMEDOUT) {
             return [
                 'ok' => false,
+                'http_status' => null,
                 'content' => null,
                 'error_code' => 'timeout',
                 'safe_message' => 'AI assistant timed out. Please try again.',
                 'retryable' => true,
             ];
         }
+        $sslErrnos = [35, 51, 58, 60, 77, 83, 90, 91];
+        if (in_array($curlErrno, $sslErrnos, true)) {
+            log_error('AiClient::curl SSL error errno ' . $curlErrno);
+            return [
+                'ok' => false,
+                'http_status' => null,
+                'content' => null,
+                'error_code' => 'ssl_error',
+                'safe_message' => 'AI connection could not verify SSL certificate.',
+                'retryable' => false,
+            ];
+        }
         if ($rawBody === false || $curlErrno !== 0) {
             log_error('AiClient::curl failed with errno ' . $curlErrno);
             return [
                 'ok' => false,
+                'http_status' => null,
                 'content' => null,
-                'error_code' => 'network_error',
+                'error_code' => 'timeout',
                 'safe_message' => 'Unable to reach AI service. Please try again.',
                 'retryable' => false,
             ];
@@ -728,13 +879,14 @@ class AiClient
     /**
      * Map provider HTTP status codes & errors safely without exposing provider bodies or API key.
      *
-     * @return array{ok:bool,content:?string,error_code:?string,safe_message:?string,retryable?:bool}
+     * @return array{ok:bool,http_status:?int,content:?string,error_code:?string,safe_message:?string,retryable?:bool}
      */
     private function parseProviderResponse(int $httpStatus, string $rawBody, string $transportError): array
     {
         if ($transportError === 'timeout') {
             return [
                 'ok' => false,
+                'http_status' => null,
                 'content' => null,
                 'error_code' => 'timeout',
                 'safe_message' => 'AI assistant timed out. Please try again.',
@@ -742,11 +894,23 @@ class AiClient
             ];
         }
 
+        if ($transportError === 'ssl_error') {
+            return [
+                'ok' => false,
+                'http_status' => null,
+                'content' => null,
+                'error_code' => 'ssl_error',
+                'safe_message' => 'AI connection could not verify SSL certificate.',
+                'retryable' => false,
+            ];
+        }
+
         if ($httpStatus === 429) {
             return [
                 'ok' => false,
+                'http_status' => 429,
                 'content' => null,
-                'error_code' => 'provider_rate_limited',
+                'error_code' => 'http_429',
                 'safe_message' => 'AI service is busy right now. Please try again shortly.',
                 'retryable' => false,
             ];
@@ -755,9 +919,21 @@ class AiClient
         if ($httpStatus === 401 || $httpStatus === 403) {
             return [
                 'ok' => false,
+                'http_status' => $httpStatus,
                 'content' => null,
-                'error_code' => 'provider_auth_error',
+                'error_code' => 'http_401',
                 'safe_message' => 'AI service is currently unavailable.',
+                'retryable' => false,
+            ];
+        }
+
+        if ($httpStatus === 404) {
+            return [
+                'ok' => false,
+                'http_status' => 404,
+                'content' => null,
+                'error_code' => 'http_404_model',
+                'safe_message' => 'AI service model or endpoint is unavailable.',
                 'retryable' => false,
             ];
         }
@@ -765,8 +941,9 @@ class AiClient
         if ($httpStatus >= 500 && $httpStatus <= 599) {
             return [
                 'ok' => false,
+                'http_status' => $httpStatus,
                 'content' => null,
-                'error_code' => 'provider_unavailable',
+                'error_code' => 'http_5xx',
                 'safe_message' => 'AI service is temporarily unavailable. Please try again.',
                 'retryable' => true,
             ];
@@ -775,8 +952,9 @@ class AiClient
         if ($httpStatus < 200 || $httpStatus >= 300) {
             return [
                 'ok' => false,
+                'http_status' => $httpStatus,
                 'content' => null,
-                'error_code' => 'provider_error',
+                'error_code' => 'http_4xx',
                 'safe_message' => 'AI assistant could not complete this request.',
                 'retryable' => false,
             ];
@@ -786,8 +964,9 @@ class AiClient
         if (!is_array($decoded)) {
             return [
                 'ok' => false,
+                'http_status' => $httpStatus,
                 'content' => null,
-                'error_code' => 'invalid_provider_json',
+                'error_code' => 'invalid_json',
                 'safe_message' => 'AI assistant returned an invalid response.',
                 'retryable' => false,
             ];
@@ -797,8 +976,9 @@ class AiClient
         if (!is_string($content) || trim($content) === '') {
             return [
                 'ok' => false,
+                'http_status' => $httpStatus,
                 'content' => null,
-                'error_code' => 'empty_completion',
+                'error_code' => 'empty_output',
                 'safe_message' => 'AI assistant returned an empty response.',
                 'retryable' => false,
             ];
@@ -806,6 +986,7 @@ class AiClient
 
         return [
             'ok' => true,
+            'http_status' => $httpStatus,
             'content' => $content,
             'error_code' => null,
             'safe_message' => null,

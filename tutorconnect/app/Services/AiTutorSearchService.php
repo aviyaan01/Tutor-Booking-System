@@ -153,21 +153,32 @@ class AiTutorSearchService
         );
 
         if (!$aiRes['ok']) {
+            $errCode = (string) ($aiRes['error_code'] ?? 'ai_disabled');
+            $canRetry = in_array($errCode, ['timeout', 'http_5xx'], true);
+            $fallbackMsg = match (true) {
+                $canRetry => 'AI is busy, showing keyword results',
+                in_array($errCode, ['http_429', 'rate_limited', 'global_rate_limited'], true) => 'Too many AI searches, try again in a few minutes',
+                default => 'AI search is not available right now, showing keyword results',
+            };
+
             // Graceful fallback: plain keyword search
             $keyword = mb_substr($cleanQuery, 0, 100, 'UTF-8');
             $fallbackFilters = $this->emptyFilters();
             $fallbackFilters['q'] = $keyword;
-            return $this->executeSearchAndFormat(
+            $out = $this->executeSearchAndFormat(
                 $cleanQuery,
                 $fallbackFilters,
                 $subjectMap,
                 true,
-                'AI is not available right now, showing keyword results',
+                $fallbackMsg,
                 false,
                 $userId,
                 $clientIp,
                 $viewer
             );
+            $out['fallback_error_code'] = $errCode;
+            $out['can_retry_ai'] = $canRetry;
+            return $out;
         }
 
         $filters = $this->normalizeFilters($aiRes['data'], $activeSubjectIds);
@@ -203,6 +214,33 @@ class AiTutorSearchService
         $relaxedLabels = [];
         $workingFilters = $filters;
         $searchResult = $this->tutorProfile->searchPaginated($this->toRepoFilters($workingFilters), 1, 10);
+
+        // If keyword fallback with a long natural sentence yields 0 rows, try individual keywords or show verified tutors
+        if ($isFallback && (int) ($searchResult['total'] ?? 0) === 0 && !empty($workingFilters['q'])) {
+            $tokens = preg_split('/[\s,.;:!?]+/u', (string) $workingFilters['q']) ?: [];
+            $stop = ['help', 'need', 'want', 'tutor', 'tutors', 'under', 'month', 'monthly', 'for', 'with', 'the', 'and', 'classes'];
+            $candidates = array_values(array_filter($tokens, static function (string $t) use ($stop): bool {
+                $lt = mb_strtolower($t, 'UTF-8');
+                return mb_strlen($lt, 'UTF-8') >= 3 && !in_array($lt, $stop, true) && !ctype_digit($lt);
+            }));
+            usort($candidates, static fn (string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
+
+            foreach (array_slice($candidates, 0, 3) as $token) {
+                $tryFilters = $workingFilters;
+                $tryFilters['q'] = $token;
+                $tryRes = $this->tutorProfile->searchPaginated($this->toRepoFilters($tryFilters), 1, 10);
+                if ((int) ($tryRes['total'] ?? 0) > 0) {
+                    $workingFilters = $tryFilters;
+                    $searchResult = $tryRes;
+                    break;
+                }
+            }
+
+            if ((int) ($searchResult['total'] ?? 0) === 0) {
+                $workingFilters['q'] = '';
+                $searchResult = $this->tutorProfile->searchPaginated($this->toRepoFilters($workingFilters), 1, 10);
+            }
+        }
 
         if (!$isFallback && (int) ($searchResult['total'] ?? 0) === 0) {
             foreach (self::RELAX_ORDER as $key => $label) {

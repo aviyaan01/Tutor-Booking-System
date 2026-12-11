@@ -61,7 +61,7 @@ try {
     $res2 = $misconfigClient->completeJson($testFeature, 'Return JSON', 'Math tutor', [], [
         'reply' => ['type' => 'string', 'required' => true],
     ], null, $testIp);
-    check('Misconfigured AI returns fallback', $res2['ok'] === false && $res2['fallback'] === true && $res2['error_code'] === 'ai_misconfigured');
+    check('Misconfigured AI returns fallback', $res2['ok'] === false && $res2['fallback'] === true && $res2['error_code'] === 'ai_not_configured');
 
     // 3. Prompt > 500 chars is blocked
     $longClient = new AiClient([

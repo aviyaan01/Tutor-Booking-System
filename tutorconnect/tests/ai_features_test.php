@@ -133,7 +133,7 @@ try {
     // 2. Key missing
     $missingKey = new AiClient(['enabled' => true, 'api_key' => ''], $db, $rateLimiter);
     $r2 = $missingKey->complete([['role' => 'user', 'content' => 'hi']], ['feature' => $feature, 'client_ip' => $testIp]);
-    featCheck('Key missing returns ai_misconfigured fallback', !$r2['ok'] && $r2['error_code'] === 'ai_misconfigured');
+    featCheck('Key missing returns ai_not_configured fallback', !$r2['ok'] && $r2['error_code'] === 'ai_not_configured');
 
     // 3. Timeout (1 retry = 2 calls)
     $timeoutAttempts = 0;

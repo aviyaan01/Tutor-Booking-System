@@ -155,9 +155,9 @@ try {
         ['role' => 'user', 'content' => 'Hello'],
     ], ['feature' => $feature, 'client_ip' => $ipB]);
     coreCheck(
-        'HTTP 429 maps to provider_rate_limited without leaking provider body',
+        'HTTP 429 maps to http_429 without leaking provider body',
         $r429['ok'] === false
-        && $r429['error_code'] === 'provider_rate_limited'
+        && $r429['error_code'] === 'http_429'
         && !str_contains($r429['message'], 'PROVIDER_INTERNAL_TRACE')
         && !str_contains($r429['message'], $fakeKey)
     );

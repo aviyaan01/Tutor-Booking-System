@@ -28,7 +28,19 @@ $activeAdminNav = $activeAdminNav ?? 'ai';
                 <h1 class="tc-page-title mb-0">AI assistant status</h1>
                 <p class="tc-page-subtitle mb-0">Read-only overview of AI availability, daily usage, and metadata logs (no keys or prompts stored).</p>
             </div>
+            <div class="tc-page-actions">
+                <button
+                    type="button"
+                    id="adminTestAiBtn"
+                    class="btn btn-primary tc-touch-btn"
+                    data-test-url="<?= e(url('admin/ai/test')) ?>"
+                >
+                    <i class="bi bi-plug me-1" aria-hidden="true"></i>Test connection
+                </button>
+            </div>
         </header>
+
+        <div id="adminAiTestResult" class="alert tc-alert d-none mb-4" role="status" aria-live="polite"></div>
 
         <?php if ($tableError): ?>
             <div class="alert tc-alert tc-alert-warning mb-4" role="alert">
@@ -134,3 +146,5 @@ $activeAdminNav = $activeAdminNav ?? 'ai';
         </div>
     </section>
 </div>
+
+<script src="<?= e(asset('js/admin-ai.js')) ?>" defer></script>

@@ -943,15 +943,24 @@
         aiCounter.textContent = `${len} / 500`;
     }
 
-    function setAiBanner(message, tone) {
+    function setAiBanner(message, tone, showRetry) {
         if (!aiStatusBanner) return;
         if (!message) {
             aiStatusBanner.classList.add('d-none');
-            aiStatusBanner.textContent = '';
+            aiStatusBanner.replaceChildren();
             return;
         }
-        aiStatusBanner.className = `alert tc-alert tc-alert-${tone || 'info'} mt-3 mb-0`;
-        aiStatusBanner.textContent = message;
+        aiStatusBanner.className = `alert tc-alert tc-alert-${tone || 'info'} mt-3 mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2`;
+        aiStatusBanner.replaceChildren();
+        aiStatusBanner.appendChild(createEl('span', '', message));
+        if (showRetry) {
+            const retryBtn = createEl('button', 'btn btn-outline-primary btn-sm tc-touch-btn', 'Try AI again');
+            retryBtn.type = 'button';
+            retryBtn.addEventListener('click', () => {
+                runAiSearch(aiLastQuery, null);
+            });
+            aiStatusBanner.appendChild(retryBtn);
+        }
         aiStatusBanner.classList.remove('d-none');
     }
 
@@ -1089,7 +1098,7 @@
 
             const json = await response.json();
             if (!response.ok || !json.success) {
-                setAiBanner(json.message || 'Unable to run AI search right now.', 'warning');
+                setAiBanner(json.message || 'AI search is not available right now, showing keyword results.', 'warning', false);
                 loadTutors(1);
                 return;
             }
@@ -1098,16 +1107,17 @@
             aiCurrentFilters = payload.filters || null;
 
             if (payload.fallback && payload.fallback_message) {
-                setAiBanner(payload.fallback_message, 'warning');
+                setAiBanner(payload.fallback_message, 'warning', Boolean(payload.can_retry_ai));
                 renderAiInterpretedChips(null);
             } else if (Array.isArray(payload.relaxed_filters) && payload.relaxed_filters.length > 0) {
                 setAiBanner(
                     `No exact matches found, so we relaxed: ${payload.relaxed_filters.join(', ')}.`,
-                    'info'
+                    'info',
+                    false
                 );
                 renderAiInterpretedChips(aiCurrentFilters);
             } else {
-                setAiBanner('', 'info');
+                setAiBanner('', 'info', false);
                 renderAiInterpretedChips(aiCurrentFilters);
             }
 
@@ -1127,7 +1137,7 @@
             if (paginationNav) paginationNav.classList.add('d-none');
             if (activeFilterChipsEl) activeFilterChipsEl.classList.add('d-none');
         } catch (err) {
-            setAiBanner('AI is not available right now, showing keyword results.', 'warning');
+            setAiBanner('AI search is not available right now, showing keyword results.', 'warning', true);
             if (queryInput && query) {
                 queryInput.value = query.slice(0, 100);
             }

@@ -665,4 +665,24 @@ class AdminController extends Controller
             'tableError' => $tableError,
         ]);
     }
+
+    /**
+     * POST /admin/ai/test — Admin-only CSRF-protected AI connection diagnostic test.
+     * Never exposes AI_API_KEY.
+     */
+    public function apiAiTest(): void
+    {
+        $this->enableJsonFatalHandler('AI connection check failed.');
+        $this->requireRole(['admin'], true);
+        $body = $this->jsonBody();
+        $this->requireCsrf(true, $body);
+
+        try {
+            $result = (new \App\Services\AiClient())->ping();
+            $this->json(true, (string) $result['message'], $result, 200);
+        } catch (\Throwable $e) {
+            log_error('AdminController::apiAiTest failed', $e);
+            $this->json(false, 'Unable to run AI connection test.', ['error_code' => 'fatal_error'], 500);
+        }
+    }
 }
