@@ -43,11 +43,7 @@ class GoogleAuthController extends Controller
     public function start(): void
     {
         Session::start();
-
-        if (!$this->oauth->isEnabled()) {
-            Session::flash('info', 'Google sign-in is currently unavailable.');
-            $this->redirect('login');
-        }
+        $this->abortIfDisabled(false);
 
         $next = $this->sanitizeNextPath((string) ($_GET['next'] ?? ''));
 
@@ -69,12 +65,9 @@ class GoogleAuthController extends Controller
      */
     public function apiProfileLinkStart(): void
     {
+        $this->abortIfDisabled(true);
         $user = $this->requireLogin(true);
         $this->requireCsrf(true);
-
-        if (!$this->oauth->isEnabled()) {
-            $this->json(false, 'Google sign-in is currently unavailable.', ['error_code' => 'not_configured'], 503);
-        }
 
         try {
             $authUrl = $this->buildProfileLinkStartData((int) $user['id'], $_SESSION);
@@ -109,6 +102,7 @@ class GoogleAuthController extends Controller
     public function callback(): void
     {
         Session::start();
+        $this->abortIfDisabled(false);
         $clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
 
         $result = $this->processCallback($_GET, $_SESSION, $clientIp);
@@ -135,6 +129,7 @@ class GoogleAuthController extends Controller
     public function showComplete(): void
     {
         Session::start();
+        $this->abortIfDisabled(false);
 
         if (Session::isLoggedIn()) {
             $role = (string) (Session::user()['role'] ?? 'student');
@@ -173,6 +168,7 @@ class GoogleAuthController extends Controller
     public function submitComplete(): void
     {
         Session::start();
+        $this->abortIfDisabled(false);
         $this->requireCsrf(false);
 
         if (Session::isLoggedIn()) {
@@ -353,6 +349,7 @@ class GoogleAuthController extends Controller
     public function showLink(): void
     {
         Session::start();
+        $this->abortIfDisabled(false);
 
         $pending = $this->getValidPendingLink($_SESSION);
         if ($pending === null) {
@@ -396,6 +393,7 @@ class GoogleAuthController extends Controller
     public function submitLink(): void
     {
         Session::start();
+        $this->abortIfDisabled(false);
         $this->requireCsrf(false);
 
         $clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
@@ -1038,5 +1036,18 @@ class GoogleAuthController extends Controller
             $this->db = Database::getConnection();
         }
         return $this->db;
+    }
+
+    private function abortIfDisabled(bool $isJson = false): void
+    {
+        if ($this->oauth->isEnabled()) {
+            return;
+        }
+        if ($isJson) {
+            $this->json(false, 'Not found.', ['error_code' => 'not_found'], 404);
+        }
+        http_response_code(404);
+        $this->render('errors/404', ['pageTitle' => 'Page Not Found']);
+        exit;
     }
 }

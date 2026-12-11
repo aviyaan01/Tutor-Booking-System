@@ -342,3 +342,22 @@ All AI calls are routed server-side through `App\Services\AiClient` and `App\Ser
 - **Migrations & Endpoints:**
   - `sql/ai.sql` (`ai_requests` metadata-only log), `sql/ai_review_summaries.sql` (`ai_review_summaries`), `sql/study_plan.sql` (`subscription_study_plans`).
   - `GET /admin/ai` (admin-only read-only status & last 20 metadata rows), `POST /api/ai/tutor-search` (guest/student, CSRF), `POST /api/ai/improve-text` (tutor-only, ownership check, CSRF), `POST /api/subscriptions/{id}/study-plan` (student owner, CSRF), `POST /api/subscriptions/{id}/study-plan/save` (tutor owner, CSRF).
+
+---
+
+## Google OAuth 2.0 / OIDC Architecture & Security Audit
+
+Implemented via `App\Services\GoogleOAuth` (pure PHP cURL over TLS, PKCE `S256`, single-use `state` and `nonce` with 10-minute expiry), `App\Models\UserIdentity` (`user_identities`), and `App\Controllers\GoogleAuthController` (`sql/google_auth.sql`).
+
+### Security Audit Table (Google OAuth Routes)
+
+| Route | Method | Auth Required | CSRF | Rate Limit | Validation | Errors |
+|---|---|---|---|---|---|---|
+| `/auth/google` | `GET` | Guest or any | No (read-only OAuth start) | — | Sanitizes `next` (relative `/...` only, rejects `//`, schemes, CRLF) | `404` when disabled; `/login` + ref ID on start error |
+| `/auth/google/callback` | `GET` | Guest or logged-in (`intent=link`) | `state` (`hash_equals`, single-use, 10m TTL) + PKCE `S256` + `nonce` | `10/min` per IP (`RateLimiter`) | Validates `iss`, `aud`, `exp`, `nonce`, `sub`, `email_verified === true`; blocks suspended users; idempotent refresh | `404` when disabled; neutral `"Google sign-in was cancelled"` on `access_denied`; `/login` + ref ID in `app.log` |
+| `/auth/google/complete` | `GET` | Pending Google signup in session (15m TTL) | — | — | Checks non-expired `_google_pending_signup` claims | `404` when disabled; redirects `/login` if missing/expired |
+| `/auth/google/complete` | `POST` | Pending Google signup in session (15m TTL) | Yes (`_csrf`) | — | `name` (2–100), `role` strictly `in:student,tutor` (blocks `admin`), `is_adult_confirmed` for tutor, `accept_terms` required | `404` when disabled; `419` on bad CSRF; field errors on `422`; conflict/expired -> `/login` |
+| `/auth/google/link` | `GET` | Pending Google link in session (15m TTL) | — | — | Checks non-expired `_google_pending_link` and active user | `404` when disabled; redirects `/login` if missing/expired/suspended |
+| `/auth/google/link` | `POST` | Pending Google link in session (15m TTL) | Yes (`_csrf`) | `LoginThrottle` (`5` fails / `15m`) | Verifies password against `password_hash`; rejects password-less accounts with `"Use the sign-in method you used before"` | `404` when disabled; `419` on bad CSRF; throttle/wrong-password errors |
+| `/api/profile/google/link-start` | `POST` | Logged-in user | Yes (`X-CSRF-Token`) | — | Binds `_google_link_intent` to session `user_id` (10m TTL); callback rejects `sub` linked to another user | `404` JSON when disabled; `401`/`419` if unauthenticated or bad CSRF |
+| `/api/profile/google/disconnect` | `POST` | Logged-in user | Yes (`X-CSRF-Token`) | — | Requires non-null `password_hash` before unlinking; audits `google_unlink` & notifies user | `401`/`419` if unauthenticated/CSRF; `422` if no password set; `404` if not linked |

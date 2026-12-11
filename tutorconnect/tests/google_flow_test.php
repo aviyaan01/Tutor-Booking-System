@@ -437,6 +437,87 @@ try {
     require dirname(__DIR__) . '/app/Views/partials/google_button.php';
     $btnEnabledHtml = (string) ob_get_clean();
     assertTrue(str_contains($btnEnabledHtml, 'Continue with Google') && str_contains($btnEnabledHtml, 'tc-auth-or-divider'), 'google_button partial renders Continue with Google + divider when enabled');
+
+    // 18. Open redirect javascript: scheme rejected
+    assertTrue($ctrlBase->sanitizeNextPath('javascript:alert(1)') === '', 'sanitizeNextPath rejects javascript: scheme');
+
+    // 19. CSRF token check rejects missing/invalid token (protects link, unlink, complete)
+    assertTrue(!\App\Core\Csrf::verify(null) && !\App\Core\Csrf::verify(''), 'Csrf::verify rejects missing/empty CSRF token');
+
+    // 20. Live HTTP checks on localhost:8000 (404 when GOOGLE_AUTH_ENABLED=false, buttons hidden, CSRF 419)
+    $httpReq = static function (string $method, string $path): ?array {
+        if (!function_exists('curl_init')) {
+            return null;
+        }
+        $ch = curl_init('http://localhost:8000' . $path);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_TIMEOUT => 3,
+            CURLOPT_HEADER => false,
+        ]);
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_errno($ch);
+        curl_close($ch);
+        if ($err !== 0 || $code === 0) {
+            return null;
+        }
+        return ['status' => $code, 'body' => (string) $body];
+    };
+
+    $probeLogin = $httpReq('GET', '/login');
+    if ($probeLogin !== null) {
+        if (!defined('GOOGLE_AUTH_ENABLED') || !GOOGLE_AUTH_ENABLED) {
+            assertTrue(!str_contains($probeLogin['body'], 'Continue with Google'), 'HTTP /login hides Continue with Google when disabled');
+            $probeSignup = $httpReq('GET', '/signup');
+            assertTrue($probeSignup !== null && !str_contains($probeSignup['body'], 'Continue with Google'), 'HTTP /signup hides Continue with Google when disabled');
+
+            foreach (['/auth/google', '/auth/google/callback', '/auth/google/complete', '/auth/google/link'] as $gPath) {
+                $r = $httpReq('GET', $gPath);
+                assertTrue($r !== null && $r['status'] === 404, "HTTP GET {$gPath} returns 404 when disabled");
+            }
+            $cookieFile = tempnam(sys_get_temp_dir(), 'tc_gflow_');
+            $chCsrf = curl_init('http://localhost:8000/login');
+            curl_setopt_array($chCsrf, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_COOKIEJAR => $cookieFile,
+                CURLOPT_COOKIEFILE => $cookieFile,
+                CURLOPT_TIMEOUT => 3,
+            ]);
+            $loginHtml = (string) curl_exec($chCsrf);
+            curl_close($chCsrf);
+            unset($chCsrf);
+            $csrfToken = '';
+            if (preg_match('/<meta name="csrf-token" content="([^"]+)"/', $loginHtml, $m)) {
+                $csrfToken = $m[1];
+            }
+            $chApi = curl_init('http://localhost:8000/api/profile/google/link-start');
+            curl_setopt_array($chApi, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => '{}',
+                CURLOPT_COOKIEJAR => $cookieFile,
+                CURLOPT_COOKIEFILE => $cookieFile,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrfToken],
+                CURLOPT_TIMEOUT => 3,
+            ]);
+            curl_exec($chApi);
+            $linkStartStatus = (int) curl_getinfo($chApi, CURLINFO_HTTP_CODE);
+            curl_close($chApi);
+            @unlink($cookieFile);
+            assertTrue($linkStartStatus === 404, "HTTP POST /api/profile/google/link-start (with CSRF) returns 404 when disabled (got {$linkStartStatus})");
+        }
+        $rDiscNoCsrf = $httpReq('POST', '/api/profile/google/disconnect');
+        assertTrue($rDiscNoCsrf !== null && in_array($rDiscNoCsrf['status'], [401, 419], true), 'HTTP POST /api/profile/google/disconnect without auth/CSRF is blocked (401/419)');
+    }
+
+    // 21. Secret must never appear in app.log
+    $appLogContent = is_file($logFile) ? (string) file_get_contents($logFile) : '';
+    assertTrue(!str_contains($appLogContent, 'super-secret-do-not-log'), 'app.log contains no test client_secret');
+    if (defined('GOOGLE_CLIENT_SECRET') && GOOGLE_CLIENT_SECRET !== '') {
+        assertTrue(!str_contains($appLogContent, GOOGLE_CLIENT_SECRET), 'app.log contains no configured GOOGLE_CLIENT_SECRET');
+    }
 } finally {
     $db->prepare('DELETE FROM rate_limits WHERE rate_key = ?')->execute(['google:cb:ip:' . $testIp]);
     $db->prepare('DELETE FROM login_attempts WHERE email = ?')->execute([$localEmail]);

@@ -129,3 +129,33 @@ CLI-only maintenance scripts in `tutorconnect/cli/` refuse to run over HTTP (`ph
 ### Windows Task Scheduler Example
 - **Program/script:** `C:\xampp\php\php.exe`
 - **Add arguments:** `C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\cli\expire_students.php` (repeat for `cleanup_verification_files.php` daily, and `send_reminders.php` every 15 minutes).
+
+---
+
+## 6. Google OAuth 2.0 / OpenID Connect Setup
+
+Google Sign-In is **disabled by default** (`GOOGLE_AUTH_ENABLED=false`). When disabled, Google buttons are hidden and `/auth/google*` routes return `404`.
+
+### Google Cloud Console Steps
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
+2. Go to **APIs & Services → OAuth consent screen**:
+   - Choose **External** (or Internal for Google Workspace) and fill in App name (`TutorConnect`) and support/developer contact emails.
+   - Add scopes: `openid`, `email`, and `profile` only.
+   - **Test users note:** While Publishing status is **Testing**, only emails listed under **Test users** can sign in with Google. Add your test Gmail addresses before testing locally.
+3. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - Add **Authorized redirect URIs** matching how you run the app:
+     - PHP built-in server (`router.php`): `http://localhost:8000/auth/google/callback`
+     - XAMPP Apache subfolder: `http://localhost/tutorconnect/auth/google/callback`
+     - Production (HTTPS required): `https://yourdomain.com/auth/google/callback`
+4. Copy the **Client ID** and **Client secret** into `tutorconnect/.env`:
+   ```env
+   GOOGLE_AUTH_ENABLED=true
+   GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=your-client-secret
+   GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
+   ```
+5. Verify configuration and cURL/SSL status (never prints the secret):
+   ```powershell
+   C:\xampp\php\php.exe tutorconnect/cli/google_ping.php
+   ```

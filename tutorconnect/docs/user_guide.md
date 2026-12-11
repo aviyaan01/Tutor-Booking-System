@@ -81,7 +81,13 @@ This guide walks through every page in TutorConnect by role, describing what use
 **What the user can do:**
 - Upload or replace their profile photo (JPG, PNG, or WEBP up to 2 MB).
 - Update their full name and email address.
-- Change their password after verifying their current password.
+- Change their password after verifying their current password (or **Set password** without a current password for Google-created accounts, provided you signed in with Google within the last 10 minutes).
+- Under **Connected accounts**, view your linked Google email/date, **Connect** Google to an existing account, or **Disconnect** Google once a password is set.
+
+### 2.3 Google Sign-In (`/auth/google`)
+- When enabled, `/login` and `/signup` display **Continue with Google** above the form.
+- First-time Google users complete their role (**Student** or **Tutor**, 18+ confirmation for tutors, Terms & Privacy) on `/auth/google/complete`.
+- If a local account already uses that email, `/auth/google/link` asks for your existing password once to connect Google safely.
 
 ### 2.2 Navbar Notifications Bell & Theme Toggle (All Pages)
 `[screenshot here]`

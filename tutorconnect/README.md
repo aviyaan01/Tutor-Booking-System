@@ -83,6 +83,13 @@ TutorConnect includes optional AI-assisted features. **AI is strictly an assista
 
 ---
 
+## Google OAuth 2.0 / OpenID Connect
+
+- **Server-Side PKCE (`S256`) Flow:** Pure PHP cURL against Google's OAuth 2.0 / OIDC endpoints (zero Composer packages, zero Google JS SDK, strict CSP `form-action 'self'` preserved). Disabled by default (`GOOGLE_AUTH_ENABLED=false`, returning 404 on Google auth routes and hiding `"Continue with Google"` buttons).
+- **Safe Account Rules:** Identifies users by Google `sub` (`user_identities`), requires `email_verified === true`, never auto-links silently by email (existing local accounts require password confirmation via `LoginThrottle`), blocks admin creation/role changes, and enforces a 10-minute recent-auth check before password-less Google users can set a local password. See `SETUP.md` for Google Cloud Console setup.
+
+---
+
 ## Seeded Test Accounts
 
 All seeded accounts in `sql/seed.sql` share the password: **`Password123`** (documented only in `README.md` and `docs/user_guide.md`, never displayed on `/login`).
@@ -120,6 +127,11 @@ C:\xampp\php\php.exe tutorconnect/tests/ai_content_features_test.php
 C:\xampp\php\php.exe tutorconnect/tests/ai_study_plan_test.php
 C:\xampp\php\php.exe tutorconnect/tests/ai_features_test.php
 C:\xampp\php\php.exe tutorconnect/tests/ai_finder_diagnostics_test.php
+
+# Google OAuth 2.0 / OIDC tests & diagnostics (no real Google network calls)
+C:\xampp\php\php.exe tutorconnect/tests/google_oauth_test.php
+C:\xampp\php\php.exe tutorconnect/tests/google_flow_test.php
+C:\xampp\php\php.exe tutorconnect/cli/google_ping.php
 ```
 
 ---
