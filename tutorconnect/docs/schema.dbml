@@ -796,3 +796,20 @@ Table subscription_study_plans {
     status
   }
 }
+
+// Google OAuth 2.0 / OIDC (sql/google_auth.sql)
+// Adds users.auth_source enum('password','google') and makes users.password_hash nullable.
+Table user_identities {
+  id int [pk, increment]
+  user_id int [not null, ref: > users.id]
+  provider varchar(20) [not null]
+  provider_user_id varchar(64) [not null]
+  email varchar(190) [not null]
+  created_at timestamp [default: `now()`]
+  last_login_at datetime [null]
+
+  indexes {
+    (provider, provider_user_id) [unique]
+    user_id
+  }
+}

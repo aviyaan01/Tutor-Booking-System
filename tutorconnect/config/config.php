@@ -178,6 +178,20 @@ if (!defined('AI_MAX_OUTPUT_TOKENS')) {
 if (!defined('AI_DAILY_BUDGET_REQUESTS')) {
     define('AI_DAILY_BUDGET_REQUESTS', max(1, (int) env('AI_DAILY_BUDGET_REQUESTS', 200)));
 }
+if (!defined('GOOGLE_AUTH_ENABLED')) {
+    $rawGoogle = env('GOOGLE_AUTH_ENABLED', false);
+    $googleBool = ($rawGoogle === true || $rawGoogle === 'true' || $rawGoogle === '1' || $rawGoogle === 1);
+    define('GOOGLE_AUTH_ENABLED', $googleBool);
+}
+if (!defined('GOOGLE_CLIENT_ID')) {
+    define('GOOGLE_CLIENT_ID', trim((string) env('GOOGLE_CLIENT_ID', '')));
+}
+if (!defined('GOOGLE_CLIENT_SECRET')) {
+    define('GOOGLE_CLIENT_SECRET', trim((string) env('GOOGLE_CLIENT_SECRET', '')));
+}
+if (!defined('GOOGLE_REDIRECT_URI')) {
+    define('GOOGLE_REDIRECT_URI', trim((string) env('GOOGLE_REDIRECT_URI', 'http://localhost:8000/auth/google/callback')));
+}
 
 return [
     'APP_NAME' => APP_NAME,
@@ -191,6 +205,8 @@ return [
     'AI_TIMEOUT' => AI_TIMEOUT,
     'AI_MAX_OUTPUT_TOKENS' => AI_MAX_OUTPUT_TOKENS,
     'AI_DAILY_BUDGET_REQUESTS' => AI_DAILY_BUDGET_REQUESTS,
+    'GOOGLE_AUTH_ENABLED' => GOOGLE_AUTH_ENABLED,
+    'GOOGLE_REDIRECT_URI' => GOOGLE_REDIRECT_URI,
     'BASE_URL' => BASE_URL,
     'MAIL_DRIVER' => MAIL_DRIVER,
     'CURRENCY_SYMBOL' => CURRENCY_SYMBOL,
