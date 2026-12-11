@@ -120,7 +120,7 @@ try {
         && $res1['interpreted_filters']['min_rating'] === 5.0
     );
 
-    // 2. Low budget clamped up to 500 (and relaxed when 0 tutors cost <= 500)
+    // 2. Low budget clamped up to 500, NEVER relaxed, returns empty + closest_options
     $lowBudgetClient = new AiClient([
         'enabled' => true,
         'api_key' => $fakeKey,
@@ -140,11 +140,83 @@ try {
             ]],
         ]),
     ]);
-    $resLow = (new AiTutorSearchService($lowBudgetClient))->search('cheap tutor', null, $testIp, null, false);
+    $resLow = (new AiTutorSearchService($lowBudgetClient))->search('under 100', null, $testIp, null, false);
     searchCheck(
-        'Budget below 500 clamped up to 500 and relaxed first on 0 matches',
+        'Budget below 500 clamped up to 500, never relaxed, returns empty + closest_options',
         $resLow['interpreted_filters']['max_monthly_price'] === 500
-        && in_array('monthly budget', $resLow['relaxed_filters'], true)
+        && $resLow['filters']['max_monthly_price'] === 500
+        && $resLow['total'] === 0
+        && empty($resLow['items'])
+        && !empty($resLow['empty_budget_message'])
+        && count($resLow['closest_options']) > 0
+        && count($resLow['closest_options']) <= 3
+        && str_contains((string) ($resLow['closest_options'][0]['over_budget_label'] ?? ''), 'over your budget')
+    );
+
+    // 2b. Money parsing tests ("4000", "4,000", "৪০০০", "4k", "4 হাজার")
+    searchCheck(
+        'Money parser handles 4000, 4,000, Bangla ৪০০০, 4k, and 4 হাজার',
+        AiTutorSearchService::parseMoneyValue('4000') === 4000
+        && AiTutorSearchService::parseMoneyValue('4,000') === 4000
+        && AiTutorSearchService::parseMoneyValue('৪০০০') === 4000
+        && AiTutorSearchService::parseMoneyValue('4k') === 4000
+        && AiTutorSearchService::parseMoneyValue('4 হাজার') === 4000
+    );
+
+    // 2c. Soft filter (time_of_day) relaxed while hard budget stays intact
+    $softCalls = 0;
+    $softClient = new AiClient([
+        'enabled' => true,
+        'api_key' => $fakeKey,
+        'cache_ttl' => 0,
+        'rate_per_min' => 20,
+        'rate_per_hour' => 50,
+    ], $db, $rateLimiter, static function () use (&$softCalls): array {
+        $softCalls++;
+        return [
+            'status' => 200,
+            'body' => json_encode([
+                'choices' => [[
+                    'message' => [
+                        'content' => json_encode([
+                            'subject_ids' => [],
+                            'max_monthly_price' => '7k',
+                            'time_of_day' => 'evening',
+                            'min_rating' => 5.0,
+                        ]),
+                    ],
+                ]],
+            ]),
+        ];
+    });
+    $softService = new AiTutorSearchService($softClient);
+    $resSoft = $softService->search('evening tutor under 7k', null, $testIp, null, false);
+    searchCheck(
+        'Soft filters relaxed while hard 7000 budget stays intact, sorted price_asc',
+        $resSoft['filters']['max_monthly_price'] === 7000
+        && $resSoft['filters']['sort'] === 'price_asc'
+        && (empty($resSoft['items']) || (float) $resSoft['items'][0]['min_monthly_price'] <= 7000)
+    );
+
+    // 2d. Removing a chip (filterOverrides) re-runs search with 0 AI transport calls
+    $callsBeforeOverride = $softCalls;
+    $resOverride = $softService->search('evening tutor under 7k', null, $testIp, [
+        'subject_ids' => [],
+        'max_monthly_price' => 7000,
+        'sort' => 'price_asc',
+    ], false);
+    searchCheck(
+        'Removing a chip re-runs DB search without calling AI again',
+        $softCalls === $callsBeforeOverride && $resOverride['ai_used'] === true
+    );
+
+    // 2e. Normal sidebar filter and AI search return the exact same tutor IDs for max_monthly_price=7000
+    $normalRes = (new \App\Models\TutorProfile())->searchPaginated(['max_monthly_price' => 7000, 'sort' => 'price_asc'], 1, 10);
+    $normalIds = array_map(static fn (array $r): int => (int) $r['user_id'], $normalRes['items'] ?? []);
+    $aiIds = array_map(static fn (array $r): int => (int) $r['user_id'], $resOverride['items'] ?? []);
+    searchCheck(
+        'Normal sidebar filter and AI search return identical tutor IDs for same budget',
+        $normalIds === $aiIds
     );
 
     // 3. Bangla input with stubbed model + optional "Why this tutor"

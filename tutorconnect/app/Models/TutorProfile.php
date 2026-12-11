@@ -379,9 +379,32 @@ class TutorProfile extends Model
                 $params[] = (float) $maxMonthly;
             }
             $where[] = 'EXISTS (SELECT 1 FROM tutor_plans tp_mp WHERE ' . implode(' AND ', $planConds) . ')';
+        } elseif ($hasPlans && !empty($filters['require_active_plan'])) {
+            $where[] = 'EXISTS (SELECT 1 FROM tutor_plans tp_req WHERE tp_req.tutor_id = u.id AND tp_req.active = 1)';
         } elseif (!$hasPlans && $maxMonthly !== null && $maxMonthly !== '') {
             $where[] = 'tp.hourly_rate <= ?';
             $params[] = (float) $maxMonthly;
+        }
+
+        $minExclusive = $filters['min_monthly_price_gt'] ?? null;
+        if ($hasPlans && $minExclusive !== null && $minExclusive !== '') {
+            $gtConds = ['tp_gt.tutor_id = u.id', 'tp_gt.active = 1'];
+            $leConds = ['tp_le.tutor_id = u.id', 'tp_le.active = 1'];
+            if ($classesPerMonth !== null) {
+                $gtConds[] = 'tp_gt.classes_per_month = ?';
+                $params[] = $classesPerMonth;
+            }
+            $gtConds[] = 'tp_gt.price > ?';
+            $params[] = (float) $minExclusive;
+            $where[] = 'EXISTS (SELECT 1 FROM tutor_plans tp_gt WHERE ' . implode(' AND ', $gtConds) . ')';
+
+            if ($classesPerMonth !== null) {
+                $leConds[] = 'tp_le.classes_per_month = ?';
+                $params[] = $classesPerMonth;
+            }
+            $leConds[] = 'tp_le.price <= ?';
+            $params[] = (float) $minExclusive;
+            $where[] = 'NOT EXISTS (SELECT 1 FROM tutor_plans tp_le WHERE ' . implode(' AND ', $leConds) . ')';
         }
 
         $weekdaysFilter = [];
@@ -1123,5 +1146,38 @@ class TutorProfile extends Model
              WHERE user_id = ?'
         );
         return $stmt->execute([VerificationStatus::UNVERIFIED, $tutorId]);
+    }
+
+    /**
+     * Find up to $limit closest tutors whose cheapest active plan exceeds $maxMonthlyPrice,
+     * preserving other hard filters (subject_ids, mode, classes_per_month).
+     *
+     * @param array<string, mixed> $hardFilters
+     * @return array<int, array<string, mixed>>
+     */
+    public function findClosestAboveBudget(array $hardFilters, float $maxMonthlyPrice, int $limit = 3): array
+    {
+        $limit = max(1, min(5, $limit));
+        $queryFilters = [
+            'subject_ids' => $hardFilters['subject_ids'] ?? [],
+            'mode' => $hardFilters['mode'] ?? '',
+            'classes_per_month' => $hardFilters['classes_per_month'] ?? null,
+            'min_monthly_price_gt' => $maxMonthlyPrice,
+            'require_active_plan' => true,
+            'sort' => 'price_asc',
+        ];
+
+        $res = $this->searchPaginated($queryFilters, 1, $limit);
+        $items = is_array($res['items'] ?? null) ? $res['items'] : [];
+
+        foreach ($items as &$item) {
+            $minPrice = (float) ($item['min_monthly_price'] ?? 0);
+            $diff = max(1.0, round($minPrice - $maxMonthlyPrice));
+            $item['over_budget_amount'] = (int) $diff;
+            $item['over_budget_label'] = money($diff) . ' over your budget';
+        }
+        unset($item);
+
+        return $items;
     }
 }

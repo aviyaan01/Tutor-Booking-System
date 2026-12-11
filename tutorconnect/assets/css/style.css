@@ -7063,3 +7063,23 @@ h4,
 .tc-study-plan-item.is-done {
     opacity: 0.85;
 }
+
+.tc-ai-chip-relaxed {
+    opacity: 0.8;
+    border-style: dashed;
+}
+
+.tc-ai-chip-strike {
+    text-decoration: line-through;
+}
+
+.tc-ai-relaxed-tag {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 0.08rem 0.35rem;
+    border-radius: 999px;
+    background: var(--tc-surface-soft);
+    color: var(--tc-muted);
+    border: 1px solid var(--tc-border);
+}

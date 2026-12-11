@@ -189,14 +189,22 @@ try {
     curl_close($ch2);
 
     $decodedApi = json_decode($apiResp, true);
-    diagCheck(
-        'Live POST /api/ai/tutor-search returns HTTP 200 JSON with fallback message & tutors (no 500)',
-        $apiCode === 200
+    $liveOk = $apiCode === 200
         && is_array($decodedApi)
         && ($decodedApi['success'] ?? false) === true
-        && !empty($decodedApi['data']['items'])
-        && str_contains((string) ($decodedApi['data']['fallback_message'] ?? ''), 'showing keyword results'),
-        "code={$apiCode} csrfLen=" . strlen($csrf) . ' body=' . substr($apiResp, 0, 250)
+        && (
+            !empty($decodedApi['data']['items'])
+            || !empty($decodedApi['data']['empty_budget_message'])
+        )
+        && (
+            ($decodedApi['data']['ai_used'] ?? false) === true
+            || str_contains((string) ($decodedApi['data']['fallback_message'] ?? ''), 'showing keyword results')
+            || str_contains((string) ($decodedApi['data']['fallback_message'] ?? ''), 'Too many AI searches')
+        );
+    diagCheck(
+        'Live POST /api/ai/tutor-search returns HTTP 200 JSON cleanly (no 500)',
+        $liveOk,
+        "code={$apiCode} body=" . substr($apiResp, 0, 250)
     );
 
     // 10. POST /admin/ai/test without CSRF returns 419

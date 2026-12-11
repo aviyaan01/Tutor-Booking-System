@@ -170,6 +170,11 @@
             nameRow.appendChild(createEl('span', 'tc-chip', tutor.tutor_type_label));
         }
 
+        if (tutor.over_budget_label) {
+            const overChip = createEl('span', 'tc-chip-coral', tutor.over_budget_label);
+            nameRow.appendChild(overChip);
+        }
+
         if (tutor.matches_area) {
             const matchChip = createEl('span', 'tc-status-chip tc-status-chip-done');
             const pin = createEl('i', 'bi bi-geo-alt-fill');
@@ -903,12 +908,22 @@
     sortSelect?.addEventListener('change', () => {
         if (sortSidebarSelect) sortSidebarSelect.value = sortSelect.value;
         if (debounceTimer) clearTimeout(debounceTimer);
+        if (aiCurrentFilters) {
+            const next = Object.assign({}, aiCurrentFilters, { sort: sortSelect.value });
+            runAiSearch(aiLastQuery, next);
+            return;
+        }
         loadTutors(1);
     });
 
     sortSidebarSelect?.addEventListener('change', () => {
         if (sortSelect) sortSelect.value = sortSidebarSelect.value;
         if (debounceTimer) clearTimeout(debounceTimer);
+        if (aiCurrentFilters) {
+            const next = Object.assign({}, aiCurrentFilters, { sort: sortSidebarSelect.value });
+            runAiSearch(aiLastQuery, next);
+            return;
+        }
         loadTutors(1);
     });
 
@@ -985,70 +1000,112 @@
         return chip;
     }
 
-    function renderAiInterpretedChips(filters) {
+    function syncSidebarWithAiFilters(filters) {
+        if (!filters || typeof filters !== 'object') return;
+        if (maxPriceInput) {
+            maxPriceInput.value = filters.max_monthly_price ? String(filters.max_monthly_price) : '';
+        }
+        if (subjectSelect) {
+            const sids = Array.isArray(filters.subject_ids) ? filters.subject_ids : [];
+            subjectSelect.value = sids.length === 1 ? String(sids[0]) : '';
+        }
+        if (modeSelect) {
+            modeSelect.value = filters.mode ? String(filters.mode) : '';
+        }
+        if (minRatingSelect) {
+            minRatingSelect.value = filters.min_rating ? String(filters.min_rating) : '';
+        }
+        const sortVal = filters.sort || 'rating';
+        if (sortSelect) sortSelect.value = sortVal;
+        if (sortSidebarSelect) sortSidebarSelect.value = sortVal;
+    }
+
+    function buildRelaxedAiChip(labelText) {
+        const chip = createEl('span', 'tc-filter-chip tc-ai-chip-relaxed');
+        const txt = createEl('span', 'tc-ai-chip-strike', labelText);
+        const tag = createEl('span', 'tc-ai-relaxed-tag', 'relaxed');
+        chip.appendChild(txt);
+        chip.appendChild(tag);
+        return chip;
+    }
+
+    function renderAiInterpretedChips(interpretedFilters, activeFilters, relaxedKeys) {
         if (!aiInterpretedWrap || !aiInterpretedChips) return;
         aiInterpretedChips.replaceChildren();
 
-        if (!filters || typeof filters !== 'object') {
+        const base = activeFilters || interpretedFilters;
+        if (!base || typeof base !== 'object') {
             aiInterpretedWrap.classList.add('d-none');
             return;
         }
 
+        const relaxedSet = new Set(Array.isArray(relaxedKeys) ? relaxedKeys : []);
+        const interp = interpretedFilters || base;
         const chips = [];
 
-        if (Array.isArray(filters.subjects)) {
-            filters.subjects.forEach((sub) => {
+        if (Array.isArray(base.subjects)) {
+            base.subjects.forEach((sub) => {
                 if (!sub || !sub.id) return;
                 chips.push(buildAiChip(`Subject: ${sub.name}`, () => {
-                    const next = Object.assign({}, filters);
-                    next.subject_ids = (filters.subject_ids || []).filter((id) => Number(id) !== Number(sub.id));
+                    const next = Object.assign({}, base);
+                    next.subject_ids = (base.subject_ids || []).filter((id) => Number(id) !== Number(sub.id));
                     runAiSearch(aiLastQuery, next);
                 }));
             });
         }
 
-        if (filters.max_monthly_price) {
-            chips.push(buildAiChip(`Max ${formatPrice(filters.max_monthly_price)}/mo`, () => {
-                const next = Object.assign({}, filters, { max_monthly_price: null });
+        if (base.max_monthly_price) {
+            chips.push(buildAiChip(`Max ${formatPrice(base.max_monthly_price)}/mo`, () => {
+                const next = Object.assign({}, base, { max_monthly_price: null });
                 runAiSearch(aiLastQuery, next);
             }));
         }
 
-        if (filters.classes_per_month) {
-            chips.push(buildAiChip(`${filters.classes_per_month} classes/mo`, () => {
-                const next = Object.assign({}, filters, { classes_per_month: null });
+        if (base.classes_per_month) {
+            chips.push(buildAiChip(`${base.classes_per_month} classes/mo`, () => {
+                const next = Object.assign({}, base, { classes_per_month: null });
                 runAiSearch(aiLastQuery, next);
             }));
         }
 
-        if (Array.isArray(filters.weekdays) && filters.weekdays.length > 0) {
-            const dayLabels = filters.weekdays.map((d) => WEEKDAY_NAMES[d] || '').filter(Boolean);
+        if (relaxedSet.has('weekdays') && Array.isArray(interp.weekdays) && interp.weekdays.length > 0) {
+            const dayLabels = interp.weekdays.map((d) => WEEKDAY_NAMES[d] || '').filter(Boolean);
+            if (dayLabels.length > 0) {
+                chips.push(buildRelaxedAiChip(`Days: ${dayLabels.join(', ')}`));
+            }
+        } else if (Array.isArray(base.weekdays) && base.weekdays.length > 0) {
+            const dayLabels = base.weekdays.map((d) => WEEKDAY_NAMES[d] || '').filter(Boolean);
             if (dayLabels.length > 0) {
                 chips.push(buildAiChip(`Days: ${dayLabels.join(', ')}`, () => {
-                    const next = Object.assign({}, filters, { weekdays: [] });
+                    const next = Object.assign({}, base, { weekdays: [] });
                     runAiSearch(aiLastQuery, next);
                 }));
             }
         }
 
-        if (filters.time_of_day) {
-            const label = filters.time_of_day.charAt(0).toUpperCase() + filters.time_of_day.slice(1);
+        if (relaxedSet.has('time_of_day') && interp.time_of_day) {
+            const label = interp.time_of_day.charAt(0).toUpperCase() + interp.time_of_day.slice(1);
+            chips.push(buildRelaxedAiChip(`Time: ${label}`));
+        } else if (base.time_of_day) {
+            const label = base.time_of_day.charAt(0).toUpperCase() + base.time_of_day.slice(1);
             chips.push(buildAiChip(`Time: ${label}`, () => {
-                const next = Object.assign({}, filters, { time_of_day: null });
+                const next = Object.assign({}, base, { time_of_day: null });
                 runAiSearch(aiLastQuery, next);
             }));
         }
 
-        if (filters.mode) {
-            chips.push(buildAiChip(`Mode: ${MODE_LABELS[filters.mode] || filters.mode}`, () => {
-                const next = Object.assign({}, filters, { mode: null });
+        if (base.mode) {
+            chips.push(buildAiChip(`Mode: ${MODE_LABELS[base.mode] || base.mode}`, () => {
+                const next = Object.assign({}, base, { mode: null });
                 runAiSearch(aiLastQuery, next);
             }));
         }
 
-        if (filters.min_rating) {
-            chips.push(buildAiChip(`Min ${Number(filters.min_rating).toFixed(1)}★`, () => {
-                const next = Object.assign({}, filters, { min_rating: null });
+        if (relaxedSet.has('min_rating') && interp.min_rating) {
+            chips.push(buildRelaxedAiChip(`Min ${Number(interp.min_rating).toFixed(1)}★`));
+        } else if (base.min_rating) {
+            chips.push(buildAiChip(`Min ${Number(base.min_rating).toFixed(1)}★`, () => {
+                const next = Object.assign({}, base, { min_rating: null });
                 runAiSearch(aiLastQuery, next);
             }));
         }
@@ -1060,6 +1117,51 @@
 
         chips.forEach((chip) => aiInterpretedChips.appendChild(chip));
         aiInterpretedWrap.classList.remove('d-none');
+    }
+
+    function renderBudgetEmptyAndClosest(payload) {
+        grid.replaceChildren();
+
+        const emptyCol = createEl('div', 'col-12');
+        const emptyCard = createEl('div', 'tc-card p-4 text-center');
+        const title = createEl('h2', 'h5 mb-2', payload.empty_budget_message || 'No tutors match this budget.');
+        const sub = createEl('p', 'text-muted small mb-3', 'No tutors with an active monthly plan fit this budget. Adjust your budget or explore the closest options below.');
+        emptyCard.appendChild(title);
+        emptyCard.appendChild(sub);
+
+        const actions = createEl('div', 'd-flex flex-wrap justify-content-center gap-2');
+        const cheapest = Number(payload.cheapest_available_price || 0);
+        if (cheapest > 0 && aiCurrentFilters) {
+            const raiseBtn = createEl('button', 'btn btn-primary btn-sm tc-touch-btn', `Raise budget to ${formatPrice(cheapest)}`);
+            raiseBtn.type = 'button';
+            raiseBtn.addEventListener('click', () => {
+                const next = Object.assign({}, aiCurrentFilters, { max_monthly_price: cheapest });
+                runAiSearch(aiLastQuery, next);
+            });
+            actions.appendChild(raiseBtn);
+        }
+
+        if (aiCurrentFilters) {
+            const clearBtn = createEl('button', 'btn btn-outline-secondary btn-sm tc-touch-btn', 'Clear budget');
+            clearBtn.type = 'button';
+            clearBtn.addEventListener('click', () => {
+                const next = Object.assign({}, aiCurrentFilters, { max_monthly_price: null });
+                runAiSearch(aiLastQuery, next);
+            });
+            actions.appendChild(clearBtn);
+        }
+
+        emptyCard.appendChild(actions);
+        emptyCol.appendChild(emptyCard);
+        grid.appendChild(emptyCol);
+
+        const closest = Array.isArray(payload.closest_options) ? payload.closest_options : [];
+        if (closest.length > 0) {
+            const headingCol = createEl('div', 'col-12 mt-2');
+            headingCol.appendChild(createEl('h3', 'h6 fw-bold mb-0 text-muted', 'Closest options'));
+            grid.appendChild(headingCol);
+            closest.slice(0, 3).forEach((tutor) => grid.appendChild(renderTutorCard(tutor)));
+        }
     }
 
     async function runAiSearch(rawQuery, filterOverrides) {
@@ -1108,17 +1210,15 @@
 
             if (payload.fallback && payload.fallback_message) {
                 setAiBanner(payload.fallback_message, 'warning', Boolean(payload.can_retry_ai));
-                renderAiInterpretedChips(null);
-            } else if (Array.isArray(payload.relaxed_filters) && payload.relaxed_filters.length > 0) {
-                setAiBanner(
-                    `No exact matches found, so we relaxed: ${payload.relaxed_filters.join(', ')}.`,
-                    'info',
-                    false
-                );
-                renderAiInterpretedChips(aiCurrentFilters);
+                renderAiInterpretedChips(null, null, []);
             } else {
-                setAiBanner('', 'info', false);
-                renderAiInterpretedChips(aiCurrentFilters);
+                syncSidebarWithAiFilters(aiCurrentFilters);
+                if (payload.relaxation_message) {
+                    setAiBanner(payload.relaxation_message, 'info', false);
+                } else {
+                    setAiBanner('', 'info', false);
+                }
+                renderAiInterpretedChips(payload.interpreted_filters || aiCurrentFilters, aiCurrentFilters, payload.relaxed_keys || []);
             }
 
             const items = Array.isArray(payload.items) ? payload.items : [];
@@ -1128,7 +1228,9 @@
             }
 
             grid.replaceChildren();
-            if (items.length === 0) {
+            if (items.length === 0 && payload.empty_budget_message) {
+                renderBudgetEmptyAndClosest(payload);
+            } else if (items.length === 0) {
                 renderEmptyState();
             } else {
                 items.forEach((tutor) => grid.appendChild(renderTutorCard(tutor)));
