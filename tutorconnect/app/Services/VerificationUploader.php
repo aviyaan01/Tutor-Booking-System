@@ -2,7 +2,7 @@
 /**
  * VerificationUploader service for private tutor identity documents.
  * Validates upload errors, file size (<= MAX_VERIFICATION_BYTES, default 5 MB),
- * and real MIME type via finfo (jpg, png, pdf). Stores files outside public/ under
+ * and real MIME type via finfo (jpg, png, pdf). Stores files in private storage under
  * storage/verification/<userId>/<random>.<ext> without ever using user input in paths.
  */
 

@@ -1,7 +1,7 @@
 <?php
 /**
  * Application route definitions.
- * Loaded by public/index.php with $router in scope.
+ * Loaded by index.php with $router in scope.
  */
 
 use App\Core\Router;

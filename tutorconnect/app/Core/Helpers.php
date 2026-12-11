@@ -145,7 +145,7 @@ if (!function_exists('url')) {
 
 if (!function_exists('asset')) {
     /**
-     * Build a URL for static files in public/assets.
+     * Build a URL for static files in assets/.
      */
     function asset(string $path): string
     {
@@ -155,7 +155,7 @@ if (!function_exists('asset')) {
 
 if (!function_exists('upload_url')) {
     /**
-     * Build a URL for uploaded tutor avatars in public/uploads/avatars.
+     * Build a URL for uploaded tutor avatars in uploads/avatars/.
      */
     function upload_url(?string $filename): string
     {
@@ -168,7 +168,7 @@ if (!function_exists('upload_url')) {
 
 if (!function_exists('course_thumb_url')) {
     /**
-     * Build a URL for uploaded course thumbnails in public/uploads/courses.
+     * Build a URL for uploaded course thumbnails in uploads/courses/.
      */
     function course_thumb_url(?string $filename): string
     {

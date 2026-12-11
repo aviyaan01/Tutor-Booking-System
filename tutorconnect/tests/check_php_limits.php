@@ -102,7 +102,7 @@ foreach ($checks as $check) {
 
 echo "\n--- Storage Directories ---\n";
 $dirs = [
-    'VIDEO_PATH (outside public/)' => VIDEO_PATH,
+    'VIDEO_PATH (private storage)' => VIDEO_PATH,
     'Course thumbnails dir' => dirname(__DIR__) . '/uploads/courses',
 ];
 

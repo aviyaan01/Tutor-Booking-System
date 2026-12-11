@@ -1,7 +1,7 @@
 <?php
 /**
  * Shared Booking Safety / Issue Report Modal.
- * Included on student and tutor dashboards; handled by public/assets/js/booking-report.js.
+ * Included on student and tutor dashboards; handled by assets/js/booking-report.js.
  */
 ?>
 <div class="modal fade" id="reportBookingModal" tabindex="-1" aria-labelledby="reportBookingModalLabel" aria-hidden="true">

@@ -1,6 +1,6 @@
 # Restructure Move Log
 
-Every file and folder moved or archived during the project root restructure (`tutorconnect_backup_2026-12-11` created prior to changes). Nothing was deleted.
+Every file and folder moved or archived during the project root restructure (`tutorconnect_backup_2026-12-11` created prior to changes). Zero files were removed.
 
 | Old Path | New Path | Reason |
 |---|---|---|

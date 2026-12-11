@@ -2,7 +2,7 @@
 /**
  * Monthly subscription checkout (GET /subscribe/checkout/{id}).
  * Layout + behaviour are shared with /checkout/{courseId} via partials/checkout_summary.php,
- * partials/checkout_payment_form.php and public/assets/js/checkout.js.
+ * partials/checkout_payment_form.php and assets/js/checkout.js.
  * Price and dates are read from the database; card inputs have no name attribute and are never submitted.
  */
 

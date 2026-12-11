@@ -16,7 +16,7 @@ A standalone, **read-only** Model Context Protocol (MCP) server for TutorConnect
 
 1. **Import the read-only views and MySQL user** (after `schema.sql` and `monthly_plans.sql`):
    ```powershell
-   C:\xampp\mysql\bin\mysql.exe -u root tutorconnect -e "source tutorconnect/database/mcp_readonly.sql;"
+   C:\xampp\mysql\bin\mysql.exe -u root tutorconnect -e "source tutorconnect/sql/mcp_readonly.sql;"
    ```
 2. **Create the Python virtual environment and install dependencies:**
    ```powershell

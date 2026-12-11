@@ -24,7 +24,7 @@ This document highlights three representative files across the backend service, 
 - Provides parameterized queries for student/tutor dashboards (`getDashboardForStudent`, `getDashboardForTutor`), paginated booking history (`forStudent`, `forTutor`), and admin analytics (`getAdminStats`, including the zero-filled 14-day daily series and status breakdown).
 - Masks `meeting_link` in SQL (`CASE WHEN b.status = 'confirmed' THEN b.meeting_link ELSE NULL END`) so cancelled, rejected, pending, or completed bookings never expose meeting URLs.
 
-### 1.3 `public/assets/js/tutors.js`
+### 1.3 `assets/js/tutors.js`
 `[screenshot here — highlight loadTutors() with AbortController, debounce, and safe DOM card builder]`
 
 **What it does:**

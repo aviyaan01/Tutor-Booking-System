@@ -2,7 +2,7 @@
 /**
  * Course checkout (GET /checkout/{courseId}).
  * Layout + behaviour are shared with /subscribe/checkout/{id} via partials/checkout_summary.php,
- * partials/checkout_payment_form.php and public/assets/js/checkout.js.
+ * partials/checkout_payment_form.php and assets/js/checkout.js.
  * The price shown here is display-only: the server re-reads it from the database inside the pay transaction.
  */
 

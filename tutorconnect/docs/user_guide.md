@@ -1,6 +1,6 @@
 # TutorConnect — User Guide
 
-This guide walks through every page in TutorConnect by role, describing what users can do on each screen.
+This guide walks through every page in TutorConnect by role, describing what users can do on each screen. On XAMPP Apache the base URL is `http://localhost/tutorconnect/` (or `http://localhost:8000/` when running `php -S localhost:8000 router.php`).
 
 ---
 

@@ -24,9 +24,9 @@ if (
     exit('Forbidden');
 }
 
-// 2. Never execute PHP or dotfiles inside uploads/
+// 2. Never execute PHP or dotfiles inside uploads/ or assets/
 if (
-    preg_match('#^/uploads/#i', $decodedPath)
+    preg_match('#^/(uploads|assets)/#i', $decodedPath)
     && (
         preg_match('/\.ph(p[0-9]?|tml|ar)(\.|$)/i', $decodedPath)
         || preg_match('#/\.#', $decodedPath)

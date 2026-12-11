@@ -4,17 +4,20 @@
 
 TutorConnect follows a lightweight **Model-View-Controller (MVC) + Service Layer** architecture implemented in pure PHP 8 without external PHP dependencies:
 
-- **Front Controller (`public/index.php`):** Emits security headers (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), configures error logging (`display_errors=0`), initializes `Session`, enforces active user status (`Session::enforceActiveUser()`), and dispatches via `App\Core\Router`.
+- **Front Controller (`index.php`) & Built-In Router (`router.php`):** Emits security headers (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), configures error logging (`display_errors=0`), initializes `Session`, enforces active user status (`Session::enforceActiveUser()`), and dispatches via `App\Core\Router`.
+- **Request Flow:** `Apache (.htaccess)` or `php -S localhost:8000 router.php` → `index.php` → `App\Core\Router` (global CSRF + route matching) → `Controller` (auth/role guards) → `Service` / `Model` (PDO prepared statements) → `View` (escaped with `e()`).
+- **Static Assets & Uploads (`/assets`, `/uploads`):** Served directly from `assets/` and `uploads/` (when present on disk), with `assets/.htaccess`, `uploads/.htaccess`, `uploads/avatars/.htaccess`, and `router.php` disabling PHP execution and dotfiles.
+- **Private Storage & `_archive/` Blocking:** `.htaccess` and `router.php` fail-closed deny HTTP `403` for `.env`, `.git`, `app/`, `config/`, `sql/`, `storage/`, `cli/`, `tests/`, `docs/`, `mcp/`, `public/`, `_archive/`, and `*.sql`/`*.log`/`*.md`/`*.py`. Private lesson MP4s (`storage/videos/`) and verification IDs (`storage/verification/`) are streamed exclusively via `VideoController` and `AdminVerificationController`.
 - **Core (`app/Core/`):** `Router` (pattern matching, `/api` route groups, global CSRF enforcement on mutating methods), `Controller` (rendering, standardized JSON responses, auth/role guards), `Model` (shared PDO access), `Database` (PDO singleton with `ATTR_EMULATE_PREPARES => false`), `Session`, `Csrf`, `Validator`, and `helpers.php`.
 - **Services (`app/Services/`):** Encapsulate cross-model transactional and domain workflows: `BookingService`, `Notifier`, `FileUploader`, and `LoginThrottle`.
 - **Models (`app/Models/`):** All SQL queries use PDO prepared statements exclusively (`?` placeholders).
-- **Frontend (`public/assets/js/`):** Modular vanilla JS using Fetch API, safe DOM creation (`createElement`/`textContent`), `AbortController`, Bootstrap 5 components, and Chart.js 4.
+- **Frontend (`assets/js/`):** Modular vanilla JS using Fetch API, safe DOM creation (`createElement`/`textContent`), `AbortController`, Bootstrap 5 components, and Chart.js 4.
 
 ---
 
 ## 2. Database Schema Reference
 
-Database engine: **MySQL 8+ / MariaDB 10.4+** | Storage Engine: **InnoDB** | Charset: **`utf8mb4_unicode_ci`** | Source: `database/schema.sql`.
+Database engine: **MySQL 8+ / MariaDB 10.4+** | Storage Engine: **InnoDB** | Charset: **`utf8mb4_unicode_ci`** | Source: `sql/schema.sql`.
 
 ### 2.1 `users`
 Stores students, tutors, and administrators.
@@ -27,7 +30,7 @@ Stores students, tutors, and administrators.
 | `password_hash` | `VARCHAR(255)` | NO | — | — | Bcrypt hash from `password_hash()` |
 | `role` | `ENUM('student','tutor','admin')` | NO | `'student'` | `INDEX (idx_users_role_status)` | Account role |
 | `status` | `ENUM('active','suspended')` | NO | `'active'` | `INDEX (idx_users_role_status)` | Active or suspended account state |
-| `avatar` | `VARCHAR(255)` | YES | `NULL` | — | Randomized filename inside `public/uploads/avatars/` |
+| `avatar` | `VARCHAR(255)` | YES | `NULL` | — | Randomized filename inside `uploads/avatars/` |
 | `dark_mode` | `TINYINT(1)` | NO | `0` | — | Persisted UI theme preference (`0` light, `1` dark) |
 | `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Account creation timestamp |
 
@@ -124,7 +127,7 @@ Tracks failed login attempts per `email + IP` for brute-force rate limiting.
 | `attempted_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | `INDEX (email, attempted_at)` | Timestamp of failed attempt |
 
 ### 2.10 `courses`
-Recorded video courses created by verified tutors (`database/courses.sql`).
+Recorded video courses created by verified tutors (`sql/courses.sql`).
 
 | Column | Type | Null | Default | Key / Constraint | Description |
 |---|---|---|---|---|---|
@@ -133,7 +136,7 @@ Recorded video courses created by verified tutors (`database/courses.sql`).
 | `subject_id` | `INT UNSIGNED` | YES | `NULL` | `FK -> subjects(id) ON DELETE SET NULL` | Optional subject category |
 | `title` | `VARCHAR(150)` | NO | — | — | Course title (5–150 chars) |
 | `description` | `TEXT` | YES | `NULL` | — | Course overview and syllabus |
-| `thumbnail` | `VARCHAR(255)` | YES | `NULL` | — | Randomized filename in `public/uploads/courses/` |
+| `thumbnail` | `VARCHAR(255)` | YES | `NULL` | — | Randomized filename in `uploads/courses/` |
 | `price` | `DECIMAL(8,2)` | NO | `0.00` | `INDEX (idx_courses_price)` | Course price (`0.00` = Free, up to `500.00`) |
 | `status` | `ENUM('draft','pending','published','rejected')` | NO | `'draft'` | `INDEX (idx_courses_status)` | Moderation & publication state |
 | `reject_reason` | `VARCHAR(255)` | YES | `NULL` | — | Admin rejection feedback (5–255 chars when rejected) |
@@ -193,7 +196,7 @@ Per-student lesson completion records.
 | `lesson_id` | `INT UNSIGNED` | NO | — | `FK -> lessons(id) ON DELETE CASCADE` | Completed lesson ID |
 | `completed_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | — | Completion timestamp |
 
-### 2.15 Verification, Trust & Location Tables (`database/verification.sql`)
+### 2.15 Verification, Trust & Location Tables (`sql/verification.sql`)
 
 - **Altered Tables:**
   - `users`: added `phone VARCHAR(20) NULL`, `email_verified_at DATETIME NULL`, `phone_verified_at DATETIME NULL`.
@@ -202,7 +205,7 @@ Per-student lesson completion records.
 - **New Tables:**
   - `institutions(id, name, type, email_domain, is_active, created_at)`
   - `locations(id, parent_id, name, level)` — 3-level Bangladesh hierarchy (`division` → `district` → `area`).
-  - `verification_documents(id, user_id, doc_type, file_path, original_name, id_hash, id_last4, consent_at, status, reject_reason, reviewed_by, reviewed_at, created_at)` — stores private files outside `public/`, salted SHA-256 `id_hash` + `id_last4` (never raw ID).
+  - `verification_documents(id, user_id, doc_type, file_path, original_name, id_hash, id_last4, consent_at, status, reject_reason, reviewed_by, reviewed_at, created_at)` — stores private files in `storage/verification/`, salted SHA-256 `id_hash` + `id_last4` (never raw ID).
   - `email_tokens(id, user_id, email, token_hash, purpose, expires_at, used_at, created_at)`
   - `phone_otps(id, user_id, phone, code_hash, expires_at, attempts, created_at)`
   - `tutor_locations(tutor_id, location_id)` — composite PK enforcing up to `MAX_TUTOR_AREAS` (`5`) areas per tutor.
@@ -232,13 +235,13 @@ Per-student lesson completion records.
 
 ### 2.17 Additional Feature Tables & Migrations
 
-- **`database/password_reset.sql`:** Adds `users.session_version INT UNSIGNED DEFAULT 1` and `password_resets(id, user_id FK, token_hash CHAR(64) UNIQUE, expires_at, used_at, created_at)`.
-- **`database/course_reviews.sql`:** Adds `courses.rating_avg DECIMAL(3,2)`, `courses.rating_count INT UNSIGNED`, and `course_reviews(id, course_id FK, student_id FK, rating TINYINT, comment VARCHAR(500), created_at, updated_at; UNIQUE(course_id, student_id))`.
-- **`database/favorites.sql`:** Adds `favorites(id, user_id FK, type ENUM('tutor','course'), target_id, created_at; UNIQUE(user_id, type, target_id))`.
-- **`database/reminders.sql`:** Adds `bookings.reminder_24h_sent DATETIME NULL`, `bookings.reminder_1h_sent DATETIME NULL`, and `idx_bookings_reminders (status, reminder_24h_sent, reminder_1h_sent)`.
-- **`database/messages.sql`:** Adds `conversations(id, student_id FK, tutor_id FK, last_message_at, created_at; UNIQUE(student_id, tutor_id))`, `messages(id, conversation_id FK, sender_id FK, body VARCHAR(1000), read_at, created_at; INDEX(conversation_id, id))`, and `reports.message_id INT UNSIGNED NULL FK -> messages(id)`.
-- **`database/coupons.sql`:** Adds `coupons(id, code VARCHAR(30) UNIQUE, type ENUM('percent','fixed'), value DECIMAL(8,2), course_id NULL FK, max_uses NULL, used_count, expires_at NULL, active, created_by FK, created_at)`.
-- **`database/certificates.sql`:** Adds `certificates(id, enrollment_id UNIQUE FK -> enrollments.id, code CHAR(16) UNIQUE, issued_at)`.
+- **`sql/password_reset.sql`:** Adds `users.session_version INT UNSIGNED DEFAULT 1` and `password_resets(id, user_id FK, token_hash CHAR(64) UNIQUE, expires_at, used_at, created_at)`.
+- **`sql/course_reviews.sql`:** Adds `courses.rating_avg DECIMAL(3,2)`, `courses.rating_count INT UNSIGNED`, and `course_reviews(id, course_id FK, student_id FK, rating TINYINT, comment VARCHAR(500), created_at, updated_at; UNIQUE(course_id, student_id))`.
+- **`sql/favorites.sql`:** Adds `favorites(id, user_id FK, type ENUM('tutor','course'), target_id, created_at; UNIQUE(user_id, type, target_id))`.
+- **`sql/reminders.sql`:** Adds `bookings.reminder_24h_sent DATETIME NULL`, `bookings.reminder_1h_sent DATETIME NULL`, and `idx_bookings_reminders (status, reminder_24h_sent, reminder_1h_sent)`.
+- **`sql/messages.sql`:** Adds `conversations(id, student_id FK, tutor_id FK, last_message_at, created_at; UNIQUE(student_id, tutor_id))`, `messages(id, conversation_id FK, sender_id FK, body VARCHAR(1000), read_at, created_at; INDEX(conversation_id, id))`, and `reports.message_id INT UNSIGNED NULL FK -> messages(id)`.
+- **`sql/coupons.sql`:** Adds `coupons(id, code VARCHAR(30) UNIQUE, type ENUM('percent','fixed'), value DECIMAL(8,2), course_id NULL FK, max_uses NULL, used_count, expires_at NULL, active, created_by FK, created_at)`.
+- **`sql/certificates.sql`:** Adds `certificates(id, enrollment_id UNIQUE FK -> enrollments.id, code CHAR(16) UNIQUE, issued_at)`.
 
 ### 2.18 Additional Feature Routes & CLI Scripts
 
@@ -282,19 +285,21 @@ Per-student lesson completion records.
    Verify `DB_HOST` (`127.0.0.1`), `DB_PORT` (`3306`), `DB_NAME` (`tutorconnect`), `DB_USER` (`root`), `DB_PASS` (`''` by default on XAMPP), `ID_HASH_SALT`, and `BASE_URL` in `tutorconnect/.env`.
 4. **Create schema and seed initial data:**
    ```powershell
-   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\schema.sql"
-   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\Tutor-Booking-System\tutorconnect\database\seed.sql"
+   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\tutorconnect\sql\schema.sql"
+   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\tutorconnect\sql\seed.sql"
    ```
 5. **Access the application:**
-   - Open `http://localhost/Tutor-Booking-System/tutorconnect/public/`
-   - Verify permissions allow PHP to write to `tutorconnect/public/uploads/avatars/` and `tutorconnect/storage/logs/`.
+   - Via XAMPP Apache: `http://localhost/tutorconnect/`
+   - Or via PHP built-in server: `php -S localhost:8000 router.php` → `http://localhost:8000/`
+   - Verify permissions allow PHP to write to `tutorconnect/uploads/avatars/`, `tutorconnect/uploads/courses/`, and `tutorconnect/storage/logs/`.
 6. **Verify installation via CLI tests:**
    ```powershell
+   C:\xampp\php\php.exe tutorconnect/tests/structure_test.php
    C:\xampp\php\php.exe tutorconnect/tests/run_tests.php
    C:\xampp\php\php.exe tutorconnect/tests/course_access_test.php --base-url=http://localhost:8000
    C:\xampp\php\php.exe tutorconnect/tests/verification_test.php --base-url=http://localhost:8000
    C:\xampp\php\php.exe tutorconnect/tests/new_features_test.php --base-url=http://localhost:8000
-   C:\xampp\php\php.exe tutorconnect/tests/concurrency_test.php --base-url=http://localhost/Tutor-Booking-System/tutorconnect/public --cleanup
+   C:\xampp\php\php.exe tutorconnect/tests/concurrency_test.php --base-url=http://localhost/tutorconnect --cleanup
    ```
 
 
@@ -335,5 +340,5 @@ All AI calls are routed server-side through `App\Services\AiClient` and `App\Ser
   - `AiGuard` strips ASCII control characters, enforces UTF-8 input length limits (500 chars for search/improve prompts, 300 chars for study-plan goals), per-user rate limits (`3/min`, `10/hr`), global rate limits (`30/min`), and the global daily budget (`AI_DAILY_BUDGET_REQUESTS` checked against `ai_requests`).
 - **Resilience & Caching:** `AiClient::complete()` applies `AI_TIMEOUT`, performs 1 automatic retry on HTTP 5xx or timeout, supports both `response_format: json_object` and `"Reply with JSON only"` + tolerant `extractJson()`, maps provider HTTP errors safely (never exposing provider bodies or `AI_API_KEY`), and caches responses in `storage/cache/ai/` (plus DB caching in `ai_review_summaries` with a 3-review delta).
 - **Migrations & Endpoints:**
-  - `database/ai.sql` (`ai_requests` metadata-only log), `database/ai_review_summaries.sql` (`ai_review_summaries`), `database/study_plan.sql` (`subscription_study_plans`).
+  - `sql/ai.sql` (`ai_requests` metadata-only log), `sql/ai_review_summaries.sql` (`ai_review_summaries`), `sql/study_plan.sql` (`subscription_study_plans`).
   - `GET /admin/ai` (admin-only read-only status & last 20 metadata rows), `POST /api/ai/tutor-search` (guest/student, CSRF), `POST /api/ai/improve-text` (tutor-only, ownership check, CSRF), `POST /api/subscriptions/{id}/study-plan` (student owner, CSRF), `POST /api/subscriptions/{id}/study-plan/save` (tutor owner, CSRF).

@@ -18,7 +18,7 @@ Complete installation and configuration instructions for running TutorConnect lo
    Open `tutorconnect/.env` and:
    - Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` (default XAMPP `root` with blank password works out of the box).
    - Paste the 64-character hex string printed by `cli/generate_salt.php` into `ID_HASH_SALT`.
-   - Set `BASE_URL` to match your local URL (e.g. `http://localhost/Tutor-Booking-System/tutorconnect` for Apache, or leave blank for `php -S localhost:8000 router.php`).
+   - Set `BASE_URL` to match your local URL (e.g. `http://localhost/tutorconnect` for XAMPP Apache, or leave blank for `php -S localhost:8000 router.php`).
    - **Restart Apache** in the XAMPP Control Panel after any Apache/PHP config changes.
 
 4. **Import the database schema, migrations, and seed data (`sql/`):**
@@ -36,7 +36,7 @@ Complete installation and configuration instructions for running TutorConnect lo
    - `ai.sql`, `ai_review_summaries.sql`, `study_plan.sql`, `mcp_readonly.sql`
 
 5. **Open TutorConnect in your browser:**
-   - Via XAMPP Apache: `http://localhost/Tutor-Booking-System/tutorconnect/`
+   - Via XAMPP Apache: `http://localhost/tutorconnect/`
    - Or via PHP's built-in server (from inside `tutorconnect/`):
      ```powershell
      C:\xampp\php\php.exe -S localhost:8000 router.php

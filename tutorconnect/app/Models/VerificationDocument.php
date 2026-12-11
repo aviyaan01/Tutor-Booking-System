@@ -1,6 +1,6 @@
 <?php
 /**
- * VerificationDocument model for private tutor identity proofs (stored outside public/).
+ * VerificationDocument model for private tutor identity proofs (stored in private storage/verification/).
  * Never stores raw ID numbers; only salted SHA-256 id_hash and id_last4.
  * All queries use PDO prepared statements exclusively.
  */

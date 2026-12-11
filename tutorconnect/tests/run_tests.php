@@ -1623,7 +1623,7 @@ try {
 
     if (!$tablesExist) {
         $skipped++;
-        echo "[SKIP] Schema tables not found in configured database. Import database/schema.sql and database/seed.sql to run DB tests.\n";
+        echo "[SKIP] Schema tables not found in configured database. Import sql/schema.sql and sql/seed.sql to run DB tests.\n";
     } else {
         // Pick a future Monday (day_of_week = 1) where tutor #2 (Dr. Maya Rahman) has 09:00-12:00 availability.
         $futureMonday = (new DateTimeImmutable('next monday +14 days'))->format('Y-m-d');

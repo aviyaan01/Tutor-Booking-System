@@ -544,7 +544,7 @@
         });
     });
 
-    // 1. Tutor Search Page handled by public/assets/js/tutors.js
+    // 1. Tutor Search Page handled by assets/js/tutors.js
 
     // 2. Tutor Profile Page: Live Slots + Booking Form
     const bookingDateInput = document.getElementById('bookingDate');

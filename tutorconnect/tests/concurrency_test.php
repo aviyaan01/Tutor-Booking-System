@@ -13,18 +13,18 @@
  *    - Start XAMPP Apache and MySQL (recommended for true multi-process concurrency).
  *      (Note: PHP's single-threaded `php -S` dev server handles one request at a time;
  *      Apache/XAMPP executes requests concurrently in parallel worker threads.)
- *    - Ensure `config/database.php` is configured and `database/schema.sql` is imported.
+ *    - Ensure `config/database.php` is configured and `sql/schema.sql` is imported.
  *    - PHP `curl` and `pdo_mysql` extensions must be enabled.
  *
  * 2. Run from the `tutorconnect/` directory:
  *    php tests/concurrency_test.php
  *
  *    Or specify a custom base URL / concurrency count / cleanup flag:
- *    php tests/concurrency_test.php --base-url=http://localhost/Tutor-Booking-System/tutorconnect/public
- *    php tests/concurrency_test.php --base-url=http://localhost/tutorconnect/public --students=20 --cleanup
+ *    php tests/concurrency_test.php --base-url=http://localhost/Tutor-Booking-System/tutorconnect
+ *    php tests/concurrency_test.php --base-url=http://localhost/tutorconnect --students=20 --cleanup
  *
  *    You can also set the BASE_URL environment variable:
- *    BASE_URL=http://localhost/tutorconnect/public php tests/concurrency_test.php
+ *    BASE_URL=http://localhost/tutorconnect php tests/concurrency_test.php
  *
  * 3. Expected Result:
  *    - Succeeded (HTTP 201): 1
@@ -53,13 +53,13 @@ Usage:
 
 Options:
   --base-url=URL   Base URL of TutorConnect public front controller
-                   (default: BASE_URL env var or http://localhost/Tutor-Booking-System/tutorconnect/public)
+                   (default: BASE_URL env var or http://localhost/Tutor-Booking-System/tutorconnect)
   --students=N     Number of simultaneous student requests (default: 20, min: 2, max: 50)
   --cleanup        Delete the created test booking and test slot after printing results
   --help           Show this help message
 
 Example:
-  php tests/concurrency_test.php --base-url=http://localhost/tutorconnect/public --students=20
+  php tests/concurrency_test.php --base-url=http://localhost/tutorconnect --students=20
 
 TXT;
     exit(0);
@@ -76,7 +76,7 @@ require_once dirname(__DIR__) . '/app/Core/Database.php';
 
 use App\Core\Database;
 
-$defaultBaseUrl = getenv('BASE_URL') ?: 'http://localhost/Tutor-Booking-System/tutorconnect/public';
+$defaultBaseUrl = getenv('BASE_URL') ?: 'http://localhost/Tutor-Booking-System/tutorconnect';
 $baseUrl = rtrim((string) ($options['base-url'] ?? $defaultBaseUrl), '/');
 $numStudents = isset($options['students']) ? max(2, min(50, (int) $options['students'])) : 20;
 $shouldCleanup = isset($options['cleanup']);

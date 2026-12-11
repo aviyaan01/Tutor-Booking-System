@@ -42,23 +42,32 @@ See **[SETUP.md](SETUP.md)** for full copy-paste XAMPP Apache & PHP built-in ser
 
 ## Where to look
 
-| Path | Purpose |
-|---|---|
-| `index.php`, `router.php`, `.htaccess` | Front controller, PHP built-in server router, and fail-closed Apache rules |
-| `app/Controllers/`, `app/Models/`, `app/Views/` | MVC controllers, PDO models, and Bootstrap 5.3 views |
-| `app/Core/`, `app/Services/`, `app/Exceptions/` | Router, CSRF, Session, Validator, Booking/Subscription/AI/Mailer services |
-| `app/routes.php` | All web and `/api/*` route definitions |
-| `assets/` | Public CSS (`css/style.css`), vanilla JS (`js/*.js`), logo & icons (`img/`) |
-| `uploads/` | Publicly served user avatars (`avatars/`) and course thumbnails (`courses/`) with no-PHP `.htaccess` |
-| `config/` | `config.php`, `database.php`, `env.php` (reads `.env`) |
-| `sql/` | `schema.sql`, `seed.sql`, and all feature migrations & seeds |
-| `storage/` | Private lesson videos (`videos/`), ID proofs (`verification/`), logs (`logs/`), AI cache (`cache/`) |
-| `cli/` | CLI-only cron jobs & diagnostics (`ai_ping.php`, `send_reminders.php`, etc.) |
-| `tests/` | PHP & JS unit, security, concurrency, structure, and AI test suites |
-| `docs/` | `technical.md`, `user_guide.md`, `proposal.md`, `schema.dbml` |
-| `mcp/` | Standalone read-only Python MCP server (`MCPServer` stdio) |
-| `_archive/` | Archived files/blocks preserved during restructure (blocked from web) |
-| `SETUP.md`, `FEATURE_SUGGESTIONS.md`, `MOVE_LOG.md`, `AI_LOG.md` | Setup guide, roadmap, restructure move log, and AI changelog |
+```text
+tutorconnect/
+├── index.php                # Front controller (security headers, CSP, error handling, routing)
+├── router.php               # PHP built-in server router (php -S localhost:8000 router.php)
+├── .htaccess                # Fail-closed Apache rules (denies private dirs/files, routes to index.php)
+├── .editorconfig            # Editor formatting rules
+├── .env / .env.example      # Environment config (DB, SMTP, AI_*, PAYMENT_METHODS)
+├── .user.ini                # PHP-FPM/CGI upload overrides
+├── robots.txt               # Search crawler rules
+├── app/                     # MVC Controllers/, Models/, Views/, Core/, Services/, Exceptions/, routes.php
+├── assets/                  # Public css/, js/, img/ (with assets/.htaccess no-PHP execution)
+├── uploads/                 # Public avatars/ and courses/ thumbnails (with no-PHP .htaccess)
+├── config/                  # config.php, database.php, env.php
+├── sql/                     # schema.sql, seed.sql, and all feature migrations & seeds
+├── storage/                 # Private lesson videos/, verification/ IDs, logs/, cache/
+├── cli/                     # CLI-only cron maintenance & diagnostics (ai_ping.php, send_reminders.php, etc.)
+├── tests/                   # PHP & JS unit, security, structure, concurrency, and AI tests
+├── docs/                    # technical.md, user_guide.md, proposal.md, schema.dbml
+├── mcp/                     # Standalone read-only Python MCP server (MCPServer stdio)
+├── public/                  # Retained with Require all denied (.htaccess)
+├── _archive/                # Archived files from restructure (e.g. _archive/public/.htaccess), web-blocked
+├── SETUP.md                 # Full XAMPP, PHP-FPM, php.ini, cron, SMTP, and AI setup
+├── FEATURE_SUGGESTIONS.md   # Planned future enhancements
+├── MOVE_LOG.md              # Non-destructive restructure move log
+└── AI_LOG.md                # Development & AI changelog
+```
 
 ---
 

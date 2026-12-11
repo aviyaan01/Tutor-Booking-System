@@ -304,7 +304,7 @@ class TutorCourseController extends Controller
             // Remove lesson video files from storage/videos/ safely
             $this->deleteCourseVideoFiles($courseId, $lessons);
 
-            // Remove course thumbnail from public/uploads/courses/
+            // Remove course thumbnail from uploads/courses/
             if (!empty($course['thumbnail'])) {
                 (new FileUploader($this->courseThumbDir()))->deleteOldFile((string) $course['thumbnail']);
             }
