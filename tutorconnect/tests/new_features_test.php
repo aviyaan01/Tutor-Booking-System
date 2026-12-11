@@ -480,7 +480,7 @@ try {
     $checkoutView = (string) file_get_contents($rootDir . '/app/Views/checkout/show.php')
         . (string) file_get_contents($rootDir . '/app/Views/partials/checkout_summary.php');
     $resetView = (string) file_get_contents($rootDir . '/app/Views/auth/reset_password.php');
-    $cssText = (string) file_get_contents($rootDir . '/public/assets/css/style.css');
+    $cssText = (string) file_get_contents($rootDir . '/assets/css/style.css');
 
     check(str_contains($mainView, 'id="toastContainer"') && str_contains($mainView, 'aria-live="polite"'), 'A11y: global toast container declares aria-live="polite"');
     check(str_contains($chatView, 'role="log"') && str_contains($chatView, 'aria-live="polite"'), 'A11y: chat thread declares role="log" and aria-live="polite"');

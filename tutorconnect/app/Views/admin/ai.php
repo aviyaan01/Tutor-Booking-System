@@ -46,7 +46,7 @@ $activeAdminNav = $activeAdminNav ?? 'ai';
             <div class="alert tc-alert tc-alert-warning mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill tc-alert-icon" aria-hidden="true"></i>
                 <div class="tc-alert-body">
-                    Unable to load <code>ai_requests</code> metrics. Ensure <code>database/ai.sql</code> has been imported.
+                    Unable to load <code>ai_requests</code> metrics. Ensure <code>sql/ai.sql</code> has been imported.
                 </div>
             </div>
         <?php endif; ?>

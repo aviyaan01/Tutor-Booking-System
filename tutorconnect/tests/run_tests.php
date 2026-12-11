@@ -147,12 +147,13 @@ flash_old(['name' => 'Maya', 'password' => 'secret']);
 assertTrue(old('name') === 'Maya' && old('password') === '', 'old() retrieves flashed input and strips password');
 assertTrue(auth() === null, 'auth() returns null when logged out');
 
-// 5. Base path resolution for XAMPP root .htaccess vs direct /public access
-$_SERVER['SCRIPT_NAME'] = '/tutorconnect/public/index.php';
+// 5. Base path resolution for XAMPP subfolder vs root access
+$_SERVER['SCRIPT_NAME'] = '/tutorconnect/index.php';
 $_SERVER['REQUEST_URI'] = '/tutorconnect/tutors?page=1';
-assertTrue(base_path_url() === '/tutorconnect', 'base_path_url() strips /public when accessed via root .htaccess');
-$_SERVER['REQUEST_URI'] = '/tutorconnect/public/tutors';
-assertTrue(base_path_url() === '/tutorconnect/public', 'base_path_url() keeps /public when accessed directly');
+assertTrue(base_path_url() === '/tutorconnect', 'base_path_url() resolves subfolder root /tutorconnect');
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['REQUEST_URI'] = '/tutors';
+assertTrue(base_path_url() === '', 'base_path_url() resolves empty string at web root');
 
 // 6. Router GET/POST, {id} param, /api group prefix, and automatic POST CSRF enforcement
 $routerTest = new Router(false);
@@ -1430,7 +1431,7 @@ assertTrue(
 assertTrue($subModel->delete($subId2) === true && $subModel->findById($subId2) === null, 'Subject::delete() removes unused subject');
 
 // 31. Security hardening checks: headers, CSP, cookies, uploads protection, prepared statements, and no inline JS
-$indexSrc = file_get_contents(__DIR__ . '/../public/index.php') ?: '';
+$indexSrc = file_get_contents(__DIR__ . '/../index.php') ?: '';
 assertTrue(
     str_contains($indexSrc, "header('X-Frame-Options: DENY')")
     && str_contains($indexSrc, "header('X-Content-Type-Options: nosniff')")
@@ -1438,18 +1439,18 @@ assertTrue(
     && str_contains($indexSrc, 'Content-Security-Policy:')
     && str_contains($indexSrc, "script-src 'self' https://cdn.jsdelivr.net;")
     && str_contains($indexSrc, "header_remove('X-Powered-By')"),
-    'public/index.php sets X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy, and strict CDN-compatible CSP'
+    'index.php sets X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy, and strict CDN-compatible CSP'
 );
 
-$uploadsHtaccess = file_get_contents(__DIR__ . '/../public/uploads/.htaccess') ?: '';
-$avatarsHtaccess = file_get_contents(__DIR__ . '/../public/uploads/avatars/.htaccess') ?: '';
+$uploadsHtaccess = file_get_contents(__DIR__ . '/../uploads/.htaccess') ?: '';
+$avatarsHtaccess = file_get_contents(__DIR__ . '/../uploads/avatars/.htaccess') ?: '';
 assertTrue(
     str_contains($uploadsHtaccess, 'php_flag engine off')
     && str_contains($uploadsHtaccess, 'RemoveHandler .php')
     && str_contains($uploadsHtaccess, 'Require all denied')
     && str_contains($avatarsHtaccess, 'php_flag engine off')
     && str_contains($avatarsHtaccess, 'RemoveHandler .php'),
-    'public/uploads and public/uploads/avatars .htaccess disable PHP execution across mod_php, php-fpm, and CGI'
+    'uploads/.htaccess and uploads/avatars/.htaccess disable PHP execution across mod_php, php-fpm, and CGI'
 );
 
 // FileUploader rejects polyglot/corrupt fake PNG header

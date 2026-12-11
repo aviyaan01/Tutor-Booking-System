@@ -481,7 +481,7 @@ class TutorCourseController extends Controller
      */
     private function courseThumbDir(): string
     {
-        return (string) app_config('course_thumb_dir', dirname(__DIR__, 2) . '/public/uploads/courses');
+        return (string) app_config('course_thumb_dir', dirname(__DIR__, 2) . '/uploads/courses');
     }
 
     /**

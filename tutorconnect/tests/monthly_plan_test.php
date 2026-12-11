@@ -295,7 +295,7 @@ try {
     check('Chat rate limit (20/min) returns 429 on burst', $hit429);
 
     // 12. Regression & Actionable Error Code Contract Tests
-    $appJsSrc = (string) file_get_contents(__DIR__ . '/../public/assets/js/app.js');
+    $appJsSrc = (string) file_get_contents(__DIR__ . '/../assets/js/app.js');
     check('Regression: app.js apiFetch auto-serializes plain object body via JSON.stringify',
         str_contains($appJsSrc, "typeof fetchOpts.body === 'object'")
         && str_contains($appJsSrc, 'JSON.stringify(fetchOpts.body)')

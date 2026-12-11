@@ -243,7 +243,7 @@ class AiClient
             'http_5xx' => 'Provider returned a 5xx server error. Try again shortly.',
             'invalid_json' => 'Provider did not return valid JSON. Check model compatibility.',
             'empty_output' => 'Provider returned an empty completion.',
-            'db_log_failed' => 'Could not insert into ai_requests; verify database/ai.sql is imported.',
+            'db_log_failed' => 'Could not insert into ai_requests; verify sql/ai.sql is imported.',
             default => '',
         };
     }

@@ -110,19 +110,19 @@ if (!function_exists('base_path_url')) {
         }
 
         $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php');
-        $scriptDir = rtrim(dirname($scriptName), '/');
+        $scriptDir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
         if ($scriptDir === '' || $scriptDir === '.') {
             return '';
         }
 
-        // Handle root .htaccess forwarding (e.g. /tutorconnect/tutors -> /tutorconnect/public/index.php)
-        if (str_ends_with($scriptDir, '/public')) {
-            $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-            if ($requestPath === $scriptDir || str_starts_with($requestPath, $scriptDir . '/')) {
-                return $scriptDir;
-            }
-            return substr($scriptDir, 0, -strlen('/public'));
-        }
+        // archived by restructure (index.php now lives at project root)
+        // if (str_ends_with($scriptDir, '/public')) {
+        //     $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        //     if ($requestPath === $scriptDir || str_starts_with($requestPath, $scriptDir . '/')) {
+        //         return $scriptDir;
+        //     }
+        //     return substr($scriptDir, 0, -strlen('/public'));
+        // }
 
         return $scriptDir;
     }

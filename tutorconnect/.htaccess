@@ -1,7 +1,7 @@
 Options -Indexes
 
-# Deny web access to environment, log, and SQL files
-<FilesMatch "(^\.env(\..*)?|\.log|\.sql)$">
+# Fail-closed protection for dotfiles, logs, SQL, docs, Python, and router/config files
+<FilesMatch "(^\.|^router\.php$|\.(env|log|sql|md|dbml|py|lock|ini|bak|dist)$|^composer\.(json|lock)$|^package(-lock)?\.json$|^vite\.config\.js$)">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -14,15 +14,16 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Block direct requests to .env, *.log, *.sql, and internal directories
-    RewriteRule (^|/)\.env(\.|$) - [F,L]
-    RewriteRule \.(log|sql)$ - [F,L,NC]
-    RewriteRule ^(storage|database|tests|cli|app|config)(/|$) - [F,L,NC]
+    # Block direct requests to dotfiles and sensitive extensions
+    RewriteRule (^|/)\. - [F,L]
+    RewriteRule \.(sql|log|md|dbml|py|lock|ini|bak|dist)$ - [F,L,NC]
+    RewriteRule ^(router\.php|composer\.(json|lock)|package(-lock)?\.json|vite\.config\.js)$ - [F,L,NC]
 
-    # Do not rewrite requests already targeting public/
-    RewriteRule ^public(/.*)?$ - [L]
+    # Block internal and archived directories
+    RewriteRule ^(app|config|sql|storage|cli|tests|docs|mcp|public|_archive)(/|$) - [F,L,NC]
 
-    # Forward /tutorconnect/* requests to /tutorconnect/public/*
-    RewriteRule ^$ public/ [L]
-    RewriteRule ^(.*)$ public/$1 [L]
+    # Route all non-file and non-directory requests through index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
 </IfModule>

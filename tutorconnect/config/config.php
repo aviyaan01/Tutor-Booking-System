@@ -97,7 +97,7 @@ if (!defined('MAX_COURSE_PRICE')) {
     define('MAX_COURSE_PRICE', (float) env('MAX_COURSE_PRICE', 5000));
 }
 if (!defined('UPLOAD_PATH')) {
-    define('UPLOAD_PATH', dirname(__DIR__) . '/public/uploads/avatars');
+    define('UPLOAD_PATH', dirname(__DIR__) . '/uploads/avatars');
 }
 if (!defined('VIDEO_PATH')) {
     define('VIDEO_PATH', dirname(__DIR__) . '/storage/videos');
@@ -219,7 +219,7 @@ return [
     'env' => APP_ENV,
     'slot_minutes' => 60,
     'upload_dir' => UPLOAD_PATH,
-    'course_thumb_dir' => dirname(__DIR__) . '/public/uploads/courses',
+    'course_thumb_dir' => dirname(__DIR__) . '/uploads/courses',
     'max_upload_bytes' => 2 * 1024 * 1024,
     'log_file' => dirname(__DIR__) . '/storage/logs/app.log',
 ];

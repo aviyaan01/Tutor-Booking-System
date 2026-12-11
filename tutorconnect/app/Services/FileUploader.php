@@ -20,7 +20,7 @@ class FileUploader
 
     public function __construct(?string $uploadDir = null)
     {
-        $this->uploadDir = $uploadDir ?? (defined('UPLOAD_PATH') ? UPLOAD_PATH : dirname(__DIR__, 2) . '/public/uploads/avatars');
+        $this->uploadDir = $uploadDir ?? (defined('UPLOAD_PATH') ? UPLOAD_PATH : dirname(__DIR__, 2) . '/uploads/avatars');
     }
 
     /**

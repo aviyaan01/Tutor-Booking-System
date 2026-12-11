@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('assert');
-const cc = require('../public/assets/js/checkout.js');
+const cc = require('../assets/js/checkout.js');
 
 let passed = 0;
 let failed = 0;

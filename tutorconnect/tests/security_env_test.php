@@ -59,8 +59,12 @@ $blockedPaths = [
     '/storage/logs/app.log',
     '/storage/logs/mail.log',
     '/storage/logs/otp.log',
-    '/database/schema.sql',
-    '/database/monthly_plans.sql',
+    '/sql/schema.sql',
+    '/sql/monthly_plans.sql',
+    '/_archive/public/.htaccess',
+    '/app/routes.php',
+    '/config/config.php',
+    '/mcp/server.py',
     '/tests/run_tests.php',
     '/tests/monthly_plan_test.php',
     '/cli/expire_subscriptions.php',
@@ -177,12 +181,12 @@ check('Production mode suppresses APP_DEBUG, DEMO_MODE, OTP dev_code in API & UI
     implode('', $prodOut)
 );
 
-// 5. Verify .htaccess contains explicit directory denial rules
+// 5. Verify .htaccess and router.php contain explicit directory denial rules
 $rootHt = (string) @file_get_contents(__DIR__ . '/../.htaccess');
 $pubHt = (string) @file_get_contents(__DIR__ . '/../public/.htaccess');
-check('.htaccess and public/.htaccess block storage, database, tests, cli, .env',
-    str_contains($rootHt, 'storage|database|tests|cli')
-    && str_contains($pubHt, 'storage|database|tests|cli')
+check('.htaccess blocks app, config, sql, storage, cli, tests, docs, mcp, public, _archive, .env and public/.htaccess denies all',
+    str_contains($rootHt, 'app|config|sql|storage|cli|tests|docs|mcp|public|_archive')
+    && str_contains($pubHt, 'Require all denied')
 );
 
 echo "\nSummary: {$passed} passed, {$failed} failed\n";
